@@ -1277,8 +1277,6 @@
           `</div>` +
         `</div>` +
 
-        renderIndicatorManagerHtml() +
-
         (state.replay.active ?
           `<div class="ac-cw-ohlcv-head" id="cwReplayBar">` +
             `<span><strong>Bar Replay Historis:</strong> Bar ${state.replay.index}/${state.fullCandles.length}</span>` +
@@ -1286,6 +1284,7 @@
           `</div>` : '') +
 
         `<div class="${bodyCls}" id="acCwBody">` +
+          renderIndicatorManagerHtml() +
           `<aside class="ac-cw-toolrail" aria-label="Alat Gambar Teknikal">` +
             `<button type="button" class="ac-cw-toolbtn" id="cwMagnetBtn" aria-label="OHLC Magnet Snap" title="OHLC Magnet Snap" aria-pressed="${state.magnetEnabled}">${TOOL_SVGS.magnet}</button>` +
             toolDefs.map((t) => `<button type="button" class="ac-cw-toolbtn" data-cw-tool="${t.id}" aria-label="${t.label}" title="${t.label}" aria-pressed="${t.id === 'cursor'}">${TOOL_SVGS[t.id] || t.id.slice(0, 2)}</button>`).join('') +

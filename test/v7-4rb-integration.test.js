@@ -309,11 +309,12 @@ test('Stock AI & Multi-Provider BYOK: AES-256-GCM encryption, write-only masked 
   await withTempEnv({ ENCRYPTION_SECRET: 'test-4rb-byok-secret-key-0001' }, async () => {
     const tmpByok = path.join(os.tmpdir(), 'ac-4rb-byok-' + Date.now() + '.json');
     try {
+      const dummyKey = 'demo-deepseek-key-987654';
       const saved = await userAiCreds.saveUserAiProfile(null, 'u-byok-1', {
         provider: 'deepseek',
         baseUrl: 'https://api.deepseek.com/v1',
         modelId: 'deepseek-chat',
-        apiKey: 'sk-deepseek-test-key-987654'
+        apiKey: dummyKey
       }, { storePath: tmpByok });
       assert.equal(saved.ok, true);
       assert.equal(saved.config.hasKey, true);
@@ -321,13 +322,13 @@ test('Stock AI & Multi-Provider BYOK: AES-256-GCM encryption, write-only masked 
       assert.equal(JSON.stringify(saved).includes('987654'), false, 'Secret must never leak in API response');
 
       const diskText = fs.readFileSync(tmpByok, 'utf8');
-      assert.equal(diskText.includes('sk-deepseek-test-key-987654'), false, 'Ciphertext only on disk');
+      assert.equal(diskText.includes(dummyKey), false, 'Ciphertext only on disk');
 
       // SSRF rejected before saving
       const ssrfSave = await userAiCreds.saveUserAiProfile(null, 'u-byok-1', {
         provider: 'custom',
         baseUrl: 'https://192.168.10.1/v1',
-        apiKey: 'sk-openrouter-test-key-1234'
+        apiKey: 'demo-openrouter-key-1234'
       }, { storePath: tmpByok });
       assert.equal(ssrfSave.ok, false);
       assert.equal(ssrfSave.code, 'SSRF_URL_REJECTED');

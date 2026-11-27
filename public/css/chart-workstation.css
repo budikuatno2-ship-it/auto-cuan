@@ -284,7 +284,7 @@ body.ac-route-chart .ac-workspace {
 /* Floating Indicator Manager Popover (keeps chart visible in viewport!) */
 .ac-cw-ind-modal {
   position: absolute;
-  top: 48px;
+  top: 6px;
   left: 56px;
   width: min(680px, calc(100% - 72px));
   max-height: 520px;
