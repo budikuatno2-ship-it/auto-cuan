@@ -15,16 +15,16 @@
   const MENU_META = [
     { id: 'dashboard', title: 'Dashboard', group: 'Utama', legacyHref: '/dashboard', readyInShell: true },
     { id: 'screener', title: 'Screener', group: 'Utama', legacyHref: '/screener', readyInShell: true },
-    { id: 'sektor-hot', title: 'Sektor Hot', group: 'Pasar & Riset', legacyHref: '/sektor-hot', readyInShell: false },
+    { id: 'sektor-hot', title: 'Sektor Hot', group: 'Pasar & Riset', legacyHref: '/sektor-hot', readyInShell: true },
     { id: 'catatan-admin', title: 'Catatan Admin', group: 'Pasar & Riset', legacyHref: '/catatan-admin', readyInShell: false },
     { id: 'analisis-saham', title: 'Analisis Saham', group: 'Pasar & Riset', legacyHref: '/analisis-saham', readyInShell: true },
-    { id: 'bandarmologi', title: 'Bandarmologi', group: 'Pasar & Riset', legacyHref: '/bandarmologi', readyInShell: false },
-    { id: 'sinyal-intelijen', title: 'Sinyal Intelijen', group: 'Pasar & Riset', legacyHref: '/broksum?tab=intel', readyInShell: false },
-    { id: 'broker-hunter', title: 'Broker Hunter', group: 'Pasar & Riset', legacyHref: '/analisis-saham?tab=broker-hunter', readyInShell: false },
-    { id: 'insider', title: 'Insider', group: 'Pasar & Riset', legacyHref: '/struktur-pasar', readyInShell: false },
-    { id: 'ranking', title: 'Ranking', group: 'Pasar & Riset', legacyHref: '/ranking', readyInShell: false },
-    { id: 'financial', title: 'Financial', group: 'Pasar & Riset', legacyHref: '/financial', readyInShell: false },
-    { id: 'struktur-pasar', title: 'Struktur Pasar', group: 'Pasar & Riset', legacyHref: '/struktur-pasar', readyInShell: false },
+    { id: 'bandarmologi', title: 'Bandarmologi', group: 'Pasar & Riset', legacyHref: '/bandarmologi', readyInShell: true },
+    { id: 'sinyal-intelijen', title: 'Sinyal Intelijen', group: 'Pasar & Riset', legacyHref: '/broksum?tab=intel', readyInShell: true },
+    { id: 'broker-hunter', title: 'Broker Hunter', group: 'Pasar & Riset', legacyHref: '/analisis-saham?tab=broker-hunter', readyInShell: true },
+    { id: 'insider', title: 'Insider', group: 'Pasar & Riset', legacyHref: '/struktur-pasar', readyInShell: true },
+    { id: 'ranking', title: 'Ranking', group: 'Pasar & Riset', legacyHref: '/ranking', readyInShell: true },
+    { id: 'financial', title: 'Financial', group: 'Pasar & Riset', legacyHref: '/financial', readyInShell: true },
+    { id: 'struktur-pasar', title: 'Struktur Pasar', group: 'Pasar & Riset', legacyHref: '/struktur-pasar', readyInShell: true },
     { id: 'watchlist', title: 'Watchlist', group: 'Pantau', legacyHref: '/watchlist', readyInShell: false },
     { id: 'portfolio', title: 'Portfolio', group: 'Pantau', legacyHref: '/portofolio', readyInShell: false },
     { id: 'track-record', title: 'Track Record', group: 'Pantau', legacyHref: '/track-record', readyInShell: false },
@@ -32,7 +32,7 @@
     { id: 'pusat-akun', title: 'Pusat Akun', group: 'Akun & Dukungan', legacyHref: '/dashboard', readyInShell: true },
     { id: 'langganan', title: 'Langganan VIP', group: 'Akun & Dukungan', legacyHref: '/dashboard', readyInShell: true },
     { id: 'bantuan', title: 'Pusat Bantuan', group: 'Akun & Dukungan', legacyHref: '/bantuan-publik', readyInShell: true },
-    { id: 'pattern-radar', title: 'Pattern Radar', group: 'Administrasi', adminOnly: true, legacyHref: '/pattern-radar', readyInShell: false },
+    { id: 'pattern-radar', title: 'Pattern Radar', group: 'Administrasi', adminOnly: true, legacyHref: '/pattern-radar', readyInShell: true },
     { id: 'admin-console', title: 'Konsol Admin', group: 'Administrasi', adminOnly: true, legacyHref: '/admin-console', readyInShell: false }
   ];
 
@@ -576,15 +576,42 @@
       }
     } else if (state.route === 'analisis-saham') {
       if (root.ACChartWorkstation?.mount) {
+        const pendingPattern = state.pendingPatternFocus || null;
+        const pendingTrade = state.pendingTradeFocus || null;
+        const pendingCatatan = state.pendingCatatanFocus || null;
+        state.pendingPatternFocus = null;
+        state.pendingTradeFocus = null;
+        state.pendingCatatanFocus = null;
         await root.ACChartWorkstation.mount(viewEl, {
           user: state.user,
           role: state.role,
           ticker: state.ticker,
-          horizon: state.routeOpts?.horizon || null
+          horizon: state.routeOpts?.horizon || null,
+          pendingPatternFocus: pendingPattern,
+          pendingTradeFocus: pendingTrade,
+          pendingCatatanFocus: pendingCatatan
         }, navigate);
       } else {
         viewEl.innerHTML = '<div class="ac-panel">Modul Chart Workstation belum dimuat.</div>';
       }
+    } else if (state.route === 'sektor-hot' && root.ACSectorBandar?.renderSektorHot) {
+      await root.ACSectorBandar.renderSektorHot(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'bandarmologi' && root.ACSectorBandar?.renderBandarmologi) {
+      await root.ACSectorBandar.renderBandarmologi(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'sinyal-intelijen' && root.ACIntelBrokerInsider?.renderSinyalIntelijen) {
+      await root.ACIntelBrokerInsider.renderSinyalIntelijen(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'broker-hunter' && root.ACIntelBrokerInsider?.renderBrokerHunter) {
+      await root.ACIntelBrokerInsider.renderBrokerHunter(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'insider' && root.ACIntelBrokerInsider?.renderInsider) {
+      await root.ACIntelBrokerInsider.renderInsider(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'ranking' && root.ACRankingFinancialStructure?.renderRanking) {
+      await root.ACRankingFinancialStructure.renderRanking(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'financial' && root.ACRankingFinancialStructure?.renderFinancial) {
+      await root.ACRankingFinancialStructure.renderFinancial(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'struktur-pasar' && root.ACRankingFinancialStructure?.renderStrukturPasar) {
+      await root.ACRankingFinancialStructure.renderStrukturPasar(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'pattern-radar' && root.ACPatternRadarModule?.render) {
+      await root.ACPatternRadarModule.render(viewEl, state, navigate, setTicker);
     } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
       viewEl.innerHTML = renderAccountView();
     } else if (state.route === 'bantuan') {

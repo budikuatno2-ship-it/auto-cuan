@@ -48,7 +48,7 @@ const path = require('path');
 
 const quotaLimit = require('../../lib/quota-limit');
 const quotaState = require('../../lib/quota-state');
-const { requireAdminSession, isSameOrigin } = require('../../lib/admin-session');
+const { requireAdminSession, requireActiveAdminLegacy, isSameOrigin } = require('../../lib/admin-session');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 // Test/deploy override: operator or test harness may redirect the audit file.
@@ -218,6 +218,10 @@ async function handler(req, res) {
     if (!auth.ok) {
       return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
     }
+    const active = await requireActiveAdminLegacy(req);
+    if (!active.ok) {
+      return res.status(active.status || 403).json({ success: false, error: active.error || 'Akses admin ditolak.' });
+    }
     try {
       const now = new Date();
       const state = quotaState.readState(now);
@@ -255,6 +259,10 @@ async function handler(req, res) {
   const auth = requireAdminSession(req);
   if (!auth.ok) {
     return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+  }
+  const active = await requireActiveAdminLegacy(req);
+  if (!active.ok) {
+    return res.status(active.status || 403).json({ success: false, error: active.error || 'Akses admin ditolak.' });
   }
 
   let body = req.body;

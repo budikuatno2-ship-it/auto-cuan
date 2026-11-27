@@ -29,6 +29,12 @@ module.exports = async function handler(req, res) {
   if (!auth.ok) {
     return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
   }
+  if (typeof adminSession.requireActiveAdminLegacy === 'function') {
+    const active = await adminSession.requireActiveAdminLegacy(req);
+    if (!active.ok) {
+      return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
+    }
+  }
   if (req.method !== 'GET') {
     return json(res, 405, { success: false, error: 'Method not allowed' });
   }

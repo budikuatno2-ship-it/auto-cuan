@@ -249,7 +249,7 @@ test('5,6,7: budi session can list users, read logs, and save maintenance settin
 
     // 5. list users
     let sink = [];
-    let h = requireApiWithSupabaseStub('../api/admin-users', trackingSupabase({}, sink));
+    let h = requireApiWithSupabaseStub('../api/admin-users', trackingSupabase({ app_users: freshBudi() }, sink));
     let res = makeRes();
     await h({ method: 'POST', headers: sameOrigin(cookie), body: { action: 'list' } }, res);
     assert.equal(res.statusCode, 200);
@@ -258,7 +258,7 @@ test('5,6,7: budi session can list users, read logs, and save maintenance settin
 
     // 6. read admin logs
     sink = [];
-    h = requireApiWithSupabaseStub('../api/admin-logs', trackingSupabase({}, sink));
+    h = requireApiWithSupabaseStub('../api/admin-logs', trackingSupabase({ app_users: freshBudi() }, sink));
     res = makeRes();
     await h({ method: 'POST', headers: sameOrigin(cookie), body: {} }, res);
     assert.equal(res.statusCode, 200);
@@ -266,7 +266,7 @@ test('5,6,7: budi session can list users, read logs, and save maintenance settin
 
     // 7. save maintenance settings (writes app_settings, never app_users)
     sink = [];
-    h = requireApiWithSupabaseStub('../api/maintenance-settings', trackingSupabase({ app_settings: null }, sink));
+    h = requireApiWithSupabaseStub('../api/maintenance-settings', trackingSupabase({ app_users: freshBudi(), app_settings: null }, sink));
     res = makeRes();
     await h({ method: 'POST', headers: sameOrigin(cookie), body: { action: 'save', config: { maintenanceMode: false, message: 'x' } } }, res);
     assert.equal(res.statusCode, 200);
@@ -350,7 +350,7 @@ test('12: no password/device/approval/block mutation of budi across all flows', 
     // list via session
     const cookie = forwardCookie(res);
     sink = [];
-    h = requireApiWithSupabaseStub('../api/admin-users', trackingSupabase({}, sink));
+    h = requireApiWithSupabaseStub('../api/admin-users', trackingSupabase({ app_users: freshBudi() }, sink));
     res = makeRes();
     await h({ method: 'POST', headers: sameOrigin(cookie), body: { action: 'list' } }, res);
     aggregate.push.apply(aggregate, sink);

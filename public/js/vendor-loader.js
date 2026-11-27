@@ -41,6 +41,9 @@
     loadECharts: () => root.echarts
       ? Promise.resolve(root.echarts)
       : loadScript('/vendor/echarts-custom.min.js').then(() => root.echarts),
+    loadCytoscape: () => root.cytoscape
+      ? Promise.resolve(root.cytoscape)
+      : loadScript('/vendor/cytoscape.min.js').then(() => root.cytoscape),
     loadTabulator: () => {
       loadStyle('/vendor/tabulator.min.css');
       return root.Tabulator

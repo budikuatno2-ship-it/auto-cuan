@@ -36,7 +36,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { requireAdminSession } = require('../../lib/admin-session');
+const { requireAdminSession, requireActiveAdminLegacy } = require('../../lib/admin-session');
 const store = require('../../lib/admin-schedule-store');
 const engine = require('../../lib/admin-schedule-engine');
 const controlPlane = require('../../lib/schedule-control-plane');
@@ -322,6 +322,8 @@ async function handler(req, res) {
   }
   const auth = requireAdminSession(req);
   if (!auth.ok) return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+  const active = await requireActiveAdminLegacy(req);
+  if (!active.ok) return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
 
   try {
     const status = buildStatus(new Date());

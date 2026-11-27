@@ -54,6 +54,15 @@ async function requireActiveAdmin(req, opts) {
   return { ok: true, auth };
 }
 
+async function checkLegacyAdminActive(req, res) {
+  const active = await requireActiveAdminSession(req, getSupabase(), { allowMissingConfig: true });
+  if (!active.ok) {
+    res.status(active.status || 403).json({ success: false, error: active.error || 'Akses admin ditolak.' });
+    return false;
+  }
+  return true;
+}
+
 function isTruthyFlag(val) {
   if (val === true || val === 1) return true;
   if (typeof val === 'string') {
@@ -89,7 +98,7 @@ async function resolveApprovedAccess(req, res) {
 
   const result = await supabase
     .from('app_users')
-    .select('id, username, is_approved, is_blocked')
+    .select('id, username, is_approved, is_blocked, session_revoked_at')
     .eq('id', auth.session.uid)
     .maybeSingle();
 
@@ -98,6 +107,13 @@ async function resolveApprovedAccess(req, res) {
   }
 
   const account = result.data;
+  if (account.session_revoked_at) {
+    const revMs = Date.parse(account.session_revoked_at);
+    const iatMs = Number(auth.session.iat || 0) * 1000;
+    if (Number.isFinite(revMs) && (!iatMs || iatMs <= revMs)) {
+      return res.status(401).json({ success: false, error: 'Sesi telah dicabut.' });
+    }
+  }
   const signedUsername = String(auth.session.un || '').trim().toLowerCase();
   const accountUsername = String(account.username || '').trim().toLowerCase();
 
@@ -196,6 +212,10 @@ async function foreignUpload(req, res) {
   if (!access.ok) {
     return res.status(access.status || 403).json({ success: false, error: access.error });
   }
+  const activeAccess = await requireActiveAdmin(req, { allowMissingConfig: true });
+  if (!activeAccess.ok) {
+    return res.status(activeAccess.status || 403).json({ success: false, error: activeAccess.error });
+  }
 
   const mode = String(req.body && req.body.mode || '').trim().toLowerCase();
   let supabase = null;
@@ -220,6 +240,10 @@ async function fundamentalsUpload(req, res) {
   if (!access.ok) {
     return res.status(access.status || 403).json({ success: false, error: access.error });
   }
+  const activeAccess = await requireActiveAdmin(req, { allowMissingConfig: true });
+  if (!activeAccess.ok) {
+    return res.status(activeAccess.status || 403).json({ success: false, error: activeAccess.error });
+  }
 
   const mode = String(req.body && req.body.mode || '').trim().toLowerCase();
   let supabase = null;
@@ -238,6 +262,10 @@ async function ownershipUpload(req, res) {
   const access = requireBudiAdmin(req);
   if (!access.ok) {
     return res.status(access.status || 403).json({ success: false, error: access.error });
+  }
+  const activeAccess = await requireActiveAdmin(req, { allowMissingConfig: true });
+  if (!activeAccess.ok) {
+    return res.status(activeAccess.status || 403).json({ success: false, error: activeAccess.error });
   }
 
   const adminOwnership = require('../lib/admin-ownership-import');
@@ -329,6 +357,10 @@ async function deleteUser(req, res) {
   const access = requireBudiAdmin(req);
   if (!access.ok) {
     return res.status(access.status || 403).json({ success: false, error: access.error });
+  }
+  const activeAccess = await requireActiveAdmin(req, { allowMissingConfig: true });
+  if (!activeAccess.ok) {
+    return res.status(activeAccess.status || 403).json({ success: false, error: activeAccess.error });
   }
 
   const targetUsername = String(req.body && req.body.username || '').trim().toLowerCase();
@@ -550,6 +582,8 @@ async function aiEvalControl(req, res, statusOnly) {
 
   const access = requireBudiAdmin(req);
   if (!access.ok) return res.status(access.status || 403).json({ success: false, error: access.error });
+  const activeAccess = await requireActiveAdmin(req, { allowMissingConfig: true });
+  if (!activeAccess.ok) return res.status(activeAccess.status || 403).json({ success: false, error: activeAccess.error });
 
   const supabase = getSupabase();
   if (!supabase) return res.status(503).json({ success: false, error: 'Database belum dikonfigurasi.' });
@@ -597,6 +631,7 @@ async function handler(req, res) {
   if (action === 'online_list') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     const filter = req.body && req.body.filter;
     const query = req.body && req.body.query;
     const result = getOnlineList(filter, query);
@@ -606,6 +641,7 @@ async function handler(req, res) {
   if (action === 'admin_console_stats') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     recordHeartbeat(auth.session.un || 'budi', '/admin-console', 'Admin · Browser');
     const freshness = getDatasetFreshness();
     const jobs = getJobPipeline();
@@ -634,6 +670,7 @@ async function handler(req, res) {
   if (action === 'security_status') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     return res.status(200).json({ success: true, security: getSecurityStatus() });
   }
 
@@ -645,6 +682,7 @@ async function handler(req, res) {
     }
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const shield = require('../lib/security-shield');
       const ip = String((req.body && req.body.ip) || '').trim();
@@ -668,6 +706,7 @@ async function handler(req, res) {
     }
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const shield = require('../lib/security-shield');
       const ip = String((req.body && req.body.ip) || '').trim();
@@ -683,12 +722,14 @@ async function handler(req, res) {
   if (action === 'operational_status') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     return res.status(200).json({ success: true, operational: getOperationalStatus() });
   }
 
   if (action === 'data_health_inspect') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     const dataHealth = inspectDataHealth();
     return res.status(200).json({
       success: true,
@@ -701,6 +742,7 @@ async function handler(req, res) {
   if (action === 'backfill_forecast') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const adminSvc = require('../lib/admin-console-service');
       const forecast = adminSvc.getBackfillForecast();
@@ -721,6 +763,7 @@ async function handler(req, res) {
   if (action === 'quota_get') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const quotaManager = require('../lib/quota-manager');
       const snap = quotaManager.getQuotaStatus();
@@ -742,6 +785,7 @@ async function handler(req, res) {
     if (!isSameOrigin(req)) return res.status(403).json({ success: false, error: 'Permintaan ditolak.' });
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const quotaState = require('../lib/quota-state');
       const r = quotaState.requestKillAllJobs(auth.session.un || 'admin');
@@ -756,6 +800,7 @@ async function handler(req, res) {
     if (!isSameOrigin(req)) return res.status(403).json({ success: false, error: 'Permintaan ditolak.' });
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const quotaState = require('../lib/quota-state');
       const q = quotaState.enqueuePendingCatchup('force-catchup:' + (auth.session.un || 'admin'), new Date());
@@ -772,6 +817,7 @@ async function handler(req, res) {
     if (!isSameOrigin(req)) return res.status(403).json({ success: false, error: 'Permintaan ditolak.' });
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const quotaState = require('../lib/quota-state');
       const name = req.body && req.body.job;
@@ -788,6 +834,7 @@ async function handler(req, res) {
     if (!isSameOrigin(req)) return res.status(403).json({ success: false, error: 'Permintaan ditolak.' });
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const quotaState = require('../lib/quota-state');
       const body = req.body || {};
@@ -812,6 +859,7 @@ async function handler(req, res) {
   if (action === 'quota_holiday_detect') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const quotaState = require('../lib/quota-state');
       const body = req.body || {};
@@ -829,6 +877,7 @@ async function handler(req, res) {
   if (action === 'quota_preflight_check') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const quotaState = require('../lib/quota-state');
       const body = req.body || {};
@@ -842,6 +891,7 @@ async function handler(req, res) {
   if (action === 'pattern_radar_scan') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
 
     const minSim = Number(req.body && req.body.min_similarity) || 80;
     const patternFilter = String(req.body && req.body.pattern || 'all');
@@ -975,6 +1025,7 @@ async function handler(req, res) {
     }
     const auth = requireAdminSession(req);
     if (!auth.ok) return res.status(auth.status || 403).json({ success: false, error: auth.error || 'Akses admin ditolak.' });
+    if (!(await checkLegacyAdminActive(req, res))) return;
     try {
       const recapService = require('../lib/telegram-daily-recap');
       const scheduleStore = require('../lib/admin-schedule-store');

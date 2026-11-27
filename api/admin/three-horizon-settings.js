@@ -1,6 +1,6 @@
 'use strict';
 
-const { requireAdminSession, isSameOrigin } = require('../../lib/admin-session');
+const { requireAdminSession, requireActiveAdminLegacy, isSameOrigin } = require('../../lib/admin-session');
 const store = require('../../lib/three-horizon-config-store');
 
 function json(res, code, body) {
@@ -32,6 +32,8 @@ async function handler(req, res) {
   if (method === 'GET') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+    const active = await requireActiveAdminLegacy(req);
+    if (!active.ok) return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
     const read = store.get();
     if (!read.ok) return json(res, 500, { success: false, error: read.error || 'Gagal membaca konfigurasi Three-Horizon.' });
     return json(res, 200, { success: true, config: read.doc });
@@ -46,6 +48,8 @@ async function handler(req, res) {
   }
   const auth = requireAdminSession(req);
   if (!auth.ok) return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+  const active = await requireActiveAdminLegacy(req);
+  if (!active.ok) return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
 
   let body = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {

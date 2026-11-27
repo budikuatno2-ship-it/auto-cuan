@@ -31,7 +31,7 @@
  * ============================================================================
  */
 
-const { requireAuthenticatedSession, requireAdminSession, isSameOrigin } = require('../lib/admin-session');
+const { requireAuthenticatedSession, requireAdminSession, requireActiveAdminLegacy, requireActiveUserLegacy, isSameOrigin } = require('../lib/admin-session');
 const store = require('../lib/whats-new-store');
 const crypto = require('crypto');
 
@@ -97,6 +97,8 @@ async function handler(req, res) {
     if (method === 'GET') {
       const auth = requireAdminSession(req);
       if (!auth.ok) return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+      const activeAuth = await requireActiveAdminLegacy(req);
+      if (!activeAuth.ok) return json(res, activeAuth.status || 403, { success: false, error: activeAuth.error || 'Akses admin ditolak.' });
       const list = store.listReleases();
       if (!list.ok) return json(res, 500, { success: false, error: 'Gagal membaca data rilis.' });
       return json(res, 200, { success: true, releases: list.releases.map(publicRelease), version: list.version });
@@ -107,6 +109,8 @@ async function handler(req, res) {
     if (!isSameOrigin(req)) return json(res, 403, { success: false, error: 'Permintaan ditolak (origin berbeda).' });
     const auth = requireAdminSession(req);
     if (!auth.ok) return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+    const activeAuth = await requireActiveAdminLegacy(req);
+    if (!activeAuth.ok) return json(res, activeAuth.status || 403, { success: false, error: activeAuth.error || 'Akses admin ditolak.' });
 
     let body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) body = await readJsonBody(req);
@@ -147,6 +151,8 @@ async function handler(req, res) {
     if (!isSameOrigin(req)) return json(res, 403, { success: false, error: 'Permintaan ditolak (origin berbeda).' });
     const auth = requireAuthenticatedSession(req);
     if (!auth.ok) return json(res, auth.status || 401, { success: false, error: auth.error || 'Autentikasi diperlukan.' });
+    const activeUser = await requireActiveUserLegacy(req);
+    if (!activeUser.ok) return json(res, activeUser.status || 401, { success: false, error: activeUser.error || 'Autentikasi diperlukan.' });
 
     let body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) body = await readJsonBody(req);
@@ -169,6 +175,8 @@ async function handler(req, res) {
   if (method !== 'GET') return json(res, 405, { success: false, error: 'Method not allowed' });
   const auth = requireAuthenticatedSession(req);
   if (!auth.ok) return json(res, auth.status || 401, { success: false, error: auth.error || 'Autentikasi diperlukan.' });
+  const activeUser = await requireActiveUserLegacy(req);
+  if (!activeUser.ok) return json(res, activeUser.status || 401, { success: false, error: activeUser.error || 'Autentikasi diperlukan.' });
 
   const latest = store.getLatestPublished();
   if (!latest.ok) return json(res, 500, { success: false, error: 'Gagal membaca data rilis.' });

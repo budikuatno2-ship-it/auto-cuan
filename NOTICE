@@ -62,3 +62,7 @@ Auto Cuan strictly excludes pinets and @luxalgo/vela-pinets (AGPL-3.0).
    "Based on trawangan (https://github.com/KaleksananBarqi/trawangan), Created by Kaleksanan Barqi Aji Massani"
    (Chart ergonomics reference patterns adapted strictly to IDX/BEI tick fractions;
    zero pinets or AGPL-3.0 code included.)
+
+11. Cytoscape.js (MIT License)
+   Upstream: https://github.com/cytoscape/cytoscape.js
+   Bundled asset: public/vendor/cytoscape.min.js

@@ -264,9 +264,12 @@ test('Chart Workstation API & Engines: real 1D/1W candles, honest PROVIDER_UNAVA
   const proSess = { userId: 'u-pro', username: 'pro', role: 'PRO', isAdmin: false };
   const adminSess = { userId: 'adm-1', username: 'budi', role: 'ADMIN', isAdmin: true };
 
-  // Intraday MUST fail closed without splitting 1D bars
+  // Intraday MUST fail closed when upstream provider is unavailable, without splitting 1D bars
   for (const tf of ['5m', '15m', '30m', '1H']) {
-    const r = await callGateway('/api/chart/candles?ticker=BBCA&tf=' + tf, { sessionOverride: proSess });
+    const r = await callGateway('/api/chart/candles?ticker=BBCA&tf=' + tf, {
+      sessionOverride: proSess,
+      fetchFn: async () => ({ ok: false, status: 503, async json() { return {}; } })
+    });
     assert.equal(r.status, 200);
     assert.equal(r.body.available, false);
     assert.equal(r.body.availabilityStatus, 'PROVIDER_UNAVAILABLE');

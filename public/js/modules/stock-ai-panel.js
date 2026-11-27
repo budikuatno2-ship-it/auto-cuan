@@ -137,14 +137,16 @@
     const fund = ctx.fundamentals?.values || {};
     const extra = ctx.fundamentals?.extra || {};
     const m = mx.metrics || {};
+    const fmtMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfInt.format(Math.round(Number(v))) + suffix) : '-';
+    const fmtDecMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfDec.format(Number(v)) + suffix) : '-';
 
     return (
       '<div class="ac-facts-grid">' +
         '<div class="ac-fact-card"><span class="ac-fact-label">Penutupan (' + esc(mx.as_of) + ')</span><strong class="ac-fact-val">' + fmtRp(mx.last) + '</strong></div>' +
         '<div class="ac-fact-card"><span class="ac-fact-label">Papan / Sektor</span><strong class="ac-fact-val">' + esc(ctx.board || '-') + ' · ' + esc(extra.sector || '-') + '</strong></div>' +
-        '<div class="ac-fact-card"><span class="ac-fact-label">MA20 / MA50 / MA200</span><strong class="ac-fact-val">' + (m.ma20 ?? '-') + ' / ' + (m.ma50 ?? '-') + ' / ' + (m.ma200 ?? '-') + '</strong></div>' +
-        '<div class="ac-fact-card"><span class="ac-fact-label">RSI(14) &amp; RVOL(20)</span><strong class="ac-fact-val">' + (m.rsi14 != null ? nfDec.format(m.rsi14) : '-') + ' · ' + (m.volume_vs_avg20 != null ? nfDec.format(m.volume_vs_avg20) + 'x' : '-') + '</strong></div>' +
-        '<div class="ac-fact-card"><span class="ac-fact-label">PBV / ROE TTM / DER</span><strong class="ac-fact-val">' + (fund.pbv != null ? nfDec.format(fund.pbv) + 'x' : '-') + ' / ' + (fund.roe_ttm != null ? nfDec.format(fund.roe_ttm) + '%' : '-') + ' / ' + (fund.der != null ? nfDec.format(fund.der) + 'x' : '-') + '</strong></div>' +
+        '<div class="ac-fact-card"><span class="ac-fact-label">MA20 / MA50 / MA200</span><strong class="ac-fact-val">' + fmtMetric(m.ma20) + ' / ' + fmtMetric(m.ma50) + ' / ' + fmtMetric(m.ma200) + '</strong></div>' +
+        '<div class="ac-fact-card"><span class="ac-fact-label">RSI(14) Wilder &amp; RVOL(20)</span><strong class="ac-fact-val">' + fmtDecMetric(m.rsi14) + ' · ' + fmtDecMetric(m.volume_vs_avg20, 'x') + '</strong></div>' +
+        '<div class="ac-fact-card"><span class="ac-fact-label">PBV / ROE TTM / DER</span><strong class="ac-fact-val">' + fmtDecMetric(fund.pbv, 'x') + ' / ' + fmtDecMetric(fund.roe_ttm, '%') + ' / ' + fmtDecMetric(fund.der, 'x') + '</strong></div>' +
         '<div class="ac-fact-card"><span class="ac-fact-label">Rentang Swing 60H</span><strong class="ac-fact-val">' + fmtRp(mx.swing?.low) + ' - ' + fmtRp(mx.swing?.high) + '</strong></div>' +
       '</div>' +
       '<div class="ac-table-wrap" tabindex="0" role="region" aria-label="Tabel Fibonacci Retracement 60H">' +
@@ -347,14 +349,21 @@
       const r = await fetch('/api/workspace/stock-ai/byok/models', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider: state.byokDraft.provider })
+        body: JSON.stringify({
+          provider: state.byokDraft.provider,
+          baseUrl: state.byokDraft.baseUrl,
+          apiKey: state.byokDraft.apiKey || undefined
+        })
       });
       const d = await r.json().catch(() => ({}));
       if (r.ok && Array.isArray(d.models)) {
         state.modelsCatalog = d.models;
-        state.byokStatusMsg = 'Tersedia ' + d.models.length + ' model referensi.';
-        render();
+        const srcTag = d.discoverySource === 'PROVIDER_API' ? 'dari API provider langsung' : 'referensi statis (input manual tetap tersedia)';
+        state.byokStatusMsg = `Tersedia ${d.models.length} model (${srcTag}).`;
+      } else {
+        state.byokStatusMsg = 'Gagal memuat model: ' + (d.message || d.error || ('HTTP ' + r.status));
       }
+      render();
     });
     hostRef.querySelector('#aiByokSaveBtn')?.addEventListener('click', async () => {
       const r = await fetch('/api/workspace/stock-ai/byok', {
@@ -373,10 +382,12 @@
       render();
     });
     hostRef.querySelector('#aiByokTestBtn')?.addEventListener('click', async () => {
+      state.byokStatusMsg = 'Menghubungi provider AI...';
+      render();
       const r = await fetch('/api/workspace/stock-ai/byok/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ executeLiveHandshake: false })
+        body: JSON.stringify({ executeLiveHandshake: true })
       });
       const d = await r.json().catch(() => ({}));
       state.byokStatusMsg = d.message || d.error || 'Selesai.';

@@ -109,6 +109,23 @@ function responseForRequest(data, req) {
   return publicData;
 }
 
+async function filterResponseForRequestAsync(data, req) {
+  var out = responseForRequest(data, req);
+  if (!out || typeof out !== 'object' || !hasPatternMapAccess(req)) return out;
+  if (adminSession && typeof adminSession.requireActiveAdminLegacy === 'function') {
+    var active = await adminSession.requireActiveAdminLegacy(req);
+    if (!active || !active.ok) {
+      var stripped = Object.assign({}, out);
+      delete stripped.patternMap;
+      delete stripped.pattern_map_meta;
+      delete stripped.classicPatterns;
+      delete stripped.classic_pattern_meta;
+      return stripped;
+    }
+  }
+  return out;
+}
+
 function c10EtagFor(data) {
   try {
     var str = JSON.stringify(data);
@@ -241,7 +258,7 @@ module.exports = async function handler(req, res) {
     var cached = cache[cacheKey];
     var requestJakartaToday = t1Policy.formatJakartaDate(clock.now());
     if (cached && cached.data && cached.data.jakarta_today === requestJakartaToday && (Date.now() - cached.timestamp < CACHE_TTL)) {
-      var c10out = responseForRequest(cached.data, req);
+      var c10out = await filterResponseForRequestAsync(cached.data, req);
       if (c10Maybe304(req, res, c10out)) return;
       return res.status(200).json(c10out);
     }
@@ -450,7 +467,8 @@ module.exports = async function handler(req, res) {
     // response policy per request. This prevents a guest/non-admin cache hit from
     // receiving Pattern geometry while keeping Technical Chart caching unchanged.
     setBoundedCache(cacheKey, result);
-    return res.status(200).json(responseForRequest(result, req));
+    var outPayload = await filterResponseForRequestAsync(result, req);
+    return res.status(200).json(outPayload);
 
   } catch (err) {
     console.error('candles error:', err);

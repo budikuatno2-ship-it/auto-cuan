@@ -678,3 +678,23 @@ html {
   color: var(--ac-ink);
   font-size: 0.8125rem;
 }
+.ac-pill-ok {
+  background: var(--ac-pos-soft, rgba(14, 102, 80, 0.14));
+  color: var(--ac-pos, #0E6650);
+  border: 1px solid rgba(14, 102, 80, 0.3);
+}
+.ac-pill-bad {
+  background: var(--ac-neg-soft, rgba(180, 35, 60, 0.12));
+  color: var(--ac-neg, #B4233C);
+  border: 1px solid rgba(180, 35, 60, 0.28);
+}
+[data-theme="dark"] .ac-pill-ok {
+  background: rgba(61, 199, 155, 0.16);
+  color: #3DC79B;
+  border-color: rgba(61, 199, 155, 0.35);
+}
+[data-theme="dark"] .ac-pill-bad {
+  background: rgba(239, 83, 80, 0.18);
+  color: #FDA4AF;
+  border-color: rgba(239, 83, 80, 0.38);
+}

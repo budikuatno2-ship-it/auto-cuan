@@ -12,7 +12,7 @@ const shield = require('../lib/security-shield');
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const API_DIR = path.join(ROOT_DIR, 'api');
-const DATA_DIR = path.join(ROOT_DIR, 'data');
+const DATA_DIR = process.env.AUTO_CUAN_DATA_DIR || path.join(ROOT_DIR, 'data');
 
 const API_LATENCY_WINDOW = [];
 const API_LATENCY_WINDOW_MS = 5 * 60 * 1000;
