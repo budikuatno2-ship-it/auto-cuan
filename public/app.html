@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auto Cuan Workspace</title>
+  <link rel="stylesheet" href="/fonts/ac-fonts.css">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app-shell.css">
+  <link rel="stylesheet" href="/css/motion.css">
+</head>
+<body>
+  <a class="ac-skip-link" href="#workspaceView">Lewati ke konten utama</a>
+
+  <div class="ac-shell" id="acShell">
+    <aside class="ac-rail" id="acRail" aria-label="Menu Workspace Auto Cuan">
+      <div class="ac-rail-head">
+        <a class="ac-rail-brand" href="/" aria-label="Beranda Auto Cuan">
+          <span class="ac-rail-mark"><i data-ac-icon="logo" data-size="16"></i></span>
+          <span class="ac-rail-brand-text">Auto Cuan</span>
+        </a>
+        <button type="button" class="ac-icon-btn" id="railPinBtn" aria-label="Sematkan atau ciutkan sidebar" aria-pressed="true" style="min-width:32px; min-height:32px; padding:0;">
+          <i data-ac-icon="sidebar" data-size="15"></i>
+        </button>
+      </div>
+
+      <nav class="ac-rail-scroll" id="acSidebarNav" aria-label="Navigasi Halaman Workspace">
+        <div class="ac-rail-group-title">Utama</div>
+        <button type="button" class="ac-nav-item" data-route="dashboard" aria-label="Dashboard" aria-current="page"><i data-ac-icon="dashboard" data-size="16"></i><span class="ac-nav-label">Dashboard</span></button>
+        <button type="button" class="ac-nav-item" data-route="screener" aria-label="Screener"><i data-ac-icon="screener" data-size="16"></i><span class="ac-nav-label">Screener</span></button>
+
+        <div class="ac-rail-group-title">Pasar &amp; Riset</div>
+        <button type="button" class="ac-nav-item" data-route="sektor-hot" aria-label="Sektor Hot"><i data-ac-icon="sektor-hot" data-size="16"></i><span class="ac-nav-label">Sektor Hot</span></button>
+        <button type="button" class="ac-nav-item" data-route="catatan-admin" aria-label="Catatan Admin"><i data-ac-icon="catatan-admin" data-size="16"></i><span class="ac-nav-label">Catatan Admin</span></button>
+        <button type="button" class="ac-nav-item" data-route="analisis-saham" aria-label="Analisis Saham"><i data-ac-icon="analisis" data-size="16"></i><span class="ac-nav-label">Analisis Saham</span></button>
+        <button type="button" class="ac-nav-item" data-route="bandarmologi" aria-label="Bandarmologi"><i data-ac-icon="bandarmologi" data-size="16"></i><span class="ac-nav-label">Bandarmologi</span></button>
+        <button type="button" class="ac-nav-item" data-route="sinyal-intelijen" aria-label="Sinyal Intelijen"><i data-ac-icon="intel" data-size="16"></i><span class="ac-nav-label">Sinyal Intelijen</span></button>
+        <button type="button" class="ac-nav-item" data-route="broker-hunter" aria-label="Broker Hunter"><i data-ac-icon="hunter" data-size="16"></i><span class="ac-nav-label">Broker Hunter</span></button>
+        <button type="button" class="ac-nav-item" data-route="insider" aria-label="Insider"><i data-ac-icon="insider" data-size="16"></i><span class="ac-nav-label">Insider</span></button>
+        <button type="button" class="ac-nav-item" data-route="ranking" aria-label="Ranking"><i data-ac-icon="ranking" data-size="16"></i><span class="ac-nav-label">Ranking</span></button>
+        <button type="button" class="ac-nav-item" data-route="financial" aria-label="Financial"><i data-ac-icon="financial" data-size="16"></i><span class="ac-nav-label">Financial</span></button>
+        <button type="button" class="ac-nav-item" data-route="struktur-pasar" aria-label="Struktur Pasar"><i data-ac-icon="struktur-pasar" data-size="16"></i><span class="ac-nav-label">Struktur Pasar</span></button>
+
+        <div class="ac-rail-group-title">Pantau</div>
+        <button type="button" class="ac-nav-item" data-route="watchlist" aria-label="Watchlist"><i data-ac-icon="watchlist" data-size="16"></i><span class="ac-nav-label">Watchlist</span></button>
+        <button type="button" class="ac-nav-item" data-route="portfolio" aria-label="Portfolio"><i data-ac-icon="portfolio" data-size="16"></i><span class="ac-nav-label">Portfolio</span></button>
+        <button type="button" class="ac-nav-item" data-route="track-record" aria-label="Track Record"><i data-ac-icon="track-record" data-size="16"></i><span class="ac-nav-label">Track Record</span></button>
+        <button type="button" class="ac-nav-item" data-route="kelola-keuangan" aria-label="Kelola Keuangan"><i data-ac-icon="kelola-keuangan" data-size="16"></i><span class="ac-nav-label">Kelola Keuangan</span></button>
+
+        <div class="ac-rail-group-title">Akun &amp; Dukungan</div>
+        <button type="button" class="ac-nav-item" data-route="pusat-akun" aria-label="Pusat Akun"><i data-ac-icon="pusat-akun" data-size="16"></i><span class="ac-nav-label">Pusat Akun</span></button>
+        <button type="button" class="ac-nav-item" data-route="langganan" aria-label="Langganan VIP"><i data-ac-icon="portfolio" data-size="16"></i><span class="ac-nav-label">Langganan VIP</span></button>
+        <button type="button" class="ac-nav-item" data-route="bantuan" aria-label="Pusat Bantuan"><i data-ac-icon="bantuan" data-size="16"></i><span class="ac-nav-label">Pusat Bantuan</span></button>
+
+        <div class="ac-rail-group-title ac-admin-only" id="adminGroupTitle" hidden>Administrasi</div>
+        <button type="button" class="ac-nav-item ac-admin-only" data-route="pattern-radar" aria-label="Pattern Radar" hidden><i data-ac-icon="pattern-radar" data-size="16"></i><span class="ac-nav-label">Pattern Radar</span></button>
+        <button type="button" class="ac-nav-item ac-admin-only" data-route="admin-console" aria-label="Konsol Admin" hidden><i data-ac-icon="admin-console" data-size="16"></i><span class="ac-nav-label">Konsol Admin</span></button>
+      </nav>
+    </aside>
+
+    <div class="ac-main-col">
+      <header class="ac-topbar">
+        <div class="ac-topbar-left">
+          <button type="button" class="ac-cmd-trigger" id="cmdOpenBtn">
+            <span style="display:inline-flex; align-items:center; gap:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+              <i data-ac-icon="search" data-size="14"></i>
+              <span>Cari emiten BEI atau pindah halaman...</span>
+            </span>
+            <kbd class="ac-cmd-kbd">Ctrl+K</kbd>
+          </button>
+        </div>
+
+        <div class="ac-topbar-right">
+          <button type="button" class="ac-icon-btn" id="telemetryBtn" aria-label="Status Pasar BEI" aria-expanded="false" aria-controls="telemetryPopover">
+            <i data-ac-icon="activity" data-size="15"></i>
+            <span class="ac-hide-xs">Pasar BEI</span>
+          </button>
+
+          <button type="button" class="ac-icon-btn" id="siMataHelpBtn" aria-label="Bantuan edukasi Si Mata" title="Bantuan edukasi Si Mata">
+            <i data-ac-icon="si-mata" data-size="16"></i>
+            <span class="ac-hide-xs">Si Mata</span>
+          </button>
+
+          <button type="button" class="ac-icon-btn" id="quickSupportBtn" aria-label="Buka Pusat Bantuan" title="Pusat Bantuan dan Admin">
+            <i data-ac-icon="bantuan" data-size="16"></i>
+          </button>
+
+          <button type="button" class="ac-icon-btn" id="appThemeBtn" aria-label="Ganti ke tema gelap">
+            <i data-ac-icon="moon" data-size="16"></i>
+          </button>
+
+          <span class="ac-pill ac-pill-brand" id="sessionUserBadge">Memuat</span>
+          <button type="button" class="ac-icon-btn" id="logoutBtn" hidden>Keluar</button>
+        </div>
+      </header>
+
+      <main class="ac-workspace" id="workspaceView" tabindex="-1" data-render-ready="false" data-rendered-route="">
+        <div>Memuat sesi pengguna...</div>
+      </main>
+    </div>
+  </div>
+
+  <nav class="ac-mobile-bar" aria-label="Navigasi Cepat Ponsel">
+    <button type="button" class="ac-mob-btn" data-route="dashboard" aria-current="page"><i data-ac-icon="dashboard" data-size="18"></i><span>Dashboard</span></button>
+    <button type="button" class="ac-mob-btn" data-route="screener"><i data-ac-icon="screener" data-size="18"></i><span>Screener</span></button>
+    <button type="button" class="ac-mob-btn" data-route="analisis-saham"><i data-ac-icon="analisis" data-size="18"></i><span>Chart</span></button>
+    <button type="button" class="ac-mob-btn" data-route="watchlist"><i data-ac-icon="watchlist" data-size="18"></i><span>Pantau</span></button>
+    <button type="button" class="ac-mob-btn" id="mobMoreBtn" aria-expanded="false" aria-controls="mobMoreDrawer"><i data-ac-icon="menu" data-size="18"></i><span>Lainnya</span></button>
+  </nav>
+
+  <div class="ac-mobile-drawer" id="mobMoreDrawer" hidden></div>
+
+  <div class="ac-popover" id="telemetryPopover" role="dialog" aria-label="Status Data dan Bursa" hidden>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <strong>Ringkasan Status Data BEI</strong>
+      <button type="button" class="ac-icon-btn" id="telemetryCloseBtn" aria-label="Tutup status"><i data-ac-icon="close" data-size="14"></i></button>
+    </div>
+    <div id="telemetryBody" style="font-size:0.8125rem; color:var(--ac-ink-2); display:flex; flex-direction:column; gap:6px;">
+      <div>Memuat status EOD dan layanan...</div>
+    </div>
+  </div>
+
+  <div class="ac-backdrop" id="cmdBackdrop" hidden>
+    <div class="ac-dialog" role="dialog" aria-modal="true" aria-labelledby="cmdDialogTitle">
+      <div class="ac-dialog-head">
+        <strong id="cmdDialogTitle">Pencarian Cepat Emiten &amp; Halaman</strong>
+        <button type="button" class="ac-icon-btn" id="cmdCloseBtn" aria-label="Tutup pencarian"><i data-ac-icon="close" data-size="15"></i></button>
+      </div>
+      <div class="ac-dialog-body">
+        <div class="ac-field">
+          <label for="cmdSearchInput" class="sr-only">Ketik kode saham atau nama menu</label>
+          <input class="ac-input" id="cmdSearchInput" type="search" placeholder="Ketik kode emiten (mis. BBCA, TLKM) atau menu...">
+        </div>
+        <div id="cmdResultsHost" style="display:flex; flex-direction:column; gap:2px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ac-backdrop" id="eduBackdrop" hidden>
+    <div class="ac-dialog" role="dialog" aria-modal="true" aria-labelledby="eduDialogTitle">
+      <div class="ac-dialog-head">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <i data-ac-icon="si-mata" data-size="18"></i>
+          <strong id="eduDialogTitle">Si Mata: Asisten Edukasi Auto Cuan</strong>
+          <span class="ac-pill ac-pill-warn">Asisten AI · Bukan Admin Manusia</span>
+        </div>
+        <button type="button" class="ac-icon-btn" id="eduCloseBtn" aria-label="Tutup bantuan edukasi"><i data-ac-icon="close" data-size="15"></i></button>
+      </div>
+      <div class="ac-dialog-body">
+        <p style="margin-top:0; color:var(--ac-ink-2);">Gunakan panduan cepat di bawah atau buka Pusat Bantuan untuk dokumentasi lengkap.</p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+          <button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="eduGoAiChatBtn">Panduan Si Mata</button>
+          <button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="eduGoAdminChatBtn">Buka Pusat Bantuan</button>
+        </div>
+        <div class="ac-panel" id="eduAnswerBox" style="background:var(--ac-bg); font-size:0.875rem; color:var(--ac-ink-2);">
+          Si Mata tidak mengubah status akun, membaca kunci API, atau menjanjikan hasil profit saham. Chat Support &amp; tiket terintegrasi akan aktif bertahap pada pembaruan Pusat Bantuan.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/floating-ui.core.umd.min.js"></script>
+  <script src="/vendor/floating-ui.dom.umd.min.js"></script>
+  <script src="/vendor/tabbable.umd.min.js"></script>
+  <script src="/vendor/focus-trap.umd.min.js"></script>
+  <script src="/vendor/motion-mini.min.js"></script>
+  <script src="/js/icons.js"></script>
+  <script src="/js/motion-controller.js"></script>
+  <script src="/js/sizing-engine.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

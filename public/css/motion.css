@@ -1,0 +1,225 @@
+/* Auto Cuan Motion System (GPU-composited opacity & transform only, Trawangan clarity + Reduced Motion safe). */
+:root {
+  --ac-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ac-ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --ac-dur-fast: 130ms;
+  --ac-dur-med: 210ms;
+  --ac-dur-enter: 230ms;
+}
+
+@keyframes acRouteReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes acModalEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acDrawerSlide {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ac-drawer-panel {
+  animation: acDrawerSlide var(--ac-dur-med) var(--ac-ease-out) both;
+}
+
+.ac-route-enter {
+  animation: acRouteReveal var(--ac-dur-enter) var(--ac-ease-out) both;
+  will-change: opacity, transform;
+}
+
+.ac-panel {
+  contain: layout style;
+}
+
+.ac-inspector-panel {
+  transition: opacity var(--ac-dur-fast) var(--ac-ease-std), transform var(--ac-dur-med) var(--ac-ease-out);
+}
+.ac-inspector-panel.is-updating {
+  animation: acRouteReveal var(--ac-dur-fast) var(--ac-ease-out) both;
+}
+
+.ac-btn,
+.ac-tab-btn,
+.ac-seg-btn {
+  transition: transform var(--ac-dur-fast) var(--ac-ease-std), opacity var(--ac-dur-fast) var(--ac-ease-std);
+}
+.ac-btn:active:not(:disabled),
+.ac-tab-btn:active:not(:disabled),
+.ac-seg-btn:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0);
+}
+
+.ac-kpi-grid .ac-kpi-card {
+  transition: transform var(--ac-dur-med) var(--ac-ease-out), opacity var(--ac-dur-med) var(--ac-ease-out);
+}
+
+.ac-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(16, 20, 19, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.ac-modal-backdrop[hidden] {
+  display: none !important;
+}
+.ac-modal-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--ac-surface);
+  color: var(--ac-ink);
+  border: 1px solid var(--ac-border-strong);
+  border-radius: var(--r-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-3);
+  animation: acModalEnter var(--ac-dur-med) var(--ac-ease-out) both;
+}
+
+/* Strict exclusion: zero animation on heavy charts, graphs, or bulk table rows */
+.ac-cw-chart-box,
+.ac-cw-dual-canvas,
+.ac-cyto-box,
+.ac-viz-box,
+table tr,
+canvas {
+  animation: none !important;
+}
+
+/* Additional clean utility layout styles for redesigned deep workspaces */
+.ac-subtabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--ac-border-hairline);
+  padding-bottom: 10px;
+}
+.ac-subtab-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--ac-border-hairline);
+  background: var(--ac-surface);
+  color: var(--ac-ink-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ac-subtab-btn[aria-selected="true"] {
+  background: var(--ac-brand);
+  border-color: var(--ac-brand);
+  color: var(--ac-on-brand);
+}
+.ac-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 12px;
+  background: var(--ac-surface-sunken);
+  border: 1px solid var(--ac-border-hairline);
+  border-radius: var(--r-md);
+  margin-bottom: 12px;
+}
+.ac-filter-bar .ac-field {
+  min-width: 130px;
+  flex: 1 1 140px;
+  margin: 0;
+}
+.ac-pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ac-border-hairline);
+  font-size: 0.8125rem;
+}
+.ac-admin-group-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.ac-admin-group-pill {
+  padding: 5px 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--ac-border-strong);
+  background: var(--ac-surface-sunken);
+  color: var(--ac-ink-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ac-admin-group-pill[aria-pressed="true"] {
+  background: var(--ac-brand-soft);
+  border-color: var(--ac-brand);
+  color: var(--ac-brand);
+}
+.ac-quota-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.ac-cyto-box.is-fullscreen-graph {
+  position: fixed !important;
+  inset: 16px !important;
+  z-index: 1150 !important;
+  height: calc(100vh - 32px) !important;
+  background: var(--ac-surface) !important;
+  border: 2px solid var(--ac-brand) !important;
+  border-radius: var(--r-lg) !important;
+  box-shadow: var(--shadow-3) !important;
+}
+
+@media (max-width: 768px) {
+  .ac-subtab-btn,
+  .ac-admin-group-pill {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .ac-route-enter,
+  .ac-inspector-panel.is-updating,
+  .ac-modal-card,
+  .ac-drawer-panel {
+    animation: none !important;
+    transform: none !important;
+  }
+}

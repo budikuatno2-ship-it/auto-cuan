@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auto Cuan: Akun dan Keamanan</title>
+  <link rel="stylesheet" href="/fonts/ac-fonts.css">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body class="au-page">
+  <a class="ac-skip-link" href="#authCard">Lewati ke formulir akun</a>
+
+  <header class="au-header">
+    <div class="au-header-inner">
+      <div class="au-header-left">
+        <a class="au-btn au-btn-ghost au-back-btn" id="auBackLandingLink" href="/">
+          <i data-ac-icon="arrow-left" data-size="16"></i>
+          <span>Kembali ke Beranda</span>
+        </a>
+        <a class="au-brand" href="/" aria-label="Beranda Auto Cuan">
+          <span class="au-brand-mark" aria-hidden="true"><i data-ac-icon="logo" data-size="18"></i></span>
+          <span>Auto Cuan</span>
+        </a>
+      </div>
+      <div class="au-header-right">
+        <a class="au-btn au-btn-ghost" href="/bantuan-publik">Bantuan Publik</a>
+        <button type="button" class="au-btn au-btn-ghost au-btn-icon" id="auThemeBtn" aria-label="Ganti tema">
+          <i data-ac-icon="moon" data-size="16"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="au-main">
+    <div class="au-grid">
+      <section class="au-context" aria-labelledby="auContextHeading">
+        <h1 id="auContextHeading">Masuk ke Workspace Auto Cuan.</h1>
+        <p id="auContextLead">Gunakan alamat Gmail aktif atau username terdaftar beserta kata sandi akun Anda untuk membuka ruang kerja analisis saham BEI.</p>
+        <ul class="au-context-list" id="auContextList">
+          <li><i data-ac-icon="check" data-size="16"></i><span>Akun aktif langsung terhubung ke ruang kerja Dashboard, Screener, Chart, dan Watchlist.</span></li>
+          <li><i data-ac-icon="check" data-size="16"></i><span>Kata sandi diproses dengan hash SHA-256 sebelum dikirim dan sesi memakai cookie HttpOnly sisi server.</span></li>
+          <li><i data-ac-icon="check" data-size="16"></i><span>Belum memiliki akun atau perlu pemulihan? Gunakan tab Daftar atau Reset Sandi di samping.</span></li>
+        </ul>
+      </section>
+
+      <section class="au-card" id="authCard" aria-label="Formulir Akun Auto Cuan">
+        <div id="auLeaveConfirm" class="au-alert au-alert-warn" role="alertdialog" aria-labelledby="auLeaveTitle" style="margin-bottom:14px;" hidden>
+          <strong id="auLeaveTitle" style="display:block;margin-bottom:4px;">Ada isian formulir yang belum dikirim.</strong>
+          <div style="font-size:0.84rem;margin-bottom:10px;">Kembali ke Beranda akan mengosongkan draf ketikan yang belum dikirim.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="au-btn au-btn-primary" id="auLeaveConfirmYes" href="/">Ya, Kembali ke Beranda</a>
+            <button type="button" class="au-btn au-btn-ghost" id="auLeaveConfirmNo">Tetap di Halaman Ini</button>
+          </div>
+        </div>
+
+        <div class="au-tabs" role="tablist" aria-label="Pilih mode autentikasi">
+          <button type="button" class="au-tab" role="tab" id="tabMasuk" aria-selected="true" aria-controls="panelMasuk" data-auth-tab="masuk">Masuk</button>
+          <button type="button" class="au-tab" role="tab" id="tabDaftar" aria-selected="false" aria-controls="panelDaftar" data-auth-tab="daftar">Daftar</button>
+          <button type="button" class="au-tab" role="tab" id="tabReset" aria-selected="false" aria-controls="panelReset" data-auth-tab="reset">Reset Sandi</button>
+        </div>
+
+        <div id="auAlertBox" class="au-alert" role="alert" hidden></div>
+
+        <form class="au-form" id="panelMasuk" role="tabpanel" aria-labelledby="tabMasuk" novalidate>
+          <div class="au-field">
+            <label for="loginIdentifier">Email Gmail atau Username</label>
+            <input class="au-input" id="loginIdentifier" type="text" autocomplete="username" placeholder="nama@gmail.com atau username" value="">
+          </div>
+          <div class="au-field">
+            <label for="loginPassword">Kata Sandi</label>
+            <div class="au-input-wrap">
+              <input class="au-input au-input-pw" id="loginPassword" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" value="">
+              <button type="button" class="au-pw-toggle" data-pw-toggle="loginPassword" aria-label="Tampilkan kata sandi" aria-pressed="false">
+                <i data-ac-icon="eye" data-size="18"></i>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="au-btn au-btn-primary" id="loginSubmitBtn">Masuk ke Workspace</button>
+
+          <div class="au-approval-panel" id="loginPendingPanel" hidden>
+            <strong>Akun Anda menunggu verifikasi dan persetujuan admin.</strong>
+            <div style="font-size:0.875rem; color:var(--ac-ink-2);">Gunakan kode verifikasi berikut pada bot Telegram resmi lalu tunggu aktivasi dari admin.</div>
+            <div class="au-code-box" id="loginTgCodeWrap" hidden>
+              <span class="au-code-val" id="loginTgCodeVal">-</span>
+              <button type="button" class="au-btn au-btn-ghost" id="copyLoginTgBtn">Salin Kode Bot</button>
+            </div>
+            <div class="au-code-box">
+              <span class="au-code-val" id="loginApprovalCodeVal" style="font-size:1.05rem;">-</span>
+              <button type="button" class="au-btn au-btn-ghost" id="copyLoginApprovalBtn">Salin Rujukan</button>
+            </div>
+            <a class="au-btn au-btn-primary" id="loginTgBotLink" href="https://t.me/AutoCuanVerificationBot" target="_blank" rel="noopener noreferrer">Buka @AutoCuanVerificationBot</a>
+          </div>
+        </form>
+
+        <div id="panelDaftar" role="tabpanel" aria-labelledby="tabDaftar" hidden>
+          <form class="au-form" id="registerForm" novalidate>
+            <div class="au-field">
+              <label for="regUsername">Username (2-30 karakter)</label>
+              <input class="au-input" id="regUsername" type="text" autocomplete="username" placeholder="huruf kecil, angka, titik, _ atau -" maxlength="30" value="">
+            </div>
+            <div class="au-field">
+              <label for="regEmail">Alamat Gmail Aktif</label>
+              <input class="au-input" id="regEmail" type="email" autocomplete="email" placeholder="contoh@gmail.com" value="">
+            </div>
+            <div class="au-field">
+              <label for="regPassword">Buat Kata Sandi (minimal 8 karakter, huruf besar/kecil &amp; angka)</label>
+              <div class="au-input-wrap">
+                <input class="au-input au-input-pw" id="regPassword" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter" value="">
+                <button type="button" class="au-pw-toggle" data-pw-toggle="regPassword" aria-label="Tampilkan kata sandi baru" aria-pressed="false">
+                  <i data-ac-icon="eye" data-size="18"></i>
+                </button>
+              </div>
+            </div>
+            <label class="au-check">
+              <input type="checkbox" id="regTerms">
+              <span>Saya menyetujui <a href="/ketentuan" target="_blank" rel="noopener noreferrer" style="color:var(--ac-brand);font-weight:700;">Peraturan &amp; Ketentuan</a> serta memahami bahwa Auto Cuan adalah alat bantu analisis dan bukan penasihat investasi.</span>
+            </label>
+            <button type="submit" class="au-btn au-btn-primary" id="regSubmitBtn">Buat Akun &amp; Minta Kode Verifikasi</button>
+          </form>
+
+          <div class="au-approval-panel" id="registerApprovalPanel" hidden>
+            <strong>Permintaan pendaftaran tersimpan.</strong>
+            <div style="font-size:0.875rem; color:var(--ac-ink-2);">Kirim kode verifikasi sekali pakai (8 karakter) ke bot Telegram resmi sebelum batas waktu (<strong id="regTtlClock" class="ac-num">15:00</strong>) dan simpan kode rujukan publik untuk konfirmasi Admin. Kembali ke Beranda tidak membatalkan pendaftaran.</div>
+            <div>
+              <div style="font-size:0.75rem; font-weight:700; color:var(--ac-ink-2); margin-bottom:4px;">Kode Verifikasi Telegram (8 Karakter Sekali Pakai)</div>
+              <div class="au-code-box">
+                <span class="au-code-val" id="regTgVerifyCode">-</span>
+                <button type="button" class="au-btn au-btn-ghost" id="copyTgCodeBtn">Salin</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:0.75rem; font-weight:700; color:var(--ac-ink-2); margin-bottom:4px;">Kode Rujukan Persetujuan Publik (Bukan Kredensial)</div>
+              <div class="au-code-box">
+                <span class="au-code-val" id="regApprovalCode" style="font-size:1.05rem;">-</span>
+                <button type="button" class="au-btn au-btn-ghost" id="copyCodeBtn">Salin Kode</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="au-btn au-btn-primary" id="regTgBotLink" href="https://t.me/AutoCuanVerificationBot" target="_blank" rel="noopener noreferrer" style="flex:1;">Buka @AutoCuanVerificationBot</a>
+              <button type="button" class="au-btn au-btn-ghost" id="resetRegisterBtn" style="flex:1;">Gunakan Akun Lain</button>
+            </div>
+            <a class="au-btn au-btn-ghost" id="regStepBackHomeBtn" href="/"><i data-ac-icon="arrow-left" data-size="16"></i><span>Kembali ke Beranda</span></a>
+          </div>
+        </div>
+
+        <div id="panelReset" role="tabpanel" aria-labelledby="tabReset" hidden>
+          <form class="au-form" id="resetRequestForm" novalidate>
+            <div style="font-size:0.85rem; color:var(--ac-ink-2);">Masukkan username akun terdaftar yang sudah menautkan Telegram. Server akan mengirim permintaan konfirmasi ke bot Telegram resmi, lalu menerbitkan tautan reset satu kali pakai.</div>
+            <div class="au-field">
+              <label for="resetUsername">Username Akun Terdaftar</label>
+              <input class="au-input" id="resetUsername" type="text" autocomplete="username" placeholder="username akun Anda (2-30 karakter)" value="">
+            </div>
+            <button type="submit" class="au-btn au-btn-primary" id="resetRequestBtn">Kirim Permintaan ke Telegram</button>
+            <button type="button" class="au-btn au-btn-ghost" id="switchToResetTokenBtn">Sudah Membuka Tautan / Punya Token Reset?</button>
+          </form>
+
+          <form class="au-form" id="resetCompleteForm" hidden novalidate>
+            <div style="font-size:0.85rem; color:var(--ac-ink-2);">Masukkan token reset dari tautan Telegram resmi beserta kata sandi baru akun Anda.</div>
+            <div class="au-field">
+              <label for="resetTokenInput">Token Pemulihan Password</label>
+              <input class="au-input" id="resetTokenInput" type="text" autocomplete="one-time-code" placeholder="Tempel reset token dari Telegram" value="">
+            </div>
+            <div class="au-field">
+              <label for="resetNewPw">Kata Sandi Baru (minimal 8 karakter, huruf besar/kecil &amp; angka)</label>
+              <div class="au-input-wrap">
+                <input class="au-input au-input-pw" id="resetNewPw" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter" value="">
+                <button type="button" class="au-pw-toggle" data-pw-toggle="resetNewPw" aria-label="Tampilkan kata sandi baru" aria-pressed="false">
+                  <i data-ac-icon="eye" data-size="18"></i>
+                </button>
+              </div>
+            </div>
+            <button type="submit" class="au-btn au-btn-primary" id="resetSubmitBtn">Simpan Kata Sandi Baru</button>
+            <button type="button" class="au-btn au-btn-ghost" id="switchToResetReqBtn">Minta Konfirmasi Ulang ke Telegram</button>
+          </form>
+        </div>
+
+        <div class="au-help-strip">
+          <span>Kendala login, verifikasi, atau aktivasi?</span>
+          <a href="/bantuan-publik">Buka Bantuan Akses Publik</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/icons.js"></script>
+  <script src="/js/auth-public.js"></script>
+</body>
+</html>

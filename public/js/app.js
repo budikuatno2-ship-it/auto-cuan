@@ -1,0 +1,618 @@
+/* Auto Cuan App Shell Controller
+   Connects cleanly to real production endpoints:
+   - POST /api/reset-password ({ action: 'session-status' | 'account-profile' })
+   - POST /api/login-user ({ action: 'logout', deviceId })
+   - GET /api/health, GET /api/market/eod-status, GET /api/landing-snapshot
+   - GET /cache/ctrlk-search-index.json & GET /api/sector-hot?action=stocks-search
+   Provides role-gated navigation, Ctrl+K command palette with focus-trap,
+   Floating UI Pasar BEI popover, and transitional handoff links to active operational routes. */
+(function (root) {
+  'use strict';
+
+  const nfInt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+  const nfDec = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const MENU_META = [
+    { id: 'dashboard', title: 'Dashboard', group: 'Utama', legacyHref: '/dashboard', readyInShell: true },
+    { id: 'screener', title: 'Screener', group: 'Utama', legacyHref: '/screener', readyInShell: false },
+    { id: 'sektor-hot', title: 'Sektor Hot', group: 'Pasar & Riset', legacyHref: '/sektor-hot', readyInShell: false },
+    { id: 'catatan-admin', title: 'Catatan Admin', group: 'Pasar & Riset', legacyHref: '/catatan-admin', readyInShell: false },
+    { id: 'analisis-saham', title: 'Analisis Saham', group: 'Pasar & Riset', legacyHref: '/analisis-saham', readyInShell: false },
+    { id: 'bandarmologi', title: 'Bandarmologi', group: 'Pasar & Riset', legacyHref: '/bandarmologi', readyInShell: false },
+    { id: 'sinyal-intelijen', title: 'Sinyal Intelijen', group: 'Pasar & Riset', legacyHref: '/broksum?tab=intel', readyInShell: false },
+    { id: 'broker-hunter', title: 'Broker Hunter', group: 'Pasar & Riset', legacyHref: '/analisis-saham?tab=broker-hunter', readyInShell: false },
+    { id: 'insider', title: 'Insider', group: 'Pasar & Riset', legacyHref: '/struktur-pasar', readyInShell: false },
+    { id: 'ranking', title: 'Ranking', group: 'Pasar & Riset', legacyHref: '/ranking', readyInShell: false },
+    { id: 'financial', title: 'Financial', group: 'Pasar & Riset', legacyHref: '/financial', readyInShell: false },
+    { id: 'struktur-pasar', title: 'Struktur Pasar', group: 'Pasar & Riset', legacyHref: '/struktur-pasar', readyInShell: false },
+    { id: 'watchlist', title: 'Watchlist', group: 'Pantau', legacyHref: '/watchlist', readyInShell: false },
+    { id: 'portfolio', title: 'Portfolio', group: 'Pantau', legacyHref: '/portofolio', readyInShell: false },
+    { id: 'track-record', title: 'Track Record', group: 'Pantau', legacyHref: '/track-record', readyInShell: false },
+    { id: 'kelola-keuangan', title: 'Kelola Keuangan', group: 'Pantau', legacyHref: '/kelola-keuangan', readyInShell: false },
+    { id: 'pusat-akun', title: 'Pusat Akun', group: 'Akun & Dukungan', legacyHref: '/dashboard', readyInShell: true },
+    { id: 'langganan', title: 'Langganan VIP', group: 'Akun & Dukungan', legacyHref: '/dashboard', readyInShell: true },
+    { id: 'bantuan', title: 'Pusat Bantuan', group: 'Akun & Dukungan', legacyHref: '/bantuan-publik', readyInShell: true },
+    { id: 'pattern-radar', title: 'Pattern Radar', group: 'Administrasi', adminOnly: true, legacyHref: '/pattern-radar', readyInShell: false },
+    { id: 'admin-console', title: 'Konsol Admin', group: 'Administrasi', adminOnly: true, legacyHref: '/admin-console', readyInShell: false }
+  ];
+
+  const state = {
+    authenticated: false,
+    user: null,
+    profile: null,
+    role: 'GUEST',
+    isAdmin: false,
+    route: 'dashboard',
+    ticker: 'BBCA',
+    supportView: 'chat-admin',
+    lastRouteForBug: null,
+    landingSnap: null,
+    eodStatus: null,
+    health: null,
+    ctrlkIndex: []
+  };
+
+  function isEditableElement(el) {
+    if (!el) return false;
+    const tag = (el.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtRp(v) {
+    if (v == null || v === '' || !Number.isFinite(Number(v))) return '-';
+    return 'Rp ' + nfInt.format(Math.round(Number(v)));
+  }
+
+  function fmtDateId(iso) {
+    if (!iso || typeof iso !== 'string') return '-';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+    const p = iso.slice(0, 10).split('-');
+    if (p.length !== 3) return iso;
+    const m = parseInt(p[1], 10) - 1;
+    return parseInt(p[2], 10) + ' ' + (months[m] || p[1]) + ' ' + p[0];
+  }
+
+  async function fetchJsonWithTimeout(url, options, timeoutMs = 10000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}, { signal: ctrl.signal }));
+      const data = await res.json().catch(() => null);
+      return { ok: res.ok, status: res.status, data };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function parseRouteFromLocation() {
+    if (window.location.pathname === '/bantuan') return 'bantuan';
+    if (window.location.pathname === '/chart') return 'analisis-saham';
+    const rawHash = (window.location.hash || '').replace(/^#/, '').trim();
+    if (!rawHash) return 'dashboard';
+    return MENU_META.some((m) => m.id === rawHash) ? rawHash : 'dashboard';
+  }
+
+  const shellEl = document.getElementById('acShell');
+  const viewEl = document.getElementById('workspaceView');
+  const htmlEl = document.documentElement;
+  const themeBtn = document.getElementById('appThemeBtn');
+  const userBadgeEl = document.getElementById('sessionUserBadge');
+  const logoutBtn = document.getElementById('logoutBtn');
+
+  function applyTheme(t) {
+    const mode = t === 'dark' ? 'dark' : 'light';
+    htmlEl.setAttribute('data-theme', mode);
+    try { localStorage.setItem('ac_theme', mode); } catch (_) {}
+    if (themeBtn && root.ACIcons) {
+      themeBtn.innerHTML = root.ACIcons.svg(mode === 'dark' ? 'sun' : 'moon', { size: 16 });
+      themeBtn.setAttribute('aria-label', mode === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap');
+    }
+  }
+  try { applyTheme(localStorage.getItem('ac_theme') || 'light'); } catch (_) { applyTheme('light'); }
+  themeBtn?.addEventListener('click', () => applyTheme(htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+
+  function syncRoleVisibility() {
+    const isAdmin = state.authenticated && state.isAdmin;
+    document.querySelectorAll('.ac-admin-only').forEach((el) => {
+      el.hidden = !isAdmin;
+    });
+    if (userBadgeEl) {
+      userBadgeEl.textContent = state.authenticated && state.user
+        ? state.user.username + ' · ' + state.role
+        : 'Belum Masuk';
+    }
+    if (logoutBtn) logoutBtn.hidden = !state.authenticated;
+  }
+
+  logoutBtn?.addEventListener('click', async () => {
+    let deviceId = '';
+    try { deviceId = localStorage.getItem('autocuan_device_id') || ''; } catch (_) {}
+    try {
+      await fetchJsonWithTimeout('/api/login-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout', deviceId })
+      });
+    } catch (_) {}
+    ['autocuan_user', 'autocuan_user_id', 'autocuan_logged_in', 'autocuan_is_admin', 'autocuan_is_review', 'autocuan_login_time'].forEach((k) => {
+      try { localStorage.removeItem(k); } catch (_) {}
+    });
+    window.location.href = '/masuk';
+  });
+
+  const railPinBtn = document.getElementById('railPinBtn');
+  function applyCollapsed(collapsed) {
+    if (!shellEl) return;
+    shellEl.classList.toggle('is-collapsed', collapsed);
+    if (railPinBtn) railPinBtn.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
+  }
+  try { applyCollapsed(localStorage.getItem('ac_rail_collapsed') === '1'); } catch (_) { applyCollapsed(false); }
+  railPinBtn?.addEventListener('click', () => {
+    const next = !shellEl.classList.contains('is-collapsed');
+    applyCollapsed(next);
+    try {
+      localStorage.setItem('ac_rail_collapsed', next ? '1' : '0');
+      localStorage.setItem('ac_rail_user_explicit', '1');
+    } catch (_) {}
+  });
+
+  if (root.ACIcons) root.ACIcons.hydrate(document);
+
+  function navigate(routeId, opts) {
+    const o = opts || {};
+    const prevRoute = state.route;
+    const nextRoute = routeId || 'dashboard';
+    if (nextRoute === 'bantuan') {
+      if (o.sourceRoute) state.lastRouteForBug = o.sourceRoute;
+      else if (prevRoute && prevRoute !== 'bantuan') state.lastRouteForBug = prevRoute;
+    }
+    state.route = nextRoute;
+    if (o.view) state.supportView = o.view;
+    const nextHash = '#' + state.route;
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, '', nextHash);
+    }
+    syncNavActive();
+    closeMobileDrawer();
+    return renderCurrentRoute();
+  }
+
+  function syncNavActive() {
+    document.querySelectorAll('[data-route]').forEach((btn) => {
+      const targetRoute = btn.getAttribute('data-route');
+      const isMobPantau = btn.classList.contains('ac-mob-btn') && targetRoute === 'watchlist' && ['portfolio', 'track-record', 'kelola-keuangan'].includes(state.route);
+      const active = targetRoute === state.route || isMobPantau;
+      btn.setAttribute('aria-current', active ? 'page' : 'false');
+    });
+  }
+
+  window.addEventListener('hashchange', () => {
+    const prevRoute = state.route;
+    const nextRoute = parseRouteFromLocation();
+    if (nextRoute === 'bantuan' && prevRoute && prevRoute !== 'bantuan') state.lastRouteForBug = prevRoute;
+    state.route = nextRoute;
+    syncNavActive();
+    renderCurrentRoute();
+  });
+  window.addEventListener('popstate', () => {
+    const prevRoute = state.route;
+    const nextRoute = parseRouteFromLocation();
+    if (nextRoute === 'bantuan' && prevRoute && prevRoute !== 'bantuan') state.lastRouteForBug = prevRoute;
+    state.route = nextRoute;
+    syncNavActive();
+    renderCurrentRoute();
+  });
+
+  document.querySelectorAll('[data-route]').forEach((btn) => {
+    btn.addEventListener('click', () => navigate(btn.getAttribute('data-route')));
+  });
+
+  document.getElementById('quickSupportBtn')?.addEventListener('click', () => {
+    navigate('bantuan', { sourceRoute: state.route !== 'bantuan' ? state.route : state.lastRouteForBug });
+  });
+
+  const mobMoreBtn = document.getElementById('mobMoreBtn');
+  const mobDrawer = document.getElementById('mobMoreDrawer');
+  function closeMobileDrawer() {
+    if (mobDrawer) mobDrawer.hidden = true;
+    if (mobMoreBtn) mobMoreBtn.setAttribute('aria-expanded', 'false');
+  }
+  mobMoreBtn?.addEventListener('click', () => {
+    if (!mobDrawer) return;
+    const willOpen = mobDrawer.hidden;
+    if (willOpen) {
+      const items = MENU_META.filter((m) => !m.adminOnly || (state.authenticated && state.isAdmin));
+      mobDrawer.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;"><strong>Semua Halaman Workspace</strong><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="mobDrawerClose">Tutup</button></div>' +
+        '<div style="display:grid; grid-template-columns:1fr; gap:6px;">' +
+        items.map((m) => '<button type="button" class="ac-btn ac-btn-ghost" data-mob-nav="' + m.id + '" style="justify-content:flex-start;">' + escapeHtml(m.title) + '</button>').join('') +
+        '</div>';
+      mobDrawer.querySelector('#mobDrawerClose')?.addEventListener('click', closeMobileDrawer);
+      mobDrawer.querySelectorAll('[data-mob-nav]').forEach((b) => {
+        b.addEventListener('click', () => navigate(b.getAttribute('data-mob-nav')));
+      });
+    }
+    mobDrawer.hidden = !willOpen;
+    mobMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  });
+
+  // Pasar BEI Floating UI Popover
+  const telBtn = document.getElementById('telemetryBtn');
+  const telPop = document.getElementById('telemetryPopover');
+  const telBody = document.getElementById('telemetryBody');
+  function renderTelemetryBody() {
+    if (!telBody) return;
+    const eodDate = state.eodStatus && state.eodStatus.data_as_of ? fmtDateId(state.eodStatus.data_as_of) : '-';
+    const snapDate = state.landingSnap && state.landingSnap.trade_date ? fmtDateId(state.landingSnap.trade_date) : '-';
+    const svcStatus = state.health ? (state.health.status || (state.health.ok ? 'NORMAL' : 'DEGRADED')) : 'Memeriksa';
+    const p95 = state.health && state.health.api_p95_ms != null ? (Math.round(Number(state.health.api_p95_ms) * 10) / 10 + ' ms') : '-';
+    telBody.innerHTML =
+      '<div>Basis Harga Utama: <strong>Penutupan EOD BEI</strong></div>' +
+      '<div>Candle Harian DB: <strong>' + escapeHtml(eodDate) + '</strong></div>' +
+      '<div>Snapshot Screener 3H: <strong>' + escapeHtml(snapDate) + '</strong></div>' +
+      '<div>Status Server: <strong>' + escapeHtml(svcStatus) + '</strong> (P95 API: ' + escapeHtml(p95) + ')</div>' +
+      '<div>Grafik Intraday MTF Publik: Ditunda sampai izin lisensi sumber data resmi terpenuhi.</div>';
+  }
+  function toggleTelemetry(force) {
+    if (!telPop || !telBtn) return;
+    const open = force != null ? force : telPop.hidden;
+    telPop.hidden = !open;
+    telBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      renderTelemetryBody();
+      if (root.FloatingUIDOM) {
+        root.FloatingUIDOM.computePosition(telBtn, telPop, {
+          placement: 'bottom-end',
+          middleware: [root.FloatingUIDOM.offset(6), root.FloatingUIDOM.flip(), root.FloatingUIDOM.shift({ padding: 8 })]
+        }).then(({ x, y }) => {
+          telPop.style.left = x + 'px';
+          telPop.style.top = y + 'px';
+        });
+      }
+    }
+  }
+  telBtn?.addEventListener('click', () => toggleTelemetry());
+  document.getElementById('telemetryCloseBtn')?.addEventListener('click', () => toggleTelemetry(false));
+
+  // Ctrl+K Command Palette
+  const cmdBackdrop = document.getElementById('cmdBackdrop');
+  const cmdInput = document.getElementById('cmdSearchInput');
+  const cmdResults = document.getElementById('cmdResultsHost');
+  let cmdTrap = null;
+  let cmdSearchTimer = null;
+
+  function renderCmdResults(query, remoteRows) {
+    if (!cmdResults) return;
+    const q = String(query || '').trim().toLowerCase();
+    const visibleMenus = MENU_META.filter((m) => (!m.adminOnly || state.isAdmin) && (!q || m.title.toLowerCase().includes(q)));
+    const sourceRows = Array.isArray(remoteRows) && remoteRows.length ? remoteRows : state.ctrlkIndex;
+    const matchedTickers = q
+      ? sourceRows.filter((r) => {
+          const tk = String(r.ticker || r.code || '').toLowerCase();
+          const nm = String(r.name || r.emiten || '').toLowerCase();
+          return tk.includes(q) || nm.includes(q);
+        }).slice(0, 8)
+      : sourceRows.slice(0, 6);
+
+    const html =
+      visibleMenus.slice(0, 6).map((m) =>
+        '<button type="button" class="ac-cmd-result" data-cmd-route="' + m.id + '"><span>' + escapeHtml(m.title) + '</span><span class="ac-pill ac-pill-neutral">Halaman</span></button>'
+      ).join('') +
+      matchedTickers.map((r) => {
+        const tk = r.ticker || r.code || '-';
+        const nm = r.name || r.emiten || '';
+        const px = r.close != null ? r.close : r.last_price;
+        return '<button type="button" class="ac-cmd-result" data-cmd-ticker="' + escapeHtml(tk) + '"><span><strong>' + escapeHtml(tk) + '</strong>' + (nm ? ' · ' + escapeHtml(nm) : '') + '</span><span class="ac-num">' + fmtRp(px) + '</span></button>';
+      }).join('');
+
+    cmdResults.innerHTML = html || '<div style="padding:10px; color:var(--ac-ink-3);">Tidak ada hasil yang cocok.</div>';
+    cmdResults.querySelectorAll('[data-cmd-route]').forEach((b) => {
+      b.addEventListener('click', () => { closeCmd(); navigate(b.getAttribute('data-cmd-route')); });
+    });
+    cmdResults.querySelectorAll('[data-cmd-ticker]').forEach((b) => {
+      b.addEventListener('click', () => {
+        setTicker(b.getAttribute('data-cmd-ticker'));
+        closeCmd();
+        navigate('analisis-saham');
+      });
+    });
+  }
+
+  function openCmd() {
+    if (!cmdBackdrop) return;
+    cmdBackdrop.hidden = false;
+    renderCmdResults(cmdInput ? cmdInput.value : '');
+    if (root.focusTrap && !cmdTrap) {
+      cmdTrap = root.focusTrap.createFocusTrap(cmdBackdrop, { allowOutsideClick: true, onDeactivate: closeCmd });
+    }
+    try { cmdTrap && cmdTrap.activate(); } catch (_) {}
+    setTimeout(() => cmdInput && cmdInput.focus(), 10);
+  }
+  function closeCmd() {
+    if (!cmdBackdrop || cmdBackdrop.hidden) return;
+    cmdBackdrop.hidden = true;
+    try { cmdTrap && cmdTrap.deactivate(); } catch (_) {}
+  }
+
+  document.getElementById('cmdOpenBtn')?.addEventListener('click', openCmd);
+  document.getElementById('cmdCloseBtn')?.addEventListener('click', closeCmd);
+  cmdInput?.addEventListener('input', () => {
+    const q = cmdInput.value.trim();
+    renderCmdResults(q);
+    if (cmdSearchTimer) clearTimeout(cmdSearchTimer);
+    if (q.length >= 2) {
+      cmdSearchTimer = setTimeout(async () => {
+        try {
+          const r = await fetchJsonWithTimeout('/api/sector-hot?action=stocks-search&limit=8&q=' + encodeURIComponent(q), null, 4000);
+          if (r.ok && r.data && Array.isArray(r.data.results)) {
+            renderCmdResults(cmdInput.value, r.data.results);
+          }
+        } catch (_) {}
+      }, 160);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (isEditableElement(document.activeElement)) return;
+      e.preventDefault();
+      if (cmdBackdrop.hidden) openCmd(); else closeCmd();
+    } else if (e.key === 'Escape') {
+      closeCmd();
+      closeEduModal();
+      toggleTelemetry(false);
+    }
+  });
+
+  const eduBackdrop = document.getElementById('eduBackdrop');
+  let eduTrap = null;
+  function openEduModal() {
+    if (!eduBackdrop) return;
+    eduBackdrop.hidden = false;
+    if (root.focusTrap && !eduTrap) {
+      eduTrap = root.focusTrap.createFocusTrap(eduBackdrop, { allowOutsideClick: true, onDeactivate: closeEduModal });
+    }
+    try { eduTrap && eduTrap.activate(); } catch (_) {}
+  }
+  function closeEduModal() {
+    if (!eduBackdrop || eduBackdrop.hidden) return;
+    eduBackdrop.hidden = true;
+    try { eduTrap && eduTrap.deactivate(); } catch (_) {}
+  }
+  document.getElementById('siMataHelpBtn')?.addEventListener('click', openEduModal);
+  document.getElementById('eduCloseBtn')?.addEventListener('click', closeEduModal);
+  document.getElementById('eduGoAiChatBtn')?.addEventListener('click', () => {
+    closeEduModal();
+    navigate('bantuan', { view: 'si-mata' });
+  });
+  document.getElementById('eduGoAdminChatBtn')?.addEventListener('click', () => {
+    closeEduModal();
+    navigate('bantuan', { view: 'chat-admin' });
+  });
+
+  function setTicker(nextTk) {
+    const clean = String(nextTk || 'BBCA').trim().toUpperCase().replace(/[^A-Z0-9^]/g, '') || 'BBCA';
+    state.ticker = clean;
+  }
+
+  function renderDashboardView() {
+    const snap = state.landingSnap;
+    const eodDate = state.eodStatus && state.eodStatus.data_as_of ? fmtDateId(state.eodStatus.data_as_of) : '-';
+    const snapDate = snap && snap.trade_date ? fmtDateId(snap.trade_date) : '-';
+    const isSkewed = Boolean(state.eodStatus?.data_as_of && snap?.trade_date && state.eodStatus.data_as_of > snap.trade_date);
+    const shortRows = (snap && snap.horizons && snap.horizons.short_swing && snap.horizons.short_swing.top5) || (snap && snap.top_picks) || [];
+
+    return (
+      '<div class="ac-page-head">' +
+        '<div>' +
+          '<h1>Dashboard Ringkas Workspace</h1>' +
+          '<p class="ac-page-sub">Ringkasan akun, status kesegaran EOD BEI, dan akses cepat ke fitur operasional Auto Cuan.</p>' +
+        '</div>' +
+        '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+          '<a class="ac-btn ac-btn-primary ac-btn-sm" href="/dashboard">Buka Dashboard Operasional</a>' +
+          '<a class="ac-btn ac-btn-ghost ac-btn-sm" href="/screener">Buka Screener Lengkap</a>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ac-grid-4 ac-ledger-band">' +
+        '<div class="ac-kpi-card"><div class="ac-kpi-label">Akun Aktif</div><div class="ac-kpi-num" style="font-size:1rem;">' + escapeHtml(state.user?.username || '-') + '</div><div class="ac-kpi-note">Peran: ' + escapeHtml(state.role) + '</div></div>' +
+        '<div class="ac-kpi-card"><div class="ac-kpi-label">Candle Harian DB</div><div class="ac-kpi-num" style="font-size:1rem;">' + escapeHtml(eodDate) + '</div><div class="ac-kpi-note">Basis OHLCV BEI</div></div>' +
+        '<div class="ac-kpi-card"><div class="ac-kpi-label">Snapshot 3 Horizon</div><div class="ac-kpi-num" style="font-size:1rem;">' + escapeHtml(snapDate) + '</div><div class="ac-kpi-note">' + (isSkewed ? 'Tertunda di belakang candle DB' : 'Selaras EOD') + '</div></div>' +
+        '<div class="ac-kpi-card"><div class="ac-kpi-label">Emiten Fokus Aktif</div><div class="ac-kpi-num" style="font-size:1rem;">' + escapeHtml(state.ticker) + '</div><div class="ac-kpi-note"><a href="/analisis-saham?ticker=' + encodeURIComponent(state.ticker) + '" style="color:var(--ac-brand);font-weight:700;">Buka Chart ' + escapeHtml(state.ticker) + '</a></div></div>' +
+      '</div>' +
+      '<div class="ac-grid-2-asym">' +
+        '<section class="ac-panel">' +
+          '<div class="ac-panel-head"><h2>Pratinjau Kandidat Short Swing</h2><span class="ac-pill ac-pill-warn">' + escapeHtml(snapDate) + '</span></div>' +
+          '<div class="ac-table-wrap" tabindex="0" role="region" aria-label="Tabel kandidat Short Swing"><table class="ac-table"><thead><tr><th>Emiten</th><th class="ac-num">Harga</th><th class="ac-num">Beli Maks</th><th class="ac-num">SL / TP1</th><th class="ac-num">R:R</th></tr></thead><tbody>' +
+            (shortRows.length
+              ? shortRows.map((r) => '<tr><td><strong>' + escapeHtml(r.ticker) + '</strong></td><td class="ac-num">' + fmtRp(r.last_price) + '</td><td class="ac-num">' + fmtRp(r.entry_high || r.entry) + '</td><td class="ac-num">' + fmtRp(r.sl) + ' / ' + fmtRp(r.tp || r.tp1) + '</td><td class="ac-num">' + (r.rr != null ? '1 : ' + nfDec.format(Number(r.rr)) : '-') + '</td></tr>').join('')
+              : '<tr><td colspan="5">Snapshot kandidat publik belum tersedia dari server.</td></tr>') +
+          '</tbody></table></div>' +
+        '</section>' +
+        '<section class="ac-panel">' +
+          '<div class="ac-panel-head"><h2>Akses Fitur Produksi</h2><span class="ac-pill ac-pill-brand">Aktif</span></div>' +
+          '<p style="color:var(--ac-ink-2); margin-top:0;">Pilih modul untuk membuka antarmuka operasional lengkap yang terhubung ke basis data produksi:</p>' +
+          '<div style="display:flex; flex-direction:column; gap:8px;">' +
+            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/screener"><span>Screener 3 Mode</span><span>Buka</span></a>' +
+            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/analisis-saham?ticker=' + encodeURIComponent(state.ticker) + '"><span>Chart &amp; Analisis ' + escapeHtml(state.ticker) + '</span><span>Buka</span></a>' +
+            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/sektor"><span>Sektor &amp; Bandarmologi</span><span>Buka</span></a>' +
+            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/watchlist"><span>Watchlist &amp; Portfolio</span><span>Buka</span></a>' +
+          '</div>' +
+        '</section>' +
+      '</div>'
+    );
+  }
+
+  function renderAccountView() {
+    const p = state.profile;
+    const sub = p && p.subscription && p.subscription.entitlement ? p.subscription.entitlement : null;
+    return (
+      '<div class="ac-page-head"><div><h1>Pusat Akun &amp; Langganan</h1><p class="ac-page-sub">Identitas akun, status tautan Telegram, ketentuan layanan, dan tingkat akses langganan dari server produksi.</p></div></div>' +
+      '<div class="ac-grid-2-asym">' +
+        '<section class="ac-panel">' +
+          '<div class="ac-panel-head"><h2>Profil Akun Terverifikasi</h2><span class="ac-pill ac-pill-brand">' + escapeHtml(state.role) + '</span></div>' +
+          '<div style="display:flex; flex-direction:column; gap:10px; font-size:0.9rem;">' +
+            '<div>Username: <strong>' + escapeHtml(p?.username || state.user?.username || '-') + '</strong></div>' +
+            '<div>Email: <strong>' + escapeHtml(p?.email || 'Tidak tersedia') + '</strong></div>' +
+            '<div>Status Persetujuan: <strong>' + escapeHtml(p?.approval_status || 'approved') + '</strong></div>' +
+            '<div>Telegram Tertaut: <strong>' + (p?.telegram?.verified ? 'Terverifikasi' : 'Belum / Cek di Bot') + '</strong></div>' +
+            '<div>Versi Ketentuan: <strong>' + escapeHtml(p?.terms?.version || '2026-08-16-v1') + '</strong></div>' +
+          '</div>' +
+        '</section>' +
+        '<section class="ac-panel">' +
+          '<div class="ac-panel-head"><h2>Status Langganan</h2><span class="ac-pill ac-pill-neutral">' + escapeHtml(sub?.access_level || state.role) + '</span></div>' +
+          '<p style="color:var(--ac-ink-2); margin-top:0;">Status entitlement: <strong>' + escapeHtml(sub?.status || 'Aktif / Free') + '</strong>' + (sub?.lifetime ? ' (LIFETIME)' : '') + '</p>' +
+          '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+            '<a class="ac-btn ac-btn-primary ac-btn-sm" href="/dashboard">Kelola di Dashboard Operasional</a>' +
+            '<a class="ac-btn ac-btn-ghost ac-btn-sm" href="/reset-password">Ubah / Reset Sandi</a>' +
+          '</div>' +
+        '</section>' +
+      '</div>'
+    );
+  }
+
+  function renderSupportView() {
+    const src = state.lastRouteForBug || 'dashboard';
+    return (
+      '<div class="ac-page-head"><div><h1>Pusat Bantuan Anggota</h1><p class="ac-page-sub">Rujukan halaman asal: <strong>' + escapeHtml(src) + '</strong>. Gunakan saluran resmi di bawah atau baca ketentuan layanan.</p></div></div>' +
+      '<div class="ac-grid-2-asym">' +
+        '<section class="ac-panel">' +
+          '<div class="ac-panel-head"><h2>Panduan Verifikasi &amp; Keamanan</h2><span class="ac-pill ac-pill-warn">Edukasi</span></div>' +
+          '<p style="color:var(--ac-ink-2); margin-top:0;">Asisten interaktif Si Mata dan sistem tiket bantuan penuh akan diaktifkan secara terpadu pada tahap integrasi Pusat Bantuan berikutnya. Untuk kebutuhan verifikasi bot, pemulihan akun, atau pembayaran manual saat ini gunakan jalur produksi yang tersedia.</p>' +
+          '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+            '<a class="ac-btn ac-btn-primary ac-btn-sm" href="https://t.me/AutoCuanVerificationBot" target="_blank" rel="noopener noreferrer">Buka @AutoCuanVerificationBot</a>' +
+            '<a class="ac-btn ac-btn-ghost ac-btn-sm" href="/bantuan-publik">Buka Panduan Publik</a>' +
+            '<a class="ac-btn ac-btn-ghost ac-btn-sm" href="/ketentuan">Peraturan &amp; Ketentuan</a>' +
+          '</div>' +
+        '</section>' +
+        '<section class="ac-panel">' +
+          '<div class="ac-panel-head"><h2>Konteks Sesi Saat Ini</h2><span class="ac-pill ac-pill-neutral">Read-Only</span></div>' +
+          '<div style="font-size:0.875rem; color:var(--ac-ink-2); display:flex; flex-direction:column; gap:6px;">' +
+            '<div>Rute Terakhir: <strong>' + escapeHtml(src) + '</strong></div>' +
+            '<div>Emiten Konteks: <strong>' + escapeHtml(state.ticker) + '</strong></div>' +
+            '<div>Tanggal Candle DB: <strong>' + escapeHtml(fmtDateId(state.eodStatus?.data_as_of)) + '</strong></div>' +
+          '</div>' +
+        '</section>' +
+      '</div>'
+    );
+  }
+
+  let routeGen = 0;
+
+  async function renderCurrentRoute() {
+    const myRouteGen = ++routeGen;
+    syncNavActive();
+    if (!viewEl) return;
+    viewEl.setAttribute('data-render-ready', 'false');
+
+    if (!state.authenticated) {
+      viewEl.innerHTML =
+        '<section class="ac-panel" style="max-width:620px; margin:24px auto;">' +
+          '<h1>Masuk ke Workspace Diperlukan</h1>' +
+          '<p style="color:var(--ac-ink-2);">Sesi pengguna belum aktif. Masuk dengan akun terdaftar untuk mengakses workspace Auto Cuan.</p>' +
+          '<div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">' +
+            '<a class="ac-btn ac-btn-ghost" href="/" id="unauthBackLandingBtn"><i data-ac-icon="arrow-left" data-size="16"></i><span>Kembali ke Beranda</span></a>' +
+            '<a class="ac-btn ac-btn-primary" href="/masuk">Masuk ke Akun</a>' +
+            '<a class="ac-btn ac-btn-ghost" href="/bantuan-publik">Bantuan Publik</a>' +
+          '</div>' +
+        '</section>';
+      if (root.ACIcons) root.ACIcons.hydrate(viewEl);
+      viewEl.setAttribute('data-rendered-route', 'unauthenticated');
+      viewEl.setAttribute('data-render-ready', 'true');
+      return;
+    }
+
+    const meta = MENU_META.find((m) => m.id === state.route) || MENU_META[0];
+    if (meta.adminOnly && !state.isAdmin) {
+      viewEl.innerHTML =
+        '<section class="ac-panel">' +
+          '<h1>Akses Terbatas</h1>' +
+          '<p style="color:var(--ac-ink-2);">Halaman administrasi hanya tersedia untuk akun Admin terdaftar.</p>' +
+          '<button type="button" class="ac-btn ac-btn-primary" id="deniedGoDash">Kembali ke Dashboard</button>' +
+        '</section>';
+      viewEl.querySelector('#deniedGoDash')?.addEventListener('click', () => navigate('dashboard'));
+    } else if (state.route === 'dashboard') {
+      viewEl.innerHTML = renderDashboardView();
+    } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
+      viewEl.innerHTML = renderAccountView();
+    } else if (state.route === 'bantuan') {
+      viewEl.innerHTML = renderSupportView();
+    } else {
+      const targetHref = meta.id === 'analisis-saham' && meta.legacyHref
+        ? meta.legacyHref + '?ticker=' + encodeURIComponent(state.ticker)
+        : (meta.legacyHref || '/dashboard');
+      viewEl.innerHTML =
+        '<div class="ac-page-head"><div><h1>' + escapeHtml(meta.title) + '</h1><p class="ac-page-sub">Kelompok ' + escapeHtml(meta.group) + ' · Emiten aktif ' + escapeHtml(state.ticker) + '.</p></div></div>' +
+        '<section class="ac-panel">' +
+          '<div class="ac-panel-head"><h2>' + escapeHtml(meta.title) + ' (Transisi Antarmuka)</h2><span class="ac-pill ac-pill-info">Fitur Produksi Aktif</span></div>' +
+          '<p style="color:var(--ac-ink-2);">Gunakan tombol di bawah untuk membuka modul <strong>' + escapeHtml(meta.title) + '</strong> pada antarmuka operasional produksi lengkap yang tersambung langsung ke data BEI.</p>' +
+          '<div style="display:flex; gap:10px; flex-wrap:wrap;">' +
+            '<a class="ac-btn ac-btn-primary" href="' + escapeHtml(targetHref) + '">Buka ' + escapeHtml(meta.title) + ' Operasional</a>' +
+            '<button type="button" class="ac-btn ac-btn-ghost" id="transGoDash">Kembali ke Dashboard Workspace</button>' +
+          '</div>' +
+        '</section>';
+      viewEl.querySelector('#transGoDash')?.addEventListener('click', () => navigate('dashboard'));
+    }
+
+    if (myRouteGen !== routeGen) return;
+    if (root.ACIcons) root.ACIcons.hydrate(viewEl);
+    viewEl.setAttribute('data-rendered-route', state.route);
+    viewEl.setAttribute('data-render-ready', 'true');
+    root.ACMotion?.onRouteEnter?.(viewEl, state.route);
+  }
+
+  async function boot() {
+    state.route = parseRouteFromLocation();
+    try {
+      const sesRes = await fetchJsonWithTimeout('/api/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'session-status' })
+      });
+      if (sesRes.ok && sesRes.data && sesRes.data.success) {
+        state.authenticated = true;
+        state.user = sesRes.data;
+        state.isAdmin = sesRes.data.isAdmin === true;
+        state.role = state.isAdmin ? 'ADMIN' : (sesRes.data.isReview ? 'REVIEW' : 'MEMBER');
+      }
+    } catch (_) {
+      state.authenticated = false;
+    }
+
+    if (state.authenticated) {
+      const [profRes, snapRes, eodRes, healthRes, idxRes] = await Promise.all([
+        fetchJsonWithTimeout('/api/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'account-profile' })
+        }).catch(() => ({ ok: false })),
+        fetchJsonWithTimeout('/api/landing-snapshot').catch(() => ({ ok: false })),
+        fetchJsonWithTimeout('/api/market/eod-status').catch(() => ({ ok: false })),
+        fetchJsonWithTimeout('/api/health').catch(() => ({ ok: false })),
+        fetchJsonWithTimeout('/cache/ctrlk-search-index.json').catch(() => ({ ok: false }))
+      ]);
+      if (profRes.ok && profRes.data && profRes.data.profile) {
+        state.profile = profRes.data.profile;
+        const lvl = profRes.data.profile.subscription?.entitlement?.access_level;
+        if (!state.isAdmin && lvl) state.role = String(lvl).toUpperCase();
+      }
+      if (snapRes.ok && snapRes.data && snapRes.data.snapshot) state.landingSnap = snapRes.data.snapshot;
+      if (eodRes.ok && eodRes.data) state.eodStatus = eodRes.data;
+      if (healthRes.data) state.health = healthRes.data;
+      if (idxRes.ok && idxRes.data && Array.isArray(idxRes.data.items)) state.ctrlkIndex = idxRes.data.items;
+    }
+
+    syncRoleVisibility();
+    await renderCurrentRoute();
+  }
+
+  boot();
+  root.ACAppShell = { openEduModal, navigate, setTicker, state };
+})(window);

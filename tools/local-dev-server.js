@@ -400,7 +400,14 @@ const servePublic = createStaticResponder({
 const serveData = createStaticResponder({ rootDir: DATA_DIR, mimeTypes: MIME_TYPES, maxBytes: 2*1024*1024 });
 
 const ROUTE_REWRITES = {
-  '/': '/index.html',
+  '/': '/landing.html',
+  '/landing': '/landing.html',
+  '/masuk': '/auth.html',
+  '/login': '/auth.html',
+  '/daftar': '/auth.html',
+  '/reset-password': '/auth.html',
+  '/bantuan-publik': '/public-support.html',
+  '/app': '/app.html',
   '/dashboard': '/index.html',
   '/screener': '/index.html',
   '/watchlist': '/index.html',
@@ -421,14 +428,11 @@ const ROUTE_REWRITES = {
   '/review': '/index.html',
   '/analisis-saham': '/index.html',
   '/analisis': '/index.html',
-  // FASE 9 & V4-F03: all views now unify inside the single-shell Workstation
+  // FASE 9 & V4-F03: transitional workspace compatibility for legacy operational routes
   '/portfolio-command-center': '/index.html',
   '/portfolio-planner': '/index.html',
   '/kelola-keuangan': '/index.html',
   '/money-management': '/index.html',
-  // Public BYOK registration form (mirrors the Vercel rewrite so the VPS
-  // fallback serves the same URL shape).
-  '/register': '/register.html',
   '/ketentuan': '/ketentuan.html',
   '/admin-console': '/index.html',
   '/admin': '/index.html',
@@ -1168,7 +1172,7 @@ const server = http.createServer(async (req, res) => {
         return res.status(200).json({ success: true, guest: true });
       }
 
-      if (isPreview || !process.env.SUPABASE_URL) {
+      if (isPreview) {
         if (action === 'session-status') {
           return res.status(200).json({
             success: true,
@@ -1322,8 +1326,8 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // Dev fallback for subscription access profile (development only - BUG-RT-03)
-    if (PREVIEW_MOCKS_ENABLED && endpointName === 'reset-password') {
+    // Dev fallback for subscription access profile (development preview only - BUG-RT-03)
+    if (PREVIEW_MOCKS_ENABLED && isPreview && endpointName === 'reset-password') {
       const parsedBody = await parseBody(req);
       if (parsedBody && parsedBody.action === 'account-profile') {
         return res.status(200).json({
@@ -1892,6 +1896,9 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     pathname = target;
+  } else if (pathname === '/register') {
+    const hasBotToken = parsedUrl.searchParams.has('token') || parsedUrl.searchParams.has('user_id');
+    pathname = hasBotToken ? '/register.html' : '/auth.html';
   } else if (ROUTE_REWRITES[pathname]) {
     pathname = ROUTE_REWRITES[pathname];
   }
@@ -1925,7 +1932,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/maintenance' || pathname === '/pemeliharaan') pathname = '/maintenance.html';
   // V4-F03: Penyatuan Single-Shell SPA - Seluruh rute aplikasi disajikan via public/index.html
   const SPA_SHELL_ROUTES = new Set([
-    '/', '/index.html', '/dashboard', '/screener', '/watchlist', '/sektor', '/sektor-hot',
+    '/index.html', '/dashboard', '/screener', '/watchlist', '/sektor', '/sektor-hot',
     '/catatan', '/catatan-admin', '/ranking', '/financial', '/struktur-pasar', '/market-structure',
     '/portfolio', '/portofolio', '/portfolio-command-center', '/portfolio-planner',
     '/kelola-keuangan', '/money-management', '/pattern', '/pattern-radar', '/review',
