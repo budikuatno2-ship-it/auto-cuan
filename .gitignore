@@ -163,3 +163,9 @@ audit-evidence/
 
 # Backup copies produced by capture/audit builders (never committed)
 *.bak*
+
+# Runtime user-scoped sandboxes for 4R-B presets and encrypted BYOK profiles (never committed)
+data/custom-screener-presets.json
+data/custom-screener-presets.*.tmp
+data/user-byok-profiles.json
+data/user-byok-profiles.*.tmp

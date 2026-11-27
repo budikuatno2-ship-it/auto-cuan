@@ -14,10 +14,10 @@
 
   const MENU_META = [
     { id: 'dashboard', title: 'Dashboard', group: 'Utama', legacyHref: '/dashboard', readyInShell: true },
-    { id: 'screener', title: 'Screener', group: 'Utama', legacyHref: '/screener', readyInShell: false },
+    { id: 'screener', title: 'Screener', group: 'Utama', legacyHref: '/screener', readyInShell: true },
     { id: 'sektor-hot', title: 'Sektor Hot', group: 'Pasar & Riset', legacyHref: '/sektor-hot', readyInShell: false },
     { id: 'catatan-admin', title: 'Catatan Admin', group: 'Pasar & Riset', legacyHref: '/catatan-admin', readyInShell: false },
-    { id: 'analisis-saham', title: 'Analisis Saham', group: 'Pasar & Riset', legacyHref: '/analisis-saham', readyInShell: false },
+    { id: 'analisis-saham', title: 'Analisis Saham', group: 'Pasar & Riset', legacyHref: '/analisis-saham', readyInShell: true },
     { id: 'bandarmologi', title: 'Bandarmologi', group: 'Pasar & Riset', legacyHref: '/bandarmologi', readyInShell: false },
     { id: 'sinyal-intelijen', title: 'Sinyal Intelijen', group: 'Pasar & Riset', legacyHref: '/broksum?tab=intel', readyInShell: false },
     { id: 'broker-hunter', title: 'Broker Hunter', group: 'Pasar & Riset', legacyHref: '/analisis-saham?tab=broker-hunter', readyInShell: false },
@@ -93,10 +93,17 @@
   }
 
   function parseRouteFromLocation() {
+    const qs = new URLSearchParams(window.location.search || '');
+    const qTicker = qs.get('ticker');
+    if (qTicker) setTicker(qTicker);
     if (window.location.pathname === '/bantuan') return 'bantuan';
     if (window.location.pathname === '/chart') return 'analisis-saham';
     const rawHash = (window.location.hash || '').replace(/^#/, '').trim();
     if (!rawHash) return 'dashboard';
+    if (rawHash === 'custom-screener') {
+      state.routeOpts = { tab: 'custom' };
+      return 'screener';
+    }
     return MENU_META.some((m) => m.id === rawHash) ? rawHash : 'dashboard';
   }
 
@@ -170,11 +177,13 @@
     const o = opts || {};
     const prevRoute = state.route;
     const nextRoute = routeId || 'dashboard';
+    if (o.ticker) setTicker(o.ticker);
     if (nextRoute === 'bantuan') {
       if (o.sourceRoute) state.lastRouteForBug = o.sourceRoute;
       else if (prevRoute && prevRoute !== 'bantuan') state.lastRouteForBug = prevRoute;
     }
     state.route = nextRoute;
+    state.routeOpts = o;
     if (o.view) state.supportView = o.view;
     const nextHash = '#' + state.route;
     if (window.location.hash !== nextHash) {
@@ -504,13 +513,28 @@
     );
   }
 
+  function unmountMountedWorkspaces() {
+    try { root.ACDashboardDesk?.unmount?.(); } catch (_) {}
+    try { root.ACScreenerWorkspace?.unmount?.(); } catch (_) {}
+    try { root.ACChartWorkstation?.unmount?.(); } catch (_) {}
+  }
+
   let routeGen = 0;
 
   async function renderCurrentRoute() {
     const myRouteGen = ++routeGen;
+    unmountMountedWorkspaces();
     syncNavActive();
     if (!viewEl) return;
     viewEl.setAttribute('data-render-ready', 'false');
+
+    const isChartRoute = Boolean(state.authenticated && state.route === 'analisis-saham');
+    document.body.classList.toggle('ac-route-chart', isChartRoute);
+    if (isChartRoute) {
+      applyCollapsed(true);
+    } else {
+      try { applyCollapsed(localStorage.getItem('ac_rail_collapsed') === '1'); } catch (_) {}
+    }
 
     if (!state.authenticated) {
       viewEl.innerHTML =
@@ -539,7 +563,28 @@
         '</section>';
       viewEl.querySelector('#deniedGoDash')?.addEventListener('click', () => navigate('dashboard'));
     } else if (state.route === 'dashboard') {
-      viewEl.innerHTML = renderDashboardView();
+      if (root.ACDashboardDesk?.mount) {
+        await root.ACDashboardDesk.mount(viewEl, state, navigate);
+      } else {
+        viewEl.innerHTML = renderDashboardView();
+      }
+    } else if (state.route === 'screener') {
+      if (root.ACScreenerWorkspace?.mount) {
+        await root.ACScreenerWorkspace.mount(viewEl, state, navigate, state.routeOpts || {});
+      } else {
+        viewEl.innerHTML = '<div class="ac-panel">Modul Screener belum dimuat.</div>';
+      }
+    } else if (state.route === 'analisis-saham') {
+      if (root.ACChartWorkstation?.mount) {
+        await root.ACChartWorkstation.mount(viewEl, {
+          user: state.user,
+          role: state.role,
+          ticker: state.ticker,
+          horizon: state.routeOpts?.horizon || null
+        }, navigate);
+      } else {
+        viewEl.innerHTML = '<div class="ac-panel">Modul Chart Workstation belum dimuat.</div>';
+      }
     } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
       viewEl.innerHTML = renderAccountView();
     } else if (state.route === 'bantuan') {

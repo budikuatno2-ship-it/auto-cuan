@@ -23,7 +23,18 @@ const UI_FILES = [
   'public/js/sizing-engine.js',
   'public/js/landing.js',
   'public/js/auth-public.js',
-  'public/js/app.js'
+  'public/js/app.js',
+  'public/css/financial-workspace.css',
+  'public/css/chart-workstation.css',
+  'public/js/vendor-loader.js',
+  'public/js/chart/timeframe-utils.js',
+  'public/js/chart/indicators-engine.js',
+  'public/js/chart/patterns-engine.js',
+  'public/js/chart/drawing-engine.js',
+  'public/js/chart/workstation-controller.js',
+  'public/js/modules/dashboard-desk.js',
+  'public/js/modules/screener-workspace.js',
+  'public/js/modules/stock-ai-panel.js'
 ];
 
 test('4R-A UI files & NOTICE contain zero forbidden strings, zero em-dashes, and zero external CDNs', () => {
@@ -77,8 +88,11 @@ test('4R-A removes simulator buttons and non-existent Phase 3R prototype endpoin
 
   assert.doesNotMatch(pubSup, /\/api\/public-support\/inquiry/);
 
-  assert.doesNotMatch(appHtml, /js\/modules\//);
-  assert.doesNotMatch(appHtml, /chart-workstation\.css|financial-workspace\.css/);
+  assert.match(appHtml, /js\/modules\/dashboard-desk\.js/);
+  assert.match(appHtml, /js\/modules\/screener-workspace\.js/);
+  assert.match(appHtml, /js\/modules\/stock-ai-panel\.js/);
+  assert.match(appHtml, /chart-workstation\.css/);
+  assert.match(appHtml, /financial-workspace\.css/);
   assert.doesNotMatch(appHtml, /contextLensStrip|reportIssueContextBtn/);
   assert.match(appJs, /\/api\/reset-password/);
   assert.match(appJs, /\/api\/health/);

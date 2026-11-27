@@ -1,6 +1,15 @@
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
-const { createSessionToken, buildSessionCookie, buildClearCookie, buildClearOnboardingCookie, isSameOrigin } = require('../lib/admin-session');
+const {
+  createSessionToken,
+  buildSessionCookie,
+  buildClearCookie,
+  buildClearOnboardingCookie,
+  revokeSessionToken,
+  setSessionRevokedAt,
+  isSameOrigin
+} = require('../lib/admin-session');
+const { isAdminAccount, resolveAccountRole, isMissingColumnError } = require('../lib/account-role');
 const { requireUserSession, requireNonBlockedUser, requireSubscriptionOnboardingUser, resolvePremiumAccess } = require('../lib/subscription-auth');
 const identity = require('../lib/subscription-identity');
 const { resolveEntitlements, getEntitlements } = require('../lib/entitlements');
@@ -230,7 +239,7 @@ const GENERIC_CREDENTIAL_ERROR = 'Gmail/username atau password salah.';
 // Admin is derived SERVER-SIDE only (never from client input). Fail-closed: if no
 // SESSION_SECRET is configured, no cookie is set and admin endpoints stay locked.
 function issueSessionCookie(res, user, usernameLower, deviceId) {
-  const result = { isAdmin: usernameLower === 'budi', issued: false };
+  const result = { isAdmin: isAdminAccount(user) || usernameLower === 'budi', issued: false };
   try {
     const token = createSessionToken({ userId: user.id, username: usernameLower, isAdmin: result.isAdmin, deviceId: deviceId });
     if (token) {
@@ -598,19 +607,26 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // === LOGOUT === (clears cookies and cleans up device slot)
+    // === LOGOUT === (clears cookies, revokes token, and cleans up device slot)
     if (action === 'logout') {
+      revokeSessionToken(req);
       try {
         const auth = requireUserSession(req);
         const targetDeviceId = (req.body && req.body.deviceId) || (auth.ok && auth.session && auth.session.dev);
         const targetUserId = (auth.ok && auth.user && auth.user.id) || null;
-        if (targetUserId && targetDeviceId) {
+        const revokeAll = Boolean(req.body && (req.body.revokeAll === true || req.body.revoke_all === true));
+        if (targetUserId && (targetDeviceId || revokeAll)) {
           const db = await subscriptionDb();
           if (db) {
-            const { data: userRow } = await db.from('app_users').select('devices').eq('id', targetUserId).maybeSingle();
-            if (userRow && Array.isArray(userRow.devices) && userRow.devices.includes(targetDeviceId)) {
-              const remaining = userRow.devices.filter(d => d !== targetDeviceId);
-              await db.from('app_users').update({ devices: remaining }).eq('id', targetUserId);
+            if (revokeAll) {
+              await setSessionRevokedAt(db, targetUserId);
+              await db.from('app_users').update({ devices: [] }).eq('id', targetUserId);
+            } else if (targetDeviceId) {
+              const { data: userRow } = await db.from('app_users').select('devices').eq('id', targetUserId).maybeSingle();
+              if (userRow && Array.isArray(userRow.devices) && userRow.devices.includes(targetDeviceId)) {
+                const remaining = userRow.devices.filter(d => d !== targetDeviceId);
+                await db.from('app_users').update({ devices: remaining }).eq('id', targetUserId);
+              }
             }
           }
         }
@@ -701,15 +717,20 @@ module.exports = async function handler(req, res) {
 
     // Find user by username or email
     const isEmailInput = usernameLower.includes("@");
-    let userLookup = supabase
-      .from("app_users")
-      .select("id, username, email, password_hash, device_id, devices, is_blocked, is_approved, created_at");
-    if (isEmailInput) {
-      userLookup = userLookup.eq("email", usernameLower);
-    } else {
-      userLookup = userLookup.eq("username", usernameLower);
+    const buildUserLookup = (selectCols) => {
+      let userLookup = supabase.from("app_users").select(selectCols);
+      if (isEmailInput) {
+        userLookup = userLookup.eq("email", usernameLower);
+      } else {
+        userLookup = userLookup.eq("username", usernameLower);
+      }
+      return userLookup;
+    };
+    let lookupRes = await buildUserLookup("id, username, email, role, password_hash, device_id, devices, is_blocked, is_approved, session_revoked_at, created_at").maybeSingle();
+    if (lookupRes && lookupRes.error && isMissingColumnError(lookupRes.error)) {
+      lookupRes = await buildUserLookup("id, username, email, password_hash, device_id, devices, is_blocked, is_approved, created_at").maybeSingle();
     }
-    const { data: user, error: findError } = await userLookup.maybeSingle();
+    const { data: user, error: findError } = lookupRes || {};
     const effectiveUsername = user && user.username ? String(user.username).toLowerCase() : usernameLower;
 
     if (findError) {

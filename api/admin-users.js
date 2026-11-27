@@ -4,8 +4,16 @@ const { createClient } = require('@supabase/supabase-js');
 const {
   requireAuthenticatedSession,
   requireAdminSession,
+  requireActiveAuthenticatedSession,
+  requireActiveAdminSession,
   isSameOrigin
 } = require('../lib/admin-session');
+const {
+  isTruthyFlag: isTruthyRoleFlag,
+  isAdminAccount,
+  checkAdminProtection,
+  isMissingColumnError
+} = require('../lib/account-role');
 const { requirePremiumEntitlement } = require('../lib/subscription-auth');
 const { handleAdminForeignUpload } = require('../lib/admin-foreign-upload');
 const { handleAdminFundamentalsUpload } = require('../lib/admin-fundamentals-upload');
@@ -33,9 +41,16 @@ function requireBudiAdmin(req) {
   if (!isSameOrigin(req)) return { ok: false, status: 403, error: 'Permintaan ditolak.' };
   const auth = requireAdminSession(req);
   if (!auth.ok) return auth;
-  if (String(auth.session.un || '').trim().toLowerCase() !== 'budi') {
+  if (auth.session.adm !== true) {
     return { ok: false, status: 403, error: 'Akses admin ditolak.' };
   }
+  return { ok: true, auth };
+}
+
+async function requireActiveAdmin(req, opts) {
+  if (!isSameOrigin(req)) return { ok: false, status: 403, error: 'Permintaan ditolak.' };
+  const auth = await requireActiveAdminSession(req, getSupabase(), opts || { allowMissingConfig: true });
+  if (!auth.ok) return auth;
   return { ok: true, auth };
 }
 
@@ -144,14 +159,19 @@ async function resolvePremiumPortfolioAccess(req, res) {
   });
 }
 
-function resolvePatternMapAccess(req, res) {
+async function resolvePatternMapAccess(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
 
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, allowed: false, error: 'Method not allowed' });
   }
 
-  const access = requireBudiAdmin(req);
+  const syncAccess = requireBudiAdmin(req);
+  if (!syncAccess.ok) {
+    return res.status(syncAccess.status || 403).json({ success: false, allowed: false, error: syncAccess.error });
+  }
+
+  const access = await requireActiveAdmin(req, { allowMissingConfig: true });
   if (!access.ok) {
     return res.status(access.status || 403).json({ success: false, allowed: false, error: access.error });
   }
@@ -160,7 +180,7 @@ function resolvePatternMapAccess(req, res) {
     success: true,
     allowed: true,
     access: 'admin',
-    username: 'budi',
+    username: (access.auth && access.auth.session && access.auth.session.un) || 'admin',
     expires_at: new Date(access.auth.session.exp * 1000).toISOString()
   });
 }

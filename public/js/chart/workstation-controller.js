@@ -1,0 +1,1685 @@
+/* Auto Cuan Professional Financial Intelligence Chart Workstation v2 (CB-01..CB-14 Complete). */
+(function (root) {
+  'use strict';
+
+  const nfInt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+  const TIMEFRAMES = ['5m', '15m', '30m', '1H', '1D', '1W'];
+  const PRESET_MODES = [
+    { id: 'simpel', label: 'Simpel', tfDefault: '1D', layers: ['sr_levels', 'ema20', 'ma50', 'volume_bars', 'vol_avg20'], patterns: ['sr_auto'] },
+    { id: 'scalping', label: 'Scalping', tfDefault: '15m', layers: ['sr_levels', 'ema9', 'ema21', 'bollinger', 'vwap_intraday', 'volume_bars', 'vol_avg20', 'rsi14', 'stoch_rsi'], patterns: ['candlestick', 'sr_auto'] },
+    { id: 'swing', label: 'Swing', tfDefault: '1D', layers: ['sr_levels', 'trading_plan', 'ema20', 'ma50', 'ma200', 'volume_bars', 'vol_avg20', 'rsi14', 'macd'], patterns: ['sr_auto', 'smc_bos_choch_fvg_ob', 'classical_patterns', 'candlestick'] },
+    { id: 'investor', label: 'Investor', tfDefault: '1W', layers: ['sr_levels', 'ma50', 'ma100', 'ma200', 'volume_bars', 'bandar_foreign', 'obv'], patterns: ['sr_auto', 'trendline_gap'] },
+    { id: 'pro', label: 'Pro', tfDefault: '1H', layers: ['sr_levels', 'trading_plan', 'ema20', 'ma50', 'bollinger', 'supertrend', 'vol_profile', 'volume_bars', 'vol_avg20', 'rsi14', 'macd', 'atr14', 'adx14', 'rvol_rolling', 'bandar_lpm'], patterns: ['sr_auto', 'smc_bos_choch_fvg_ob', 'fibonacci_auto', 'divergence', 'abcd_harmonic'] }
+  ];
+
+  const TOOL_SVGS = {
+    magnet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15v-5a6 6 0 1 1 12 0v5"/><path d="M6 15h3v4H6z"/><path d="M15 15h3v4h-3z"/></svg>',
+    cursor: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-6 2-3 6z"/></svg>',
+    trendline: '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="19" x2="20" y2="5"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/></svg>',
+    hray: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><line x1="7" y1="12" x2="21" y2="12"/><polyline points="17 9 21 12 17 15"/></svg>',
+    hline: '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/><circle cx="12" cy="12" r="2.2"/></svg>',
+    vline: '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="3" x2="12" y2="21"/><circle cx="12" cy="12" r="2.2"/></svg>',
+    rect_zone: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>',
+    fib_retracement: '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="3 2"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
+    rr_box: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="6"/><rect x="4" y="13" width="16" height="6"/></svg>',
+    ruler: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="1"/><line x1="7" y1="8" x2="7" y2="12"/><line x1="12" y1="8" x2="12" y2="13"/><line x1="17" y1="8" x2="17" y2="12"/></svg>',
+    text_note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M12 6v13"/><path d="M9 19h6"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+    redo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>',
+    clear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M7 7l1 13h8l1-13"/></svg>'
+  };
+
+  const state = {
+    ticker: 'BBCA',
+    tf: '1D',
+    mode: 'swing',
+    userId: 'usr-andi',
+    userRole: 'PRO',
+    dualMode: false,
+    indManagerOpen: false,
+    indSearch: '',
+    indCategory: 'Semua',
+    universeOpen: false,
+    universeQuery: '',
+    universeItems: [],
+    inspectorCollapsed: false,
+    focusMode: false,
+    viewMode: 'normal',
+    fullscreenBackend: 'none',
+    fsPlanDrawerOpen: false,
+    fetchCount: 0,
+    magnetEnabled: true,
+    drawLocked: false,
+    drawHidden: false,
+    activeLayers: new Set(['sr_levels', 'trading_plan', 'ema20', 'ma50', 'ma200', 'volume_bars', 'vol_avg20', 'rsi14', 'macd']),
+    hiddenLayers: new Set(),
+    favorites: new Set(['ema20', 'ma50', 'rsi14', 'macd']),
+    paramOverrides: {},
+    activePatterns: new Set(['sr_auto', 'smc_bos_choch_fvg_ob', 'classical_patterns', 'candlestick']),
+    focusedPatternUid: null,
+    patternFocus: null,
+    tradeFocus: null,
+    catatanFocus: null,
+    showCatatanLines: true,
+    paneOrder: ['volume', 'rsi14', 'macd', 'stochastic', 'stoch_rsi', 'atr14', 'adx14', 'rvol_rolling', 'rvol_tod', 'obv', 'bandar_cmf', 'bandar_intensity', 'bandar_rotation', 'bandar_foreign'],
+    collapsedPanes: new Set(),
+    soloPane: null,
+    replay: { active: false, index: 0 },
+    loading: false,
+    loadError: null,
+    requestGen: 0,
+    rejectedStaleCount: 0,
+    fullCandles: [],
+    meta: null,
+    plan: null,
+    sizingModalIdr: 50000000,
+    sizingRiskPct: 1,
+    dualSync: { count: 0, syncedTime1D: null, syncedPrice1D: null, syncedTime1H: null, syncedPrice1H: null },
+    dualStats: null,
+    experimentalPlan: false,
+    showHistoricalPlanLines: false,
+    dynamicVpvr: null,
+    defaultVisibleBars: 130,
+    siMataNoteOpen: false,
+    mobSheetTab: null
+  };
+
+  let mainChart = null, dualChartA = null, dualChartB = null, candleSeries = null;
+  let drawingSession = null, resizeObserver = null, dualResizeObserver = null, themeObserver = null, fetchController = null;
+  let vpvrTimer = null, rootContainerRef = null, containerRef = null, belowHostRef = null, hostNavigate = null;
+  let fullscreenHandler = null, keyHandler = null;
+  const indPatCache = new Map();
+  let deferredBelowRaf = 0;
+  let secondaryChartRaf = 0;
+  let lastMainBoxSize = { w: 0, h: 0 };
+
+  function palette() {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    return dark
+      ? { bg: '#0E1216', surf: '#151B22', text: '#C5CED6', grid: 'rgba(255,255,255,0.06)', up: '#19A47A', down: '#E25547' }
+      : { bg: '#FAF6EE', surf: '#FFFFFF', text: '#243038', grid: 'rgba(14,25,34,0.08)', up: '#0E6650', down: '#B93829' };
+  }
+
+  function savePreferences() {
+    try {
+      localStorage.setItem(`ac_ind_prefs_v2:${state.userId}:${state.mode}`, JSON.stringify({
+        layers: Array.from(state.activeLayers),
+        params: state.paramOverrides,
+        favorites: Array.from(state.favorites),
+        paneOrder: state.paneOrder
+      }));
+    } catch (_) {}
+  }
+
+  function loadPreferences() {
+    try {
+      const raw = localStorage.getItem(`ac_ind_prefs_v2:${state.userId}:${state.mode}`);
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (Array.isArray(p.layers)) state.activeLayers = new Set(p.layers);
+      if (p.params && typeof p.params === 'object') state.paramOverrides = p.params;
+      if (Array.isArray(p.favorites)) state.favorites = new Set(p.favorites);
+      if (Array.isArray(p.paneOrder)) state.paneOrder = p.paneOrder;
+    } catch (_) {}
+  }
+
+  function destroyCharts() {
+    if (secondaryChartRaf) { clearTimeout(secondaryChartRaf); secondaryChartRaf = 0; }
+    if (deferredBelowRaf) { clearTimeout(deferredBelowRaf); deferredBelowRaf = 0; }
+    if (resizeObserver) { try { resizeObserver.disconnect(); } catch (_) {} resizeObserver = null; }
+    if (dualResizeObserver) { try { dualResizeObserver.disconnect(); } catch (_) {} dualResizeObserver = null; }
+    if (drawingSession) { try { drawingSession.destroy(); } catch (_) {} drawingSession = null; }
+    for (const ch of [mainChart, dualChartA, dualChartB]) {
+      if (ch) { try { ch.remove(); } catch (_) {} }
+    }
+    mainChart = dualChartA = dualChartB = candleSeries = null;
+    lastMainBoxSize = { w: 0, h: 0 };
+  }
+
+  function resizeChartsToContainer() {
+    if (!containerRef) return;
+    const box = containerRef.querySelector('#acCwMainBox');
+    if (mainChart && box && box.clientWidth > 0 && box.clientHeight > 0) {
+      if (box.clientWidth !== lastMainBoxSize.w || box.clientHeight !== lastMainBoxSize.h) {
+        lastMainBoxSize = { w: box.clientWidth, h: box.clientHeight };
+        mainChart.applyOptions({ width: box.clientWidth, height: box.clientHeight });
+        drawingSession?.render();
+      }
+    }
+    const elA = containerRef.querySelector('#acCwDual1D');
+    const elB = containerRef.querySelector('#acCwDual1H');
+    if (dualChartA && elA && elA.clientWidth > 0 && elA.clientHeight > 0) {
+      dualChartA.applyOptions({ width: elA.clientWidth, height: elA.clientHeight });
+    }
+    if (dualChartB && elB && elB.clientWidth > 0 && elB.clientHeight > 0) {
+      dualChartB.applyOptions({ width: elB.clientWidth, height: elB.clientHeight });
+    }
+  }
+
+  function mapLineData(candles, values) {
+    const out = [];
+    for (let i = 0; i < candles.length; i++) {
+      if (values[i] != null && Number.isFinite(values[i])) {
+        out.push({ time: candles[i].time, value: Math.round(values[i] * 100) / 100 });
+      }
+    }
+    return out;
+  }
+
+  async function fetchMarketPayload(ticker, tf, mode) {
+    const myGen = ++state.requestGen;
+    state.fetchCount++;
+    if (fetchController) { try { fetchController.abort(); } catch (_) {} }
+    fetchController = new AbortController();
+    const signal = fetchController.signal;
+    state.loading = true;
+    state.loadError = null;
+
+    try {
+      const expFlag = state.experimentalPlan ? '&experimental=1' : '';
+      const signalQs = state.signalId ? `&signalId=${encodeURIComponent(state.signalId)}` : '';
+      const horizonQs = state.horizon ? `&horizon=${encodeURIComponent(state.horizon)}` : '';
+      const [cRes, pRes] = await Promise.all([
+        fetch(`/api/chart/candles?ticker=${encodeURIComponent(ticker)}&tf=${encodeURIComponent(tf)}`, { signal }),
+        fetch(`/api/chart/trade-plan?ticker=${encodeURIComponent(ticker)}&mode=${encodeURIComponent(mode)}&tf=${encodeURIComponent(tf)}${expFlag}${signalQs}${horizonQs}`, { signal })
+      ]);
+      const cData = await cRes.json();
+      const pData = await pRes.json();
+      if (myGen !== state.requestGen) {
+        state.rejectedStaleCount++;
+        return false;
+      }
+      state.loading = false;
+      if (!cRes.ok) {
+        state.loadError = { status: cRes.status, error: cData.error, message: cData.message || 'Gagal memuat data candle.' };
+        state.fullCandles = [];
+        state.meta = cData;
+        state.plan = pData;
+        return true;
+      }
+      state.meta = cData;
+      state.fullCandles = Array.isArray(cData.candles) ? cData.candles : [];
+      state.plan = pData;
+      if (!state.replay.active || state.replay.index > state.fullCandles.length) {
+        state.replay.index = state.fullCandles.length;
+      }
+      return true;
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        state.rejectedStaleCount++;
+        return false;
+      }
+      if (myGen !== state.requestGen) return false;
+      state.loading = false;
+      state.loadError = { status: 0, error: 'NETWORK_ERROR', message: String(err.message || err) };
+      return true;
+    }
+  }
+
+  function getVisibleCandles() {
+    if (!state.replay.active) return state.fullCandles;
+    const end = Math.max(25, Math.min(state.fullCandles.length, state.replay.index));
+    return state.fullCandles.slice(0, end);
+  }
+
+  function getReplayCutoffCloseEpoch(visibleCandles) {
+    if (!state.replay.active || !visibleCandles.length) return null;
+    const last = visibleCandles[visibleCandles.length - 1];
+    return root.ACTimeframeUtils
+      ? root.ACTimeframeUtils.getBarCloseEpochSec(last, state.tf)
+      : (typeof last.closeTime === 'number' ? last.closeTime : null);
+  }
+
+  function defaultBarWindowForTf(tf) {
+    if (tf === '1H') return 140;
+    if (tf === '5m' || tf === '15m' || tf === '30m') return 120;
+    if (tf === '1W') return 104;
+    return 130;
+  }
+
+  function getEffectivePlan(visibleCandles) {
+    const p = state.plan;
+    if (!p) return p;
+    if (state.replay.active && visibleCandles.length) {
+      const last = visibleCandles[visibleCandles.length - 1];
+      const cutDate = root.ACTimeframeUtils
+        ? root.ACTimeframeUtils.normalizeChartTime(last.time)?.dateKey
+        : String(last.time).slice(0, 10);
+      const cutEpoch = getReplayCutoffCloseEpoch(visibleCandles);
+      const pubEpoch = typeof p.publishedAtEpochSec === 'number' ? p.publishedAtEpochSec : null;
+      // CRF-05 & BR-08: Hide plan if missing verified publication timestamp, future publication timestamp, future signalDate, or experimental mode
+      if (!pubEpoch || !cutEpoch || pubEpoch > cutEpoch || !p.signalDate || !cutDate || p.signalDate > cutDate || p.isOfficialSsot === false) {
+        return {
+          planAvailable: false,
+          actionable: false,
+          sizingEnabled: false,
+          actionabilityState: 'REPLAY_HIDDEN',
+          reason: !pubEpoch ? 'REPLAY_PLAN_HIDDEN_NO_PUBLICATION_TIMESTAMP' : 'REPLAY_PLAN_HIDDEN_NO_FUTURE_LEAK',
+          cutoffDate: cutDate,
+          cutoffCloseEpochSec: cutEpoch,
+          message: `Mode Bar Replay (${cutDate}): Rencana Trading (${p.signalDate || 'eksperimental'}) disembunyikan karena timestamp publikasi point-in-time belum tervalidasi untuk bar ini.`
+        };
+      }
+    }
+    return p;
+  }
+
+  function renderPatternAndPlanSvg(hostEl, candles, ind, pat, effectivePlan, cs) {
+    const svgEl = hostEl.querySelector('#acCwPatSvg');
+    if (!svgEl || !mainChart || !cs) return;
+    const w = svgEl.clientWidth || 780;
+    const h = svgEl.clientHeight || 540;
+    svgEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const ts = mainChart.timeScale();
+    const parts = [];
+
+    // 1. Entry Zone shaded polygon (BR-03/BR-12: draw when actionable OR user toggled historical overlay preview)
+    const showPlanOverlay = state.activeLayers.has('trading_plan') && !state.hiddenLayers.has('trading_plan') && effectivePlan?.planAvailable && (effectivePlan.actionable || state.showHistoricalPlanLines);
+    if (showPlanOverlay) {
+      const yHi = cs.priceToCoordinate(effectivePlan.entryHigh);
+      const yLo = cs.priceToCoordinate(effectivePlan.entryLow);
+      if (yHi != null && yLo != null) {
+        const top = Math.min(yHi, yLo);
+        const boxH = Math.max(6, Math.abs(yLo - yHi));
+        parts.push(`<rect data-testid="entry-zone-band" x="0" y="${top.toFixed(1)}" width="${Math.max(40, w - 68)}" height="${boxH.toFixed(1)}" fill="rgba(180,83,9,0.16)" stroke="rgba(180,83,9,0.55)" stroke-dasharray="4 3"/>`);
+      }
+    }
+
+    // 2. Dynamic Visible-Range VPVR horizontal histogram strip (BR-05: uses state.dynamicVpvr or ind.series.vol_profile)
+    const activeVpvr = state.dynamicVpvr || ind.series.vol_profile;
+    if (state.activeLayers.has('vol_profile') && !state.hiddenLayers.has('vol_profile') && activeVpvr) {
+      const vp = activeVpvr;
+      const maxBinVol = Math.max(1, ...vp.bins.map((b) => b.vol));
+      for (const b of vp.bins) {
+        const y1 = cs.priceToCoordinate(b.high);
+        const y2 = cs.priceToCoordinate(b.low);
+        if (y1 == null || y2 == null) continue;
+        const barW = Math.round((b.vol / maxBinVol) * 78);
+        const bh = Math.max(2, Math.abs(y2 - y1) - 1);
+        const inVa = b.mid >= vp.val && b.mid <= vp.vah;
+        parts.push(`<rect x="${(w - 72 - barW).toFixed(1)}" y="${Math.min(y1, y2).toFixed(1)}" width="${barW}" height="${bh.toFixed(1)}" fill="${inVa ? 'rgba(217,119,6,0.34)' : 'rgba(100,116,139,0.22)'}"/>`);
+      }
+    }
+
+    // 3. Trendlines, Fibonacci levels, FVG/OB zones & Classical necklines (filtered by activePatterns!)
+    const show = (fam) => state.activePatterns.has(fam);
+    if (show('fibonacci_auto') && pat.fibonacci) {
+      const x1 = ts.timeToCoordinate(pat.fibonacci.swing.from.time) ?? 40;
+      const x2 = Math.min(w - 68, (ts.timeToCoordinate(candles[candles.length - 1].time) ?? w - 70));
+      for (const lv of pat.fibonacci.levels) {
+        const y = cs.priceToCoordinate(lv.price);
+        if (y != null) {
+          parts.push(`<line x1="${Math.max(0, x1).toFixed(1)}" y1="${y.toFixed(1)}" x2="${Math.max(x1 + 60, x2).toFixed(1)}" y2="${y.toFixed(1)}" stroke="#1E5288" stroke-width="1.1" stroke-dasharray="3 3"/>`);
+        }
+      }
+    }
+    if (show('trendline_gap')) {
+      for (const tl of pat.trendlines) {
+        const x1 = ts.timeToCoordinate(tl.from.time), y1 = cs.priceToCoordinate(tl.from.price);
+        const x2 = ts.timeToCoordinate(tl.to.time), y2 = cs.priceToCoordinate(tl.to.price);
+        if (x1 != null && y1 != null && x2 != null && y2 != null) {
+          parts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${tl.direction === 'bullish' ? '#0D6B4B' : '#B4233C'}" stroke-width="1.6"/>`);
+        }
+      }
+    }
+    if (show('smc_bos_choch_fvg_ob')) {
+      for (const fvg of pat.smc.fvgs.slice(-3)) {
+        const x = ts.timeToCoordinate(fvg.time);
+        const yt = cs.priceToCoordinate(fvg.top), yb = cs.priceToCoordinate(fvg.bottom);
+        if (x != null && yt != null && yb != null) {
+          parts.push(`<rect x="${x.toFixed(1)}" y="${Math.min(yt, yb).toFixed(1)}" width="${Math.max(24, Math.min(120, w - 70 - x)).toFixed(1)}" height="${Math.max(4, Math.abs(yb - yt)).toFixed(1)}" fill="${fvg.direction === 'bullish' ? 'rgba(13,107,75,0.14)' : 'rgba(180,35,60,0.14)'}" stroke="none"/>`);
+        }
+      }
+    }
+    if (show('abcd_harmonic') && pat.abcdHarmonic.length) {
+      const h = pat.abcdHarmonic[pat.abcdHarmonic.length - 1];
+      const pts = h.points.X ? [h.points.X, h.points.A, h.points.B, h.points.C, h.points.D] : [h.points.A, h.points.B, h.points.C, h.points.D];
+      const coords = pts.map((p) => ({ x: ts.timeToCoordinate(p.time), y: cs.priceToCoordinate(p.price) })).filter((c) => c.x != null && c.y != null);
+      if (coords.length >= 4) {
+        parts.push(`<polyline points="${coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')}" fill="none" stroke="#6B4C9A" stroke-width="1.8" stroke-dasharray="4 2"/>`);
+      }
+    }
+
+    svgEl.innerHTML = parts.join('');
+  }
+
+  function renderMainChart(hostEl) {
+    const box = hostEl.querySelector('#acCwMainBox');
+    if (!box) return;
+    if (state.loadError) {
+      box.innerHTML =
+        `<div class="ac-cw-unavailable" data-testid="chart-error">` +
+          `<h3>Akses / Muat Data Terbatas (${state.loadError.status || 'ERR'})</h3>` +
+          `<p style="color:var(--ac-ink-2);">${state.loadError.message}</p>` +
+          `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwRetryBtn">Muat Ulang Data</button>` +
+        `</div>`;
+      box.querySelector('#cwRetryBtn')?.addEventListener('click', () => redrawAll());
+      return;
+    }
+    if (state.meta?.availabilityStatus !== 'AVAILABLE' || !state.fullCandles.length) {
+      box.innerHTML =
+        `<div class="ac-cw-unavailable" data-testid="chart-unavailable">` +
+          `<h3>Data ${state.ticker} (${state.tf}) Tidak Tersedia</h3>` +
+          `<p style="color:var(--ac-ink-2); max-width:520px; margin:8px auto;">` +
+            `Status: <strong>${state.meta?.availabilityStatus || 'PROVIDER_UNAVAILABLE'}</strong>. ` +
+            `Workstation menolak pembuatan candle intraday sintetis dari data harian.` +
+          `</p>` +
+          `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwFallback1DBtn">Beralih ke Data Harian 1D</button>` +
+        `</div>`;
+      box.querySelector('#cwFallback1DBtn')?.addEventListener('click', () => switchTimeframe('1D'));
+      return;
+    }
+
+    const pal = palette();
+    const candles = getVisibleCandles();
+    const isIntraday = root.ACTimeframeUtils ? root.ACTimeframeUtils.isIntradayTf(state.tf) : ['5m', '15m', '30m', '1H'].includes(state.tf);
+    const effectivePlan = getEffectivePlan(candles);
+
+    if (mainChart) { try { mainChart.remove(); } catch (_) {} }
+    box.innerHTML = `<svg class="ac-cw-pat-svg" id="acCwPatSvg"></svg><svg class="ac-cw-draw-svg" id="acCwDrawSvg"></svg>`;
+    const patSvg = box.querySelector('#acCwPatSvg');
+    const drawSvg = box.querySelector('#acCwDrawSvg');
+
+    const chart = LightweightCharts.createChart(box, {
+      width: box.clientWidth || 780,
+      height: box.clientHeight || 540,
+      layout: { background: { color: pal.bg }, textColor: pal.text, fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif' },
+      grid: { vertLines: { color: pal.grid }, horzLines: { color: pal.grid } },
+      localization: {
+        timeFormatter: (t) => root.ACTimeframeUtils ? root.ACTimeframeUtils.formatWibTimestamp(t, isIntraday) : String(t)
+      },
+      timeScale: { timeVisible: isIntraday, secondsVisible: false, rightOffset: 8 },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+    });
+
+    const cs = chart.addSeries(LightweightCharts.CandlestickSeries, {
+      upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down, borderVisible: false
+    }, 0);
+    cs.setData(candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+    candleSeries = cs;
+    mainChart = chart;
+    lastMainBoxSize = { w: box.clientWidth || 780, h: box.clientHeight || 540 };
+
+    const winLen = defaultBarWindowForTf(state.tf);
+    state.defaultVisibleBars = Math.min(candles.length, winLen);
+    const visSliceInit = candles.slice(-state.defaultVisibleBars);
+    const initFrom = Math.max(0, candles.length - state.defaultVisibleBars);
+    chart.timeScale().setVisibleLogicalRange({ from: initFrom, to: candles.length - 1 + 2 });
+
+    // Defer heavy indicator/pattern computation, sub-panes, SVG & inspector to next rAF so route frame commit stays sleek (FR-06)
+    const runSecondaryStage = () => {
+      if (mainChart !== chart || !containerRef || !document.body.contains(box)) return;
+
+      const cacheKey = [
+        state.ticker,
+        state.tf,
+        candles.length,
+        candles[candles.length - 1]?.time,
+        state.mode,
+        Array.from(state.activeLayers).sort().join(','),
+        Array.from(state.activePatterns).sort().join(','),
+        JSON.stringify(state.paramOverrides)
+      ].join('|');
+
+      let cached = indPatCache.get(cacheKey);
+      if (!cached) {
+        const indComp = root.ACIndicatorsEngine.computeAll(candles, {
+          tf: state.tf,
+          visibleSlice: visSliceInit,
+          foreignFlowSeries: state.meta.foreign_flow || [],
+          paramOverrides: state.paramOverrides,
+          activeLayers: state.activeLayers
+        });
+        const patComp = root.ACPatternsEngine.analyzeAll(candles, {
+          tf: state.tf,
+          rsiSeries: indComp.series.rsi14,
+          maxSr: state.mode === 'simpel' ? 2 : 4,
+          activeFamilies: state.activePatterns
+        });
+        cached = { ind: indComp, pat: patComp };
+        if (indPatCache.size >= 12) {
+          const oldestKey = indPatCache.keys().next().value;
+          indPatCache.delete(oldestKey);
+        }
+        indPatCache.set(cacheKey, cached);
+      }
+      const ind = cached.ind;
+      const pat = cached.pat;
+      state.dynamicVpvr = ind.series.vol_profile;
+      window.__AC_WORKSTATION_LAST_DATA__ = { candles, ind, pat, meta: state.meta, plan: effectivePlan };
+
+    const isVisible = (id) => state.activeLayers.has(id) && !state.hiddenLayers.has(id);
+    const colOf = (id, fb) => (state.paramOverrides[id]?.color) || fb;
+
+    // Pane 0 Trend Overlays (legend in header strip, zero Y-axis crowding!)
+    const maSpecs = [
+      ['ema9', '#0284C7', 1.5], ['ema21', '#DB2777', 1.5], ['ema20', '#0891B2', 1.8], ['ema50', '#EA580C', 1.5],
+      ['ma20', '#059669', 1.5], ['ma50', '#B45309', 1.8], ['ma100', '#2563EB', 1.5], ['ma200', '#7C3AED', 2],
+      ['bandar_lpm', '#10B981', 1.7], ['bandar_avg_price', '#B45309', 1.4]
+    ];
+    const maLegendItems = [];
+    for (const [id, fbCol, lineWidth] of maSpecs) {
+      if (isVisible(id) && ind.series[id]) {
+        const cHex = colOf(id, fbCol);
+        const ls = chart.addSeries(LightweightCharts.LineSeries, { color: cHex, lineWidth, lastValueVisible: false, priceLineVisible: false }, 0);
+        const mapped = mapLineData(candles, ind.series[id]);
+        ls.setData(mapped);
+        if (mapped.length) {
+          const period = state.paramOverrides[id]?.period || root.ACIndicatorsEngine.INDICATOR_CATALOG.find((x) => x.id === id)?.defaultParams?.period || '';
+          maLegendItems.push(`<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:9px;height:3px;background:${cHex};display:inline-block;"></span>${id.toUpperCase()}${period ? '(' + period + ')' : ''}: ${nfInt.format(Math.round(mapped[mapped.length - 1].value))}</span>`);
+        }
+      }
+    }
+    if (isVisible('bollinger')) {
+      const bbU = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('bollinger', '#4F46E5'), lineWidth: 1, lastValueVisible: false, priceLineVisible: false }, 0);
+      const bbL = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('bollinger', '#4F46E5'), lineWidth: 1, lastValueVisible: false, priceLineVisible: false }, 0);
+      bbU.setData(mapLineData(candles, ind.series.bollinger.upper));
+      bbL.setData(mapLineData(candles, ind.series.bollinger.lower));
+    }
+    if (isVisible('supertrend')) {
+      const stS = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('supertrend', '#0D9488'), lineWidth: 1.8, lastValueVisible: false, priceLineVisible: false }, 0);
+      stS.setData(mapLineData(candles, ind.series.supertrend.line));
+    }
+    if (isVisible('vwap_intraday') && ind.series.vwap_intraday.available) {
+      const vs = chart.addSeries(LightweightCharts.LineSeries, { color: '#D97706', lineWidth: 2, lastValueVisible: false, priceLineVisible: false }, 0);
+      const mapped = mapLineData(candles, ind.series.vwap_intraday.values);
+      vs.setData(mapped);
+      if (mapped.length) maLegendItems.push(`<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:9px;height:3px;background:#D97706;display:inline-block;"></span>VWAP: ${nfInt.format(Math.round(mapped[mapped.length - 1].value))}</span>`);
+    }
+    const maLegendEl = hostEl.querySelector('#acCwMaLegend');
+    if (maLegendEl) maLegendEl.innerHTML = maLegendItems.join('') || '<span>Overlay harga nonaktif</span>';
+
+    // S/R PriceLines (max 1 nearest R + 1 nearest S on axis)
+    if ((isVisible('sr_levels') || state.activePatterns.has('sr_auto')) && pat.srLevels.length) {
+      const topR = pat.srLevels.find((l) => l.direction === 'bearish');
+      const topS = pat.srLevels.find((l) => l.direction === 'bullish');
+      for (const lv of [topR, topS].filter(Boolean)) {
+        cs.createPriceLine({
+          price: lv.price,
+          color: lv.direction === 'bearish' ? 'rgba(180,35,60,0.6)' : 'rgba(13,107,75,0.6)',
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: lv.direction === 'bearish' ? 'R' : 'S'
+        });
+      }
+    }
+
+    // Trading Plan Price Lines (BR-12: do NOT distort candle Y-scale for historical non-actionable plans unless toggled preview!)
+    if (isVisible('trading_plan') && effectivePlan?.planAvailable && (effectivePlan.actionable || state.showHistoricalPlanLines)) {
+      cs.createPriceLine({ price: effectivePlan.tp2, color: '#0D6B4B', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, title: 'TP2' });
+      cs.createPriceLine({ price: effectivePlan.tp1, color: '#19A47A', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, title: 'TP1' });
+      cs.createPriceLine({ price: effectivePlan.entryHigh, color: '#B45309', lineWidth: 1.5, title: 'ENTRY MAX' });
+      cs.createPriceLine({ price: effectivePlan.stopLoss, color: '#B4233C', lineWidth: 2, title: 'SL' });
+    }
+
+    // Markers cleanly bounded to <=3 non-overlapping recent markers & filtered by activePatterns (BR-12)
+    const markers = [];
+    if (state.activePatterns.has('candlestick')) {
+      for (const p of pat.candlestick.slice(-2)) {
+        markers.push({ time: p.time, position: p.direction === 'bearish' ? 'aboveBar' : 'belowBar', color: p.direction === 'bearish' ? pal.down : pal.up, shape: p.direction === 'bearish' ? 'arrowDown' : 'arrowUp', text: p.name });
+      }
+    }
+    if (state.activePatterns.has('smc_bos_choch_fvg_ob') && markers.length < 3) {
+      for (const s of pat.smc.structure.slice(-1)) {
+        markers.push({ time: s.time, position: s.direction === 'bearish' ? 'aboveBar' : 'belowBar', color: '#0284C7', shape: 'circle', text: s.name.replace(' Bullish', '+').replace(' Bearish', '-') });
+      }
+    }
+    if (markers.length && LightweightCharts.createSeriesMarkers) {
+      markers.sort((a, b) => (typeof a.time === 'number' && typeof b.time === 'number' ? a.time - b.time : String(a.time).localeCompare(String(b.time))));
+      LightweightCharts.createSeriesMarkers(cs, markers);
+    }
+
+    // Sub-Panes ordered by state.paneOrder + respecting soloPane & collapsedPanes!
+    const activePanesRendered = [];
+    let nextPane = 1;
+    for (const pId of state.paneOrder) {
+      if (state.soloPane && state.soloPane !== pId) continue;
+      if (state.collapsedPanes.has(pId)) {
+        if ((pId === 'volume' && isVisible('volume_bars')) || isVisible(pId)) activePanesRendered.push({ id: pId, collapsed: true });
+        continue;
+      }
+      if (pId === 'volume' && isVisible('volume_bars') && ind.isVolumeAvailable) {
+        const vp = nextPane++;
+        activePanesRendered.push({ id: 'volume', paneIdx: vp });
+        const vs = chart.addSeries(LightweightCharts.HistogramSeries, { priceFormat: { type: 'volume' }, title: 'Vol' }, vp);
+        vs.setData(candles.map((c) => c.volume != null ? { time: c.time, value: c.volume, color: c.close >= c.open ? 'rgba(13,107,75,0.45)' : 'rgba(180,35,60,0.45)' } : null).filter(Boolean));
+        if (state.activeLayers.has('vol_avg20') && !state.hiddenLayers.has('vol_avg20')) {
+          const va = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('vol_avg20', '#475569'), lineWidth: 1.5, title: 'Vol SMA' }, vp);
+          va.setData(mapLineData(candles, ind.series.vol_avg20));
+        }
+      } else if (pId === 'rsi14' && isVisible('rsi14')) {
+        const rp = nextPane++;
+        activePanesRendered.push({ id: 'rsi14', paneIdx: rp });
+        const rs = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('rsi14', '#EA580C'), lineWidth: 1.8, title: 'RSI' }, rp);
+        rs.setData(mapLineData(candles, ind.series.rsi14));
+        rs.createPriceLine({ price: state.paramOverrides.rsi14?.ob || 70, color: 'rgba(180,35,60,0.45)', lineStyle: LightweightCharts.LineStyle.Dashed, lineWidth: 1 });
+        rs.createPriceLine({ price: state.paramOverrides.rsi14?.os || 30, color: 'rgba(13,107,75,0.45)', lineStyle: LightweightCharts.LineStyle.Dashed, lineWidth: 1 });
+      } else if (pId === 'macd' && isVisible('macd')) {
+        const mp = nextPane++;
+        activePanesRendered.push({ id: 'macd', paneIdx: mp });
+        const mh = chart.addSeries(LightweightCharts.HistogramSeries, { title: 'MACD Hist' }, mp);
+        mh.setData(candles.map((c, i) => ind.series.macd.histogram[i] != null ? { time: c.time, value: ind.series.macd.histogram[i], color: ind.series.macd.histogram[i] >= 0 ? 'rgba(13,107,75,0.6)' : 'rgba(180,35,60,0.6)' } : null).filter(Boolean));
+        const ml = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('macd', '#0284C7'), lineWidth: 1.5, title: 'MACD' }, mp);
+        ml.setData(mapLineData(candles, ind.series.macd.macd));
+        const mSig = chart.addSeries(LightweightCharts.LineSeries, { color: '#EA580C', lineWidth: 1.5, title: 'Signal' }, mp);
+        mSig.setData(mapLineData(candles, ind.series.macd.signal));
+      } else if (pId === 'stochastic' && isVisible('stochastic')) {
+        const sp = nextPane++;
+        activePanesRendered.push({ id: 'stochastic', paneIdx: sp });
+        const sk = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('stochastic', '#7C3AED'), lineWidth: 1.5, title: 'Stoch %K' }, sp);
+        sk.setData(mapLineData(candles, ind.series.stochastic.k));
+        const sd = chart.addSeries(LightweightCharts.LineSeries, { color: '#EA580C', lineWidth: 1.4, title: '%D' }, sp);
+        sd.setData(mapLineData(candles, ind.series.stochastic.d));
+      } else if (pId === 'stoch_rsi' && isVisible('stoch_rsi')) {
+        const sp = nextPane++;
+        activePanesRendered.push({ id: 'stoch_rsi', paneIdx: sp });
+        const sk = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('stoch_rsi', '#DB2777'), lineWidth: 1.5, title: 'StochRSI %K' }, sp);
+        sk.setData(mapLineData(candles, ind.series.stoch_rsi.k));
+        const sd = chart.addSeries(LightweightCharts.LineSeries, { color: '#0284C7', lineWidth: 1.4, title: '%D' }, sp);
+        sd.setData(mapLineData(candles, ind.series.stoch_rsi.d));
+      } else if (pId === 'atr14' && isVisible('atr14')) {
+        const ap = nextPane++;
+        activePanesRendered.push({ id: 'atr14', paneIdx: ap });
+        const as = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('atr14', '#7C3AED'), lineWidth: 1.6, title: 'ATR' }, ap);
+        as.setData(mapLineData(candles, ind.series.atr14));
+      } else if (pId === 'adx14' && isVisible('adx14')) {
+        const xp = nextPane++;
+        activePanesRendered.push({ id: 'adx14', paneIdx: xp });
+        const xs = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('adx14', '#0284C7'), lineWidth: 1.8, title: 'ADX' }, xp);
+        xs.setData(mapLineData(candles, ind.series.adx14.adx));
+        const pd = chart.addSeries(LightweightCharts.LineSeries, { color: '#0D6B4B', lineWidth: 1.2, title: '+DI' }, xp);
+        pd.setData(mapLineData(candles, ind.series.adx14.plusDi));
+        const md = chart.addSeries(LightweightCharts.LineSeries, { color: '#B4233C', lineWidth: 1.2, title: '-DI' }, xp);
+        md.setData(mapLineData(candles, ind.series.adx14.minusDi));
+      } else if (pId === 'rvol_rolling' && isVisible('rvol_rolling') && ind.isVolumeAvailable) {
+        const rp = nextPane++;
+        activePanesRendered.push({ id: 'rvol_rolling', paneIdx: rp });
+        const rs = chart.addSeries(LightweightCharts.HistogramSeries, { title: 'RVOL Roll' }, rp);
+        rs.setData(candles.map((c, i) => ind.series.rvol_rolling[i] != null ? { time: c.time, value: ind.series.rvol_rolling[i], color: ind.series.rvol_rolling[i] >= 1.8 ? '#D97706' : '#64748B' } : null).filter(Boolean));
+      } else if (pId === 'rvol_tod' && isVisible('rvol_tod') && ind.series.rvol_tod.available) {
+        const rp = nextPane++;
+        activePanesRendered.push({ id: 'rvol_tod', paneIdx: rp });
+        const rs = chart.addSeries(LightweightCharts.HistogramSeries, { title: 'RVOL ToD' }, rp);
+        rs.setData(candles.map((c, i) => ind.series.rvol_tod.values[i] != null ? { time: c.time, value: ind.series.rvol_tod.values[i], color: ind.series.rvol_tod.values[i] >= 1.8 ? '#0D9488' : '#64748B' } : null).filter(Boolean));
+      } else if (pId === 'obv' && isVisible('obv') && ind.isVolumeAvailable) {
+        const op = nextPane++;
+        activePanesRendered.push({ id: 'obv', paneIdx: op });
+        const os = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('obv', '#0D9488'), lineWidth: 1.6, title: 'OBV' }, op);
+        os.setData(mapLineData(candles, ind.series.obv));
+      } else if (pId === 'bandar_cmf' && isVisible('bandar_cmf') && ind.isVolumeAvailable) {
+        const cp = nextPane++;
+        activePanesRendered.push({ id: 'bandar_cmf', paneIdx: cp });
+        const csCmf = chart.addSeries(LightweightCharts.HistogramSeries, { title: 'CMF' }, cp);
+        csCmf.setData(candles.map((c, i) => ind.series.bandar_cmf[i] != null ? { time: c.time, value: Math.round(ind.series.bandar_cmf[i] * 1000) / 1000, color: ind.series.bandar_cmf[i] >= 0 ? 'rgba(13,107,75,0.6)' : 'rgba(180,35,60,0.6)' } : null).filter(Boolean));
+      } else if (pId === 'bandar_intensity' && isVisible('bandar_intensity') && ind.isVolumeAvailable) {
+        const ip = nextPane++;
+        activePanesRendered.push({ id: 'bandar_intensity', paneIdx: ip });
+        const isS = chart.addSeries(LightweightCharts.HistogramSeries, { title: 'Intensity' }, ip);
+        isS.setData(candles.map((c, i) => ind.series.bandar_intensity[i] ? { time: c.time, value: ind.series.bandar_intensity[i].value, color: ind.series.bandar_intensity[i].color } : null).filter(Boolean));
+      } else if (pId === 'bandar_rotation' && isVisible('bandar_rotation') && ind.isVolumeAvailable) {
+        const rp = nextPane++;
+        activePanesRendered.push({ id: 'bandar_rotation', paneIdx: rp });
+        const rotS = chart.addSeries(LightweightCharts.HistogramSeries, { title: 'Rotasi Vol' }, rp);
+        rotS.setData(candles.map((c, i) => ind.series.bandar_rotation[i] ? { time: c.time, value: ind.series.bandar_rotation[i].value, color: ind.series.bandar_rotation[i].color } : null).filter(Boolean));
+      } else if (pId === 'bandar_foreign' && isVisible('bandar_foreign') && ind.series.bandar_foreign.available) {
+        const fp = nextPane++;
+        activePanesRendered.push({ id: 'bandar_foreign', paneIdx: fp });
+        const fsS = chart.addSeries(LightweightCharts.LineSeries, { color: '#2563EB', lineWidth: 1.8, title: 'Foreign Cum' }, fp);
+        fsS.setData(ind.series.bandar_foreign.series.filter((f) => f.cumulative != null).map((f) => ({ time: f.time, value: f.cumulative })));
+      }
+    }
+
+    const panes = chart.panes ? chart.panes() : [];
+    if (panes[0]?.setStretchFactor) panes[0].setStretchFactor(3.4);
+    for (let p = 1; p < panes.length; p++) if (panes[p]?.setStretchFactor) panes[p].setStretchFactor(1);
+
+    // BR-12: Default recent comfortable visible range per timeframe, or focus exact Pattern Radar bar/date
+    if (state.patternFocus && state.patternFocus.ticker === state.ticker) {
+      const targetDate = String(state.patternFocus.dataDate || '');
+      let focusIdx = candles.length - 1;
+      let matchedDate = false;
+      if (targetDate) {
+        for (let ci = candles.length - 1; ci >= 0; ci--) {
+          const cStr = typeof candles[ci].time === 'string'
+            ? candles[ci].time.slice(0, 10)
+            : new Date(Number(candles[ci].time) * 1000).toISOString().slice(0, 10);
+          if (cStr <= targetDate) {
+            focusIdx = ci;
+            matchedDate = cStr === targetDate;
+            break;
+          }
+        }
+      }
+      state.patternFocus.dateMatched = matchedDate;
+      const zoomFrom = Math.max(0, focusIdx - 32);
+      const zoomTo = Math.min(candles.length - 1 + 4, focusIdx + 18);
+      chart.timeScale().setVisibleLogicalRange({ from: zoomFrom, to: zoomTo });
+      if (state.patternFocus.breakout) {
+        cs.createPriceLine({ price: Number(state.patternFocus.breakout), color: '#1E5288', lineWidth: 1.5, lineStyle: LightweightCharts.LineStyle.Dashed, title: 'KONFIRMASI POLA' });
+      }
+      if (state.patternFocus.invalidation) {
+        cs.createPriceLine({ price: Number(state.patternFocus.invalidation), color: '#B4233C', lineWidth: 1.2, lineStyle: LightweightCharts.LineStyle.Dotted, title: 'INVALIDASI POLA' });
+      }
+    } else if (state.tradeFocus && state.tradeFocus.ticker === state.ticker) {
+      const targetDate = String(state.tradeFocus.entryDate || '');
+      let focusIdx = candles.length - 1;
+      let matchedDate = false;
+      if (targetDate) {
+        for (let ci = candles.length - 1; ci >= 0; ci--) {
+          const cStr = typeof candles[ci].time === 'string'
+            ? candles[ci].time.slice(0, 10)
+            : new Date(Number(candles[ci].time) * 1000).toISOString().slice(0, 10);
+          if (cStr <= targetDate) {
+            focusIdx = ci;
+            matchedDate = cStr === targetDate;
+            break;
+          }
+        }
+      }
+      state.tradeFocus.dateMatched = matchedDate;
+      const zoomFrom = Math.max(0, focusIdx - 28);
+      const zoomTo = Math.min(candles.length - 1 + 4, focusIdx + 24);
+      chart.timeScale().setVisibleLogicalRange({ from: zoomFrom, to: zoomTo });
+      if (state.tradeFocus.entryPrice) {
+        cs.createPriceLine({ price: Number(state.tradeFocus.entryPrice), color: '#0E6650', lineWidth: 1.5, lineStyle: LightweightCharts.LineStyle.Solid, title: 'ENTRY REFERENSI' });
+      }
+      if (state.tradeFocus.initialSl) {
+        cs.createPriceLine({ price: Number(state.tradeFocus.initialSl), color: '#B4233C', lineWidth: 1.3, lineStyle: LightweightCharts.LineStyle.Dashed, title: 'SL REFERENSI' });
+      }
+      if (state.tradeFocus.exitPrice) {
+        cs.createPriceLine({ price: Number(state.tradeFocus.exitPrice), color: '#9A5B00', lineWidth: 1.3, lineStyle: LightweightCharts.LineStyle.Dotted, title: 'EXIT REFERENSI' });
+      }
+    } else if (state.catatanFocus && state.catatanFocus.ticker === state.ticker) {
+      const winFrom = Math.max(0, candles.length - state.defaultVisibleBars);
+      chart.timeScale().setVisibleLogicalRange({ from: winFrom, to: candles.length - 1 + 4 });
+      if (state.showCatatanLines) {
+        if (state.catatanFocus.zone_lo) cs.createPriceLine({ price: Number(state.catatanFocus.zone_lo), color: '#0E6650', lineWidth: 1.4, lineStyle: LightweightCharts.LineStyle.Dashed, title: 'PANTAU LO' });
+        if (state.catatanFocus.zone_hi) cs.createPriceLine({ price: Number(state.catatanFocus.zone_hi), color: '#0E6650', lineWidth: 1.4, lineStyle: LightweightCharts.LineStyle.Dashed, title: 'PANTAU HI' });
+        if (state.catatanFocus.tp1) cs.createPriceLine({ price: Number(state.catatanFocus.tp1), color: '#15803D', lineWidth: 1.6, lineStyle: LightweightCharts.LineStyle.Solid, title: 'TP1 ADMIN' });
+        if (state.catatanFocus.tp2) cs.createPriceLine({ price: Number(state.catatanFocus.tp2), color: '#1E5288', lineWidth: 1.2, lineStyle: LightweightCharts.LineStyle.Dotted, title: 'TP2 ADMIN' });
+        if (state.catatanFocus.risk_limit) cs.createPriceLine({ price: Number(state.catatanFocus.risk_limit), color: '#B4233C', lineWidth: 1.6, lineStyle: LightweightCharts.LineStyle.Solid, title: 'BATAS RISIKO' });
+      }
+    } else {
+      const winFrom = Math.max(0, candles.length - state.defaultVisibleBars);
+      chart.timeScale().setVisibleLogicalRange({ from: winFrom, to: candles.length - 1 + 2 });
+    }
+    renderPatternAndPlanSvg(hostEl, candles, ind, pat, effectivePlan, cs);
+    renderPaneManagementBar(hostEl, activePanesRendered);
+
+    // BR-05: Dynamically recompute VPVR (POC/VAH/VAL) when visible logical range changes (80ms debounce)
+    chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+      if (state.activeLayers.has('vol_profile') && range) {
+        if (vpvrTimer) clearTimeout(vpvrTimer);
+        vpvrTimer = setTimeout(() => {
+          const fromIdx = Math.max(0, Math.floor(range.from));
+          const toIdx = Math.min(candles.length - 1, Math.ceil(range.to));
+          const slice = candles.slice(fromIdx, toIdx + 1);
+          if (slice.length && root.ACIndicatorsEngine?.computeVpvr) {
+            const vpCfg = state.paramOverrides.vol_profile || {};
+            state.dynamicVpvr = root.ACIndicatorsEngine.computeVpvr(slice, vpCfg.rows || 24, vpCfg.valueAreaPct || 70);
+            renderPatternAndPlanSvg(hostEl, candles, ind, pat, effectivePlan, cs);
+          }
+        }, 80);
+      }
+      renderPatternAndPlanSvg(hostEl, candles, ind, pat, effectivePlan, cs);
+    });
+    chart.subscribeCrosshairMove((param) => updateOhlcvStrip(hostEl, candles, param, ind));
+
+    if (drawSvg && root.ACDrawingEngine) {
+      drawingSession = root.ACDrawingEngine.createSession({
+        svgEl: drawSvg,
+        chart,
+        candleSeries: cs,
+        candles,
+        userId: state.userId,
+        ticker: state.ticker,
+        tf: state.tf,
+        magnetEnabled: state.magnetEnabled,
+        locked: state.drawLocked,
+        hidden: state.drawHidden,
+        replayCutoffEpochSec: state.replay.active ? getReplayCutoffCloseEpoch(candles) : null,
+        onChange: () => updateToolbarStates(hostEl)
+      });
+    }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          if (mainChart === chart && box.clientWidth > 0) {
+            const h = box.clientHeight || 540;
+            if (box.clientWidth !== lastMainBoxSize.w || h !== lastMainBoxSize.h) {
+              lastMainBoxSize = { w: box.clientWidth, h };
+              mainChart.applyOptions({ width: box.clientWidth, height: h });
+              renderPatternAndPlanSvg(hostEl, candles, ind, pat, effectivePlan, cs);
+              drawingSession?.render();
+            }
+          }
+        });
+        resizeObserver.observe(box);
+      }
+
+      updateOhlcvStrip(hostEl, candles, null, ind);
+      renderInspectorContent(hostEl, candles, ind, pat, effectivePlan);
+    };
+
+    if (secondaryChartRaf) clearTimeout(secondaryChartRaf);
+    secondaryChartRaf = setTimeout(() => {
+      secondaryChartRaf = 0;
+      runSecondaryStage();
+    }, 28);
+  }
+
+  function renderPaneManagementBar(hostEl, activePanes) {
+    const bar = hostEl.querySelector('#acCwPaneBar');
+    if (!bar) return;
+    if (!activePanes.length) { bar.innerHTML = ''; return; }
+    bar.innerHTML = '<strong>Pane Bawah:</strong> ' + activePanes.map((p) =>
+      `<span class="ac-cw-seg" data-pane-item="${p.id}" style="padding:2px 6px; font-size:0.74rem; gap:4px; align-items:center;">` +
+        `<span>${p.id.toUpperCase()}</span>` +
+        `<button type="button" class="ac-cw-btn" style="min-height:24px;min-width:24px;padding:0 4px;" data-pane-act="up" data-pane="${p.id}" title="Geser Naik">↑</button>` +
+        `<button type="button" class="ac-cw-btn" style="min-height:24px;min-width:24px;padding:0 4px;" data-pane-act="down" data-pane="${p.id}" title="Geser Turun">↓</button>` +
+        `<button type="button" class="ac-cw-btn" style="min-height:24px;min-width:24px;padding:0 4px;" data-pane-act="collapse" data-pane="${p.id}" title="Ciutkan">${p.collapsed ? '▸' : '▾'}</button>` +
+        `<button type="button" class="ac-cw-btn" style="min-height:24px;min-width:24px;padding:0 4px;" data-pane-act="solo" data-pane="${p.id}" aria-pressed="${state.soloPane === p.id}" title="Solo Pane">◈</button>` +
+        `<button type="button" class="ac-cw-btn" style="min-height:24px;min-width:24px;padding:0 4px;" data-pane-act="remove" data-pane="${p.id}" title="Hapus Pane">×</button>` +
+      `</span>`
+    ).join('');
+
+    bar.querySelectorAll('[data-pane-act]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const act = b.getAttribute('data-pane-act'), id = b.getAttribute('data-pane');
+        const idx = state.paneOrder.indexOf(id);
+        if (act === 'up' && idx > 0) {
+          [state.paneOrder[idx - 1], state.paneOrder[idx]] = [state.paneOrder[idx], state.paneOrder[idx - 1]];
+        } else if (act === 'down' && idx >= 0 && idx < state.paneOrder.length - 1) {
+          [state.paneOrder[idx + 1], state.paneOrder[idx]] = [state.paneOrder[idx], state.paneOrder[idx + 1]];
+        } else if (act === 'collapse') {
+          if (state.collapsedPanes.has(id)) state.collapsedPanes.delete(id); else state.collapsedPanes.add(id);
+        } else if (act === 'solo') {
+          state.soloPane = state.soloPane === id ? null : id;
+        } else if (act === 'remove') {
+          if (id === 'volume') state.activeLayers.delete('volume_bars'); else state.activeLayers.delete(id);
+        }
+        savePreferences();
+        renderMainChart(hostEl);
+      });
+    });
+  }
+
+  function updateOhlcvStrip(hostEl, candles, param, ind) {
+    const strip = hostEl.querySelector('#acCwOhlcvNums');
+    if (!strip || !candles.length) return;
+    const isIntraday = root.ACTimeframeUtils ? root.ACTimeframeUtils.isIntradayTf(state.tf) : ['5m', '15m', '30m', '1H'].includes(state.tf);
+    let c = candles[candles.length - 1];
+    if (param && param.time) {
+      const k = root.ACDrawingEngine.timeKey(param.time);
+      const hit = candles.find((x) => root.ACDrawingEngine.timeKey(x.time) === k);
+      if (hit) c = hit;
+    }
+    const chg = c.open > 0 ? ((c.close - c.open) / c.open) * 100 : 0;
+    const wib = root.ACTimeframeUtils ? root.ACTimeframeUtils.formatWibTimestamp(c.time, isIntraday) : String(c.time);
+    const volText = c.volume === null ? 'null' : (!state.meta?.isVolumeAvailable ? '0 (N/A)' : nfInt.format(c.volume));
+    const latestRsi = ind.series.rsi14.filter((v) => v != null).slice(-1)[0];
+    strip.innerHTML =
+      `<span>${wib}</span>` +
+      `<span>O: <strong>${nfInt.format(c.open)}</strong> H: <strong>${nfInt.format(c.high)}</strong> L: <strong>${nfInt.format(c.low)}</strong> C: <strong>${nfInt.format(c.close)}</strong> (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%)</span>` +
+      `<span>Vol: <strong>${volText}</strong></span>` +
+      (latestRsi != null ? `<span>RSI: <strong>${latestRsi.toFixed(1)}</strong></span>` : '');
+  }
+
+  async function renderDualCharts(hostEl) {
+    const elA = hostEl.querySelector('#acCwDual1D'), elB = hostEl.querySelector('#acCwDual1H');
+    if (!elA || !elB || !state.dualMode) return;
+    const [r1d, r1h] = await Promise.all([
+      fetch(`/api/chart/candles?ticker=${encodeURIComponent(state.ticker)}&tf=1D`).then((r) => r.json()),
+      fetch(`/api/chart/candles?ticker=${encodeURIComponent(state.ticker)}&tf=1H`).then((r) => r.json())
+    ]);
+    let c1d = r1d.candles || [], c1h = r1h.candles || [];
+    if (state.replay.active && state.fullCandles.length) {
+      const cutClose = getReplayCutoffCloseEpoch(getVisibleCandles());
+      if (cutClose != null && root.ACTimeframeUtils?.getBarCloseEpochSec) {
+        c1d = c1d.filter((c) => root.ACTimeframeUtils.getBarCloseEpochSec(c, '1D') <= cutClose);
+        c1h = c1h.filter((c) => root.ACTimeframeUtils.getBarCloseEpochSec(c, '1H') <= cutClose);
+      }
+    }
+    state.dualStats = {
+      c1dLen: c1d.length,
+      c1hLen: c1h.length,
+      max1DDate: c1d.length ? c1d[c1d.length - 1].time : null,
+      max1HCloseEpoch: c1h.length && root.ACTimeframeUtils?.getBarCloseEpochSec ? root.ACTimeframeUtils.getBarCloseEpochSec(c1h[c1h.length - 1], '1H') : null
+    };
+    const pal = palette();
+    const hA = Math.max(240, elA.clientHeight || 480);
+    const hB = Math.max(240, elB.clientHeight || 480);
+    dualChartA = LightweightCharts.createChart(elA, { width: elA.clientWidth || 380, height: hA, layout: { background: { color: pal.bg }, textColor: pal.text } });
+    dualChartB = LightweightCharts.createChart(elB, { width: elB.clientWidth || 380, height: hB, layout: { background: { color: pal.bg }, textColor: pal.text }, timeScale: { timeVisible: true } });
+    const sA = dualChartA.addSeries(LightweightCharts.CandlestickSeries, { upColor: pal.up, downColor: pal.down });
+    const sB = dualChartB.addSeries(LightweightCharts.CandlestickSeries, { upColor: pal.up, downColor: pal.down });
+    sA.setData(c1d.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+    sB.setData(c1h.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+
+    const dByDate = new Map(c1d.map((c) => [String(c.time), c]));
+    const first1HByDate = new Map();
+    for (const c of c1h) {
+      const dStr = root.ACTimeframeUtils.normalizeChartTime(c.time).dateKey;
+      if (!first1HByDate.has(dStr)) first1HByDate.set(dStr, c);
+    }
+
+    let lock = false;
+    dualChartB.subscribeCrosshairMove((p) => {
+      if (lock || !p.time) return;
+      lock = true;
+      const dStr = root.ACTimeframeUtils.normalizeChartTime(p.time)?.dateKey;
+      const match = dStr ? dByDate.get(dStr) : null;
+      if (match) {
+        dualChartA.setCrosshairPosition(match.close, match.time, sA);
+        state.dualSync.count++;
+        state.dualSync.syncedTime1D = match.time;
+        state.dualSync.syncedPrice1D = match.close;
+      }
+      lock = false;
+    });
+    dualChartA.subscribeCrosshairMove((p) => {
+      if (lock || !p.time) return;
+      lock = true;
+      const dStr = root.ACTimeframeUtils.normalizeChartTime(p.time)?.dateKey;
+      const match = dStr ? first1HByDate.get(dStr) : null;
+      if (match) {
+        dualChartB.setCrosshairPosition(match.close, match.time, sB);
+        state.dualSync.count++;
+        state.dualSync.syncedTime1H = match.time;
+        state.dualSync.syncedPrice1H = match.close;
+      }
+      lock = false;
+    });
+    dualChartA.timeScale().fitContent();
+    dualChartB.timeScale().fitContent();
+    requestAnimationFrame(() => resizeChartsToContainer());
+    setTimeout(() => resizeChartsToContainer(), 80);
+    const dualWrap = hostEl.querySelector('#acCwDualWrap');
+    if (dualWrap && typeof ResizeObserver !== 'undefined') {
+      dualResizeObserver = new ResizeObserver(() => resizeChartsToContainer());
+      dualResizeObserver.observe(dualWrap);
+    }
+  }
+
+  function renderInspectorContent(hostEl, candles, ind, pat, p) {
+    const insp = hostEl.querySelector('#acCwInspectorBody');
+    if (!insp) return;
+
+    let sizingHtml = '';
+    if (p?.planAvailable && !p.sizingEnabled) {
+      sizingHtml =
+        `<div style="margin-top:8px; padding:7px 9px; border-radius:6px; background:var(--ac-warn-soft); color:var(--ac-warn); font-size:0.75rem;" data-testid="sizing-disabled-notice">` +
+          `<strong>Kalkulator Ukuran Posisi Dinonaktifkan (${p.actionabilityState || 'STALE'}):</strong> ` +
+          `${p.actionabilityReason || 'Rencana historis/tidak siap tidak dihitung untuk eksekusi langsung.'}` +
+        `</div>` +
+        `<div style="margin-top:6px;"><label style="font-size:0.72rem;display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="cwShowHistPlanChk" ${state.showHistoricalPlanLines ? 'checked' : ''}>Tampilkan garis level historis pada kanvas</label></div>`;
+    } else if (p?.planAvailable && p.sizingEnabled && root.ACSizing) {
+      const sz = root.ACSizing.computePostCostSizing({
+        modalIdr: state.sizingModalIdr,
+        riskPct: state.sizingRiskPct,
+        isFca: Boolean(p.isFca),
+        entryPrice: p.entryHigh,
+        stopLossPrice: p.stopLoss,
+        takeProfitPrice: p.tp1
+      });
+      sizingHtml =
+        `<div class="ac-cw-sizing-inputs">` +
+          `<label style="font-size:0.75rem;">Modal (Rp)<input type="number" id="cwSizeModal" value="${state.sizingModalIdr}" step="1000000"></label>` +
+          `<label style="font-size:0.75rem;">Risiko (%)<input type="number" id="cwSizeRisk" value="${state.sizingRiskPct}" step="0.25" min="0.25" max="10"></label>` +
+        `</div>` +
+        (sz.valid
+          ? `<div style="margin-top:6px; font-size:0.78rem; font-family:var(--ac-font-mono);">Ukuran: <strong>${sz.recommendedLots} lot</strong> (${nfInt.format(sz.recommendedLots * 100)} lbr) · Nilai: <strong>Rp ${nfInt.format(Math.round(sz.estimatedBuyValueIdr))}</strong> · Est. Risiko SL: <strong>Rp ${nfInt.format(Math.round(sz.estimatedStopLossRiskIdr))}</strong> (${sz.constraint})</div>`
+          : `<div style="margin-top:6px; font-size:0.78rem;">${sz.reason}</div>`);
+    }
+
+    const planHtml = p?.planAvailable
+      ? `<div style="font-size:0.74rem; color:var(--ac-ink-2); margin-bottom:6px; display:flex; flex-wrap:wrap; gap:4px; align-items:center;">` +
+          `<span class="ac-pill ${p.isOfficialSsot ? 'ac-pill-info' : 'ac-pill-warn'}">${p.isOfficialSsot ? 'Rencana Trading Resmi' : 'Estimasi ATR (Non-Sinyal)'}</span> ` +
+          `<span class="ac-pill ${p.actionable ? 'ac-pill-ok' : 'ac-pill-warn'}" data-testid="plan-actionability-badge">${p.actionabilityState || (p.freshness?.isStale ? 'STALE' : 'ACTIVE')}</span>` +
+          (p.signalId ? `<span style="font-family:var(--ac-font-mono);">${p.signalId}</span>` : '') +
+        `</div>` +
+        `<div class="ac-cw-plan-grid">` +
+          `<div>Entry Zone</div><div><strong>${nfInt.format(p.entryLow)} - ${nfInt.format(p.entryHigh)}</strong></div>` +
+          `<div>Stop Loss</div><div class="ac-cw-neg-val"><strong>${nfInt.format(p.stopLoss)}</strong></div>` +
+          `<div>Target 1 (TP1)</div><div class="ac-cw-pos-val"><strong>${nfInt.format(p.tp1)} (1:${p.rrTp1})</strong></div>` +
+          (p.tp2 ? `<div>Target 2 (TP2)</div><div class="ac-cw-pos-val"><strong>${nfInt.format(p.tp2)} (1:${p.rrTp2 || '-'})</strong></div>` : '') +
+          `<div>Fraksi Tick</div><div><strong>Rp ${p.tickSize}</strong></div>` +
+          `<div>Tanggal / Status</div><div><strong>${p.signalDate || '-'} (${p.actionabilityState || (p.freshness?.isStale ? 'STALE' : 'OK')})</strong></div>` +
+        `</div>` +
+        (p.adjustedExecutionLevels ? `<div style="margin-top:4px; font-size:0.71rem; color:var(--ac-ink-3);">Level Eksekusi Terkoreksi Fraksi: Beli Rp ${nfInt.format(p.adjustedExecutionLevels.entryExecTick)}, SL Rp ${nfInt.format(p.adjustedExecutionLevels.stopLossTick)}, TP1 Rp ${nfInt.format(p.adjustedExecutionLevels.tp1Tick)}</div>` : '') +
+        (p.horizonMismatchWarning ? `<div style="margin-top:6px; padding:5px 7px; border-radius:5px; background:var(--ac-warn-soft); color:var(--ac-warn); font-size:0.75rem;">${p.horizonMismatchWarning}</div>` : '') +
+        sizingHtml +
+        `<div style="margin-top:6px; font-size:0.72rem; color:var(--ac-ink-3);">${p.disclaimer || 'Stop loss bukan jaminan kerugian maksimum.'}</div>`
+      : `<p style="font-size:0.8125rem; color:var(--ac-ink-2); margin:0;" data-testid="plan-unavailable-reason">${p?.investorHonorMessage || p?.message || p?.disclaimer || p?.reason || 'PLAN_UNAVAILABLE'}</p>`;
+
+    const ledgerHtml = pat.ledger.slice(0, 10).map((item) =>
+      `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pat-focus="${item.uid}" data-pat-idx="${item.availabilityIndex ?? candles.length - 1}" style="width:100%; justify-content:space-between; margin-bottom:4px; padding:4px 6px;">` +
+        `<span style="text-align:left;"><strong>${item.name}</strong> <span style="font-size:0.7rem;color:var(--ac-ink-3);">Skor ${item.heuristicScore}</span></span>` +
+        `<span class="ac-pill ${item.status === 'CONFIRMED' ? 'ac-pill-ok' : item.status === 'INVALIDATED' ? 'ac-pill-bad' : 'ac-pill-warn'}">${item.status}</span>` +
+      `</button>`
+    ).join('') || '<div style="font-size:0.8rem; color:var(--ac-ink-3);">Tidak ada pola aktif terfilter.</div>';
+
+    const guards = [];
+    if (!state.meta?.isVolumeAvailable) guards.push('Volume positif 0 (Indikator volume dinonaktifkan)');
+    if (['5m', '15m', '30m', '1H'].includes(state.tf)) guards.push('Foreign Flow hanya sah dengan seri 1D aktual');
+    if (state.activeLayers.has('vol_profile') && !state.meta?.isVolumeAvailable) guards.push('VPVR tidak tersedia tanpa volume');
+    guards.push(`Sumber: ${state.meta?.source || 'Basis Data BEI'}`);
+
+    insp.innerHTML =
+      `<div class="ac-cw-card" id="cwTradingPlanCard">` +
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;"><h2>Rencana Trading</h2><label style="font-size:0.72rem;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="cwExpPlanChk" ${state.experimentalPlan ? 'checked' : ''}>Estimasi ATR</label></div>` +
+        planHtml +
+      `</div>` +
+      `<div class="ac-cw-card" id="cwPatternLedgerCard">` +
+        `<h2>Buku Besar Pola (${pat.ledger.length}/${pat.allLedgerCount})</h2>` +
+        `<div style="font-size:0.72rem; color:var(--ac-ink-3); margin-bottom:6px;">Skor = heuristik struktural kausal (bukan peluang profit). Klik untuk fokus bar.</div>` +
+        ledgerHtml +
+      `</div>` +
+      `<div class="ac-cw-card"><h2>Transparansi &amp; Validitas BEI</h2><div style="font-size:0.76rem; color:var(--ac-ink-2);">${guards.join(' · ')}</div></div>` +
+      `<div class="ac-cw-card"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwSiMataToggleBtn" style="width:100%;">Bantuan Edukasi Si Mata</button>` +
+        (state.siMataNoteOpen ? `<p style="font-size:0.78rem; color:var(--ac-ink-2); margin:8px 0 0;">Si Mata (on-demand): VPVR memakai aproksimasi typical-price OHLCV. R:R minimal 1:1,5 tetap tunduk pada risiko gap-down pembukaan BEI.</p>` : '') +
+      `</div>`;
+
+    insp.querySelector('#cwExpPlanChk')?.addEventListener('change', async (e) => {
+      state.experimentalPlan = e.target.checked;
+      await redrawAll();
+    });
+    insp.querySelector('#cwShowHistPlanChk')?.addEventListener('change', (e) => {
+      state.showHistoricalPlanLines = e.target.checked;
+      renderMainChart(hostEl);
+    });
+    insp.querySelector('#cwSizeModal')?.addEventListener('change', (e) => {
+      state.sizingModalIdr = Math.max(100000, Number(e.target.value) || 50000000);
+      renderInspectorContent(hostEl, candles, ind, pat, p);
+    });
+    insp.querySelector('#cwSizeRisk')?.addEventListener('change', (e) => {
+      state.sizingRiskPct = Math.max(0.25, Math.min(10, Number(e.target.value) || 1));
+      renderInspectorContent(hostEl, candles, ind, pat, p);
+    });
+    insp.querySelectorAll('[data-pat-focus]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const idx = Number(b.getAttribute('data-pat-idx')) || candles.length - 1;
+        state.focusedPatternUid = b.getAttribute('data-pat-focus');
+        if (mainChart) {
+          const from = Math.max(0, idx - 35);
+          const to = Math.min(candles.length - 1, idx + 15);
+          mainChart.timeScale().setVisibleLogicalRange({ from, to });
+          hostEl.querySelector('#acCwPatternFocusBadge')?.setAttribute('data-focused', state.focusedPatternUid);
+        }
+      });
+    });
+    insp.querySelector('#cwSiMataToggleBtn')?.addEventListener('click', () => {
+      state.siMataNoteOpen = !state.siMataNoteOpen;
+      renderInspectorContent(hostEl, candles, ind, pat, p);
+    });
+  }
+
+  function renderIndicatorManagerHtml() {
+    if (!state.indManagerOpen) return '';
+    const cats = ['Semua', 'Level & Area', 'Tren & EMA', 'Volume', 'Osilator', 'Intraday & Volatilitas', 'Bandar Metrics', '9 Pola Otomatis'];
+    const q = state.indSearch.trim().toLowerCase();
+    const isPatternCat = state.indCategory === '9 Pola Otomatis';
+
+    const indList = root.ACIndicatorsEngine.INDICATOR_CATALOG.filter((it) => {
+      if (state.indCategory !== 'Semua' && it.group !== state.indCategory) return false;
+      if (q && !it.name.toLowerCase().includes(q) && !it.id.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const bodyHtml = isPatternCat
+      ? root.ACPatternsEngine.PATTERN_FAMILIES.map((f) =>
+          `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--ac-border-hairline);font-size:0.8125rem;">` +
+            `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" data-cw-pat="${f.id}" ${state.activePatterns.has(f.id) ? 'checked' : ''} style="width:16px;height:16px;"><span><strong>${f.name}</strong></span></label>` +
+            `<span class="ac-pill ${f.capability === 'COMPLETE' ? 'ac-pill-ok' : 'ac-pill-warn'}">${f.capability}</span>` +
+          `</div>`
+        ).join('')
+      : indList.map((it) => {
+          const active = state.activeLayers.has(it.id);
+          const hidden = state.hiddenLayers.has(it.id);
+          const fav = state.favorites.has(it.id);
+          const pDef = it.defaultParams || {};
+          const pCur = state.paramOverrides[it.id] || {};
+          const paramKeys = Object.keys(pDef).filter((k) => k !== 'color');
+          const unavail = it.parityClass === 'DEFERRED';
+          return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--ac-border-hairline);font-size:0.8rem;" data-ind-row="${it.id}">` +
+            `<div style="display:flex;align-items:center;gap:6px;">` +
+              `<button type="button" class="ac-cw-btn" data-ind-fav="${it.id}" style="min-height:28px;min-width:28px;padding:0;" aria-label="Favorit ${it.name}">${fav ? '★' : '☆'}</button>` +
+              `<label style="display:flex;align-items:center;gap:6px;cursor:pointer;">` +
+                `<input type="checkbox" data-cw-ind="${it.id}" ${active ? 'checked' : ''} ${unavail ? 'disabled' : ''} style="width:16px;height:16px;">` +
+                `<span><strong>${it.name}</strong> <span class="ac-pill ac-pill-neutral">${it.parityClass}</span></span>` +
+              `</label>` +
+            `</div>` +
+            `<div style="display:flex;align-items:center;gap:6px;">` +
+              (active ? `<button type="button" class="ac-cw-btn" data-ind-eye="${it.id}" style="min-height:28px;padding:2px 7px;">${hidden ? 'Tampilkan' : 'Sembunyi'}</button>` : '') +
+              (active && it.configurable && paramKeys.length
+                ? paramKeys.map((pk) => `<label style="font-size:0.72rem;">${pk}<input type="number" data-ind-param="${it.id}:${pk}" value="${pCur[pk] ?? pDef[pk]}" style="width:54px;margin-left:3px;padding:2px 4px;border:1px solid var(--ac-border-control);border-radius:4px;"></label>`).join('')
+                : '') +
+              (active && pDef.color ? `<input type="color" data-ind-color="${it.id}" value="${pCur.color || pDef.color}" aria-label="Warna ${it.name}" style="width:28px;height:26px;padding:0;border:none;background:none;">` : '') +
+              (active ? `<button type="button" class="ac-cw-btn" data-ind-remove="${it.id}" style="min-height:28px;padding:2px 7px;">×</button>` : '') +
+            `</div>` +
+          `</div>`;
+        }).join('');
+
+    return `<section class="ac-cw-ind-modal" id="acCwIndModal" role="dialog" aria-label="Indicator Manager dan Pengatur Pola">` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">` +
+        `<strong>Indicator &amp; Pattern Manager (Konfigurasi Live)</strong>` +
+        `<div style="display:flex;gap:6px;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndResetBtn">Reset Default</button><button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwIndCloseBtn">Selesai</button></div>` +
+      `</div>` +
+      `<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">` +
+        `<input type="search" class="ac-input" id="cwIndSearchInp" value="${state.indSearch.replace(/"/g, '&quot;')}" placeholder="Cari RSI, VWAP, MACD, Supertrend, LPM..." style="flex:1;min-width:180px;">` +
+      `</div>` +
+      `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;">` +
+        cats.map((c) => `<button type="button" class="ac-cw-btn" data-ind-cat="${c}" aria-pressed="${state.indCategory === c}">${c}</button>`).join('') +
+      `</div>` +
+      `<div>${bodyHtml}</div>` +
+    `</section>`;
+  }
+
+  function updateToolbarStates(hostEl) {
+    if (!hostEl) return;
+    hostEl.querySelectorAll('[data-cw-tf]').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-cw-tf') === state.tf ? 'true' : 'false'));
+    hostEl.querySelectorAll('[data-cw-mode]').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-cw-mode') === state.mode ? 'true' : 'false'));
+    if (drawingSession) {
+      const ds = drawingSession.getState();
+      hostEl.querySelectorAll('[data-cw-tool]').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-cw-tool') === ds.activeTool ? 'true' : 'false'));
+      hostEl.querySelector('#cwMagnetBtn')?.setAttribute('aria-pressed', ds.magnetEnabled ? 'true' : 'false');
+      hostEl.querySelector('#cwLockDrawBtn')?.setAttribute('aria-pressed', ds.locked ? 'true' : 'false');
+      hostEl.querySelector('#cwHideDrawBtn')?.setAttribute('aria-pressed', ds.hidden ? 'true' : 'false');
+    }
+  }
+
+  async function switchTimeframe(nextTf) {
+    state.tf = root.ACTimeframeUtils ? (root.ACTimeframeUtils.normalizeTimeframe(nextTf) || nextTf) : nextTf;
+    state.replay.active = false;
+    await redrawAll();
+  }
+
+  async function ensureChartVendorLoaded() {
+    if (!root.LightweightCharts && root.ACVendorLoader && root.ACVendorLoader.loadLightweightCharts) {
+      await root.ACVendorLoader.loadLightweightCharts();
+    }
+  }
+
+  async function redrawAll() {
+    await ensureChartVendorLoaded();
+    if (!containerRef) return;
+    if (deferredBelowRaf) { clearTimeout(deferredBelowRaf); deferredBelowRaf = 0; }
+    destroyCharts();
+    const ok = await fetchMarketPayload(state.ticker, state.tf, state.mode);
+    if (!ok || !containerRef) return;
+    const genSnapshot = state.requestGen;
+    paintShell(containerRef);
+    if (belowHostRef && root.ACStockAiPanel) {
+      // Schedule below-chart Stock AI / Fact Sheet mount after primary route animation commits (FR-06)
+      deferredBelowRaf = setTimeout(() => {
+        deferredBelowRaf = 0;
+        if (!containerRef || !belowHostRef || genSnapshot !== state.requestGen) return;
+        root.ACStockAiPanel.mount(belowHostRef, state.ticker, state.tf, state.mode, { signalId: state.signalId, horizon: state.horizon });
+        root.ACStockAiPanel.setReplayLocked?.(Boolean(state.replay.active), '');
+      }, 52);
+    }
+  }
+
+  function syncViewModeDom() {
+    const shell = containerRef?.querySelector('.ac-cw-shell');
+    const bodyEl = containerRef?.querySelector('#acCwBody');
+    const inspEl = containerRef?.querySelector('#acCwInspectorBody');
+    const isFs = state.viewMode === 'fullscreen';
+    const isFocus = state.viewMode === 'focus';
+    state.focusMode = isFocus;
+    document.body.classList.toggle('ac-cw-fullscreen', isFs);
+    document.body.classList.toggle('ac-cw-fullscreen-fallback', isFs && state.fullscreenBackend === 'viewport_fallback');
+    document.body.classList.toggle('ac-cw-focus-mode', isFocus);
+    if (shell) shell.classList.toggle('is-fullscreen', isFs);
+    if (bodyEl) bodyEl.classList.toggle('is-focus-mode', isFocus);
+    if (inspEl) {
+      inspEl.classList.toggle('is-fs-drawer', isFs && state.fsPlanDrawerOpen);
+      inspEl.style.display = isFs && !state.fsPlanDrawerOpen ? 'none' : (isFocus && !state.fsPlanDrawerOpen ? 'none' : '');
+    }
+    const focusBtn = containerRef?.querySelector('#cwFocusBtn');
+    const fsBtn = containerRef?.querySelector('#cwFullscreenBtn');
+    const exitFsBtn = containerRef?.querySelector('#cwExitFullscreenBtn');
+    const drawerBtn = containerRef?.querySelector('#cwFsPlanDrawerBtn');
+    if (focusBtn) focusBtn.setAttribute('aria-pressed', String(isFocus));
+    if (fsBtn) { fsBtn.setAttribute('aria-pressed', String(isFs)); fsBtn.hidden = isFs; }
+    if (exitFsBtn) exitFsBtn.hidden = !isFs;
+    if (drawerBtn) { drawerBtn.hidden = !isFs; drawerBtn.setAttribute('aria-pressed', String(state.fsPlanDrawerOpen)); }
+    requestAnimationFrame(() => resizeChartsToContainer());
+    setTimeout(() => resizeChartsToContainer(), 60);
+  }
+
+  async function enterFullscreen() {
+    const fsTarget = containerRef || containerRef?.querySelector('.ac-cw-shell');
+    if (!fsTarget) return;
+    state.viewMode = 'fullscreen';
+    state.focusMode = false;
+    state.fsPlanDrawerOpen = false;
+    let usedNative = false;
+    if (typeof fsTarget.requestFullscreen === 'function') {
+      try {
+        await Promise.race([
+          fsTarget.requestFullscreen(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('fs-timeout')), 350))
+        ]);
+        usedNative = Boolean(document.fullscreenElement);
+      } catch (_) {
+        usedNative = false;
+      }
+    }
+    state.fullscreenBackend = usedNative ? 'native' : 'viewport_fallback';
+    syncViewModeDom();
+  }
+
+  async function exitFullscreen(opts = {}) {
+    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+      try { await document.exitFullscreen(); } catch (_) {}
+    }
+    if (state.viewMode === 'fullscreen') {
+      state.viewMode = 'normal';
+    }
+    state.fullscreenBackend = 'none';
+    state.fsPlanDrawerOpen = false;
+    syncViewModeDom();
+    if (!opts.skipFocus) {
+      const btn = containerRef?.querySelector('#cwFullscreenBtn');
+      btn?.focus();
+      requestAnimationFrame(() => containerRef?.querySelector('#cwFullscreenBtn')?.focus());
+      setTimeout(() => containerRef?.querySelector('#cwFullscreenBtn')?.focus(), 50);
+    }
+  }
+
+  function zoomChart(factor) {
+    for (const ch of [mainChart, dualChartA, dualChartB].filter(Boolean)) {
+      const ts = ch.timeScale();
+      const range = ts.getVisibleLogicalRange();
+      const total = getVisibleCandles().length;
+      if (!range && total > 0) {
+        const from = Math.max(0, total - Math.round(defaultBarWindowForTf(state.tf) * factor));
+        ts.setVisibleLogicalRange({ from, to: total + 1 });
+        continue;
+      }
+      if (!range) continue;
+      const span = Math.max(8, (range.to - range.from) * factor);
+      const to = range.to;
+      ts.setVisibleLogicalRange({ from: Math.max(-5, to - span), to });
+    }
+  }
+
+  async function loadUniverse(q) {
+    const r = await fetch(`/api/chart/universe?q=${encodeURIComponent(q || '')}&limit=20`);
+    if (r.ok) {
+      const d = await r.json();
+      state.universeItems = d.items || [];
+    }
+  }
+
+  function paintShell(hostEl) {
+    const isFs = state.viewMode === 'fullscreen';
+    const isFocus = state.viewMode === 'focus';
+    const shellCls = ['ac-cw-shell', isFs ? 'is-fullscreen' : '', state.dualMode ? 'is-dual' : ''].filter(Boolean).join(' ');
+    const bodyCls = ['ac-cw-body', state.inspectorCollapsed ? 'is-inspector-collapsed' : '', isFocus ? 'is-focus-mode' : ''].filter(Boolean).join(' ');
+    const toolDefs = root.ACDrawingEngine ? root.ACDrawingEngine.TOOLS : [];
+    const isIntradayTf = ['5m', '15m', '30m', '1H'].includes(state.tf);
+    const lastCandle = state.fullCandles?.[state.fullCandles.length - 1] || null;
+    const lastTsLabel = lastCandle
+      ? (isIntradayTf && root.ACTimeframeUtils?.formatWibTimestamp
+          ? root.ACTimeframeUtils.formatWibTimestamp(lastCandle.time, true)
+          : String(lastCandle.time || '').slice(0, 10))
+      : '';
+    const sourceHost = state.meta?.sourceProvider || state.meta?.source || 'Basis Data Lokal';
+    const dataNote = (isIntradayTf ? `Intraday ${state.tf}` : `EOD ${state.tf}`) + (lastTsLabel ? ` · ${lastTsLabel}` : '') + ` · ${sourceHost}`;
+
+    hostEl.innerHTML =
+      `<div class="${shellCls}" data-testid="chart-workstation" data-ticker="${state.ticker}" data-tf="${state.tf}" data-mode="${state.mode}" data-view-mode="${state.viewMode}" data-fs-backend="${state.fullscreenBackend}" data-req-gen="${state.requestGen}">` +
+        `<span id="acCwPatternFocusBadge" data-focused="${state.focusedPatternUid || ''}" hidden></span>` +
+        `<div class="ac-cw-bar">` +
+          `<div class="ac-cw-bar-left">` +
+            `<h1 class="ac-cw-h1">Chart ${state.ticker}</h1>` +
+            `<div class="ac-cw-ticker-wrap">` +
+              `<button type="button" class="ac-cw-ticker-btn" id="cwTickerBtn" aria-expanded="${state.universeOpen}">${state.ticker} ▾</button>` +
+              (state.universeOpen ?
+                `<div class="ac-cw-universe-pop" id="cwUniversePop">` +
+                  `<input type="search" class="ac-input" id="cwUnivSearchInp" value="${state.universeQuery}" placeholder="Cari 963 emiten BEI...">` +
+                  `<div id="cwUnivList" style="margin-top:6px;">` +
+                    (state.universeItems.map((it) =>
+                      `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pick-ticker="${it.ticker}" style="width:100%;justify-content:space-between;margin-bottom:3px;">` +
+                        `<span><strong>${it.ticker}</strong> ${String(it.name || '').slice(0, 18)}</span>` +
+                        `<span style="font-size:0.7rem;color:var(--ac-ink-3);">${it.mtf1HAvailable ? '1H+1D' : it.dailyAvailable ? '1D' : 'EOD'}</span>` +
+                      `</button>`
+                    ).join('') || '<div style="font-size:0.78rem;color:var(--ac-ink-3);">Ketik kode emiten BEI...</div>') +
+                  `</div>` +
+                `</div>` : '') +
+            `</div>` +
+            `<div class="ac-cw-seg" role="group" aria-label="Pilih Timeframe">` +
+              TIMEFRAMES.map((tf) => `<button type="button" class="ac-cw-btn" data-cw-tf="${tf}" aria-pressed="${state.tf === tf}">${tf}</button>`).join('') +
+            `</div>` +
+            `<div class="ac-cw-seg" role="group" aria-label="Pilih Mode">` +
+              PRESET_MODES.map((m) => `<button type="button" class="ac-cw-btn" data-cw-mode="${m.id}" title="Default TF: ${m.tfDefault}" aria-pressed="${state.mode === m.id}">${m.label}</button>`).join('') +
+            `</div>` +
+          `</div>` +
+          `<div class="ac-cw-bar-right ac-cw-bar-subhide">` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwZoomInBtn" aria-label="Perbesar Chart (Zoom In)" title="Zoom In">+</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwZoomOutBtn" aria-label="Perkecil Chart (Zoom Out)" title="Zoom Out">-</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwResetZoomBtn" title="Reset Rentang Zoom">Reset</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwLatestBtn" title="Lompat ke Candle Terbaru">Terbaru</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwAutoFitBtn" title="Auto-Fit Skala Harga">Fit Y</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndMgrBtn" aria-pressed="${state.indManagerOpen}">Indikator &amp; Pola</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwDualBtn" aria-pressed="${state.dualMode}">${state.dualMode ? '1 Kanvas' : 'Dual 1D+1H'}</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwReplayBtn" aria-pressed="${state.replay.active}">Replay</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwCsvBtn">CSV</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwFocusBtn" aria-pressed="${isFocus}" title="Mode Fokus (Ciutkan Sidebar & Panel)">Fokus</button>` +
+            `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwFullscreenBtn" aria-label="Layar Penuh Chart (Shift+F)" title="Layar Penuh Chart (Shift+F)" aria-pressed="${isFs}" ${isFs ? 'hidden' : ''}>⛶ Layar Penuh</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwFsPlanDrawerBtn" aria-pressed="${state.fsPlanDrawerOpen}" ${isFs ? '' : 'hidden'}>Panel Plan</button>` +
+            `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwExitFullscreenBtn" aria-label="Keluar Layar Penuh (Esc)" ${isFs ? '' : 'hidden'}>Keluar (Esc)</button>` +
+          `</div>` +
+        `</div>` +
+
+        renderIndicatorManagerHtml() +
+
+        (state.replay.active ?
+          `<div class="ac-cw-ohlcv-head" id="cwReplayBar">` +
+            `<span><strong>Bar Replay Historis:</strong> Bar ${state.replay.index}/${state.fullCandles.length}</span>` +
+            `<div style="display:flex;gap:6px;"><button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwReplayStepBtn">Langkah +1 Bar</button><button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwReplayResetBtn">Reset Akhir</button></div>` +
+          `</div>` : '') +
+
+        `<div class="${bodyCls}" id="acCwBody">` +
+          `<aside class="ac-cw-toolrail" aria-label="Alat Gambar Teknikal">` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwMagnetBtn" aria-label="OHLC Magnet Snap" title="OHLC Magnet Snap" aria-pressed="${state.magnetEnabled}">${TOOL_SVGS.magnet}</button>` +
+            toolDefs.map((t) => `<button type="button" class="ac-cw-toolbtn" data-cw-tool="${t.id}" aria-label="${t.label}" title="${t.label}" aria-pressed="${t.id === 'cursor'}">${TOOL_SVGS[t.id] || t.id.slice(0, 2)}</button>`).join('') +
+            `<button type="button" class="ac-cw-toolbtn" id="cwLockDrawBtn" aria-label="Kunci Gambar" title="Kunci Gambar" aria-pressed="${state.drawLocked}">${TOOL_SVGS.lock}</button>` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwHideDrawBtn" aria-label="Sembunyikan Gambar" title="Sembunyikan Gambar" aria-pressed="${state.drawHidden}">${TOOL_SVGS.eye}</button>` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwUndoBtn" aria-label="Batalkan Gambar (Undo)" title="Undo">${TOOL_SVGS.undo}</button>` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwRedoBtn" aria-label="Ulangi Gambar (Redo)" title="Redo">${TOOL_SVGS.redo}</button>` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwClearDrawBtn" aria-label="Hapus Semua Gambar" title="Hapus Semua">${TOOL_SVGS.clear}</button>` +
+          `</aside>` +
+
+          `<section class="ac-cw-stage" aria-label="Kanvas Grafik Utama">` +
+            `<div class="ac-cw-ohlcv-head">` +
+              `<div class="ac-cw-ohlcv-nums" id="acCwOhlcvNums">Memuat data ${state.ticker}...</div>` +
+              `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;">` +
+                `<span class="ac-pill ac-pill-info" id="cwSourceBadge">${dataNote} · ${state.meta?.availabilityStatus || 'LOADING'}</span>` +
+                `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwToggleInspectorBtn" style="flex-shrink:0;">${state.inspectorCollapsed ? 'Panel' : 'Ciutkan'}</button>` +
+              `</div>` +
+            `</div>` +
+            (state.patternFocus && state.patternFocus.ticker === state.ticker
+              ? `<div class="ac-disclosure-bar" data-testid="cw-pattern-focus-banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;">` +
+                  `<span><strong>Fokus Pola Radar:</strong> ${state.patternFocus.patternName} (${state.patternFocus.patternId}) · Tanggal Snapshot ${state.patternFocus.dataDate || '-'} ${state.patternFocus.dateMatched === false ? '· Tanggal di luar rentang candle terarsip, difokuskan ke bar terdekat' : '· Garis Konfirmasi & Invalidasi aktif'}</span>` +
+                  `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwClearPatternFocusBtn">Tutup Fokus Pola</button>` +
+                `</div>`
+              : '') +
+            (state.tradeFocus && state.tradeFocus.ticker === state.ticker
+              ? `<div class="ac-disclosure-bar" data-testid="cw-trade-focus-banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;">` +
+                  `<span><strong>Fokus Riwayat Trade:</strong> Masuk ${state.tradeFocus.entryDate || '-'} @ Rp ${state.tradeFocus.entryPrice} | Keluar ${state.tradeFocus.exitDate || '-'} @ Rp ${state.tradeFocus.exitPrice} (${state.tradeFocus.exitReason || '-'})</span>` +
+                  `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwClearTradeFocusBtn">Tutup Fokus Trade</button>` +
+                `</div>`
+              : '') +
+            (state.catatanFocus && state.catatanFocus.ticker === state.ticker
+              ? `<div class="ac-ca-chart-banner" id="catatanAdminChartBanner" data-testid="catatan-admin-chart-banner">` +
+                  `<span><strong>Catatan Admin (${state.catatanFocus.strategy || 'DayTrade'} · ${state.catatanFocus.status}):</strong> Pantau Rp ${nfInt.format(state.catatanFocus.zone_lo || 0)} - Rp ${nfInt.format(state.catatanFocus.zone_hi || 0)} · TP1 Rp ${nfInt.format(state.catatanFocus.tp1 || 0)} · Batas Risiko Rp ${nfInt.format(state.catatanFocus.risk_limit || 0)}</span>` +
+                  `<div style="display:flex;gap:6px;flex-wrap:wrap;">` +
+                    `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="caBannerToggleLinesBtn">${state.showCatatanLines ? 'Sembunyikan Garis' : 'Tampilkan Garis'}</button>` +
+                    `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwClearCatatanFocusBtn">Tutup Catatan</button>` +
+                  `</div>` +
+                `</div>`
+              : '') +
+            `<div class="ac-cw-ma-legend" id="acCwMaLegend"></div>` +
+            (state.dualMode
+              ? `<div class="ac-cw-canvas-grid is-dual" id="acCwDualWrap">` +
+                  `<div class="ac-cw-dual-pane"><div style="font-size:0.78rem;font-weight:700;margin-bottom:4px;">${state.ticker} · 1D Konteks</div><div class="ac-cw-dual-canvas" id="acCwDual1D"></div></div>` +
+                  `<div class="ac-cw-dual-pane"><div style="font-size:0.78rem;font-weight:700;margin-bottom:4px;">${state.ticker} · 1H Eksekusi</div><div class="ac-cw-dual-canvas" id="acCwDual1H"></div></div>` +
+                `</div>`
+              : `<div class="ac-cw-chart-box" id="acCwMainBox"></div>`) +
+            `<div class="ac-cw-pane-ctrl" id="acCwPaneBar"></div>` +
+          `</section>` +
+
+          `<div class="ac-cw-mob-tabs">` +
+            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobFullscreenBtn">${isFs ? 'Keluar' : 'Layar Penuh'}</button>` +
+            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobIndBtn">Indikator &amp; Pola</button>` +
+            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobDualBtn">${state.dualMode ? '1 Kanvas' : 'Dual 1D+1H'}</button>` +
+            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobReplayBtn">Replay</button>` +
+          `</div>` +
+
+          (!state.inspectorCollapsed ? `<aside class="ac-cw-inspector" id="acCwInspectorBody" aria-label="Panel Rencana Trading dan Pola"></aside>` : '') +
+        `</div>` +
+      `</div>`;
+
+    // Ticker universe handlers
+    hostEl.querySelector('#cwTickerBtn')?.addEventListener('click', async () => {
+      state.universeOpen = !state.universeOpen;
+      if (state.universeOpen) await loadUniverse(state.universeQuery);
+      paintShell(hostEl);
+    });
+    hostEl.querySelector('#cwUnivSearchInp')?.addEventListener('input', async (e) => {
+      state.universeQuery = e.target.value;
+      await loadUniverse(state.universeQuery);
+      const listEl = hostEl.querySelector('#cwUnivList');
+      if (listEl) {
+        listEl.innerHTML = state.universeItems.map((it) =>
+          `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pick-ticker="${it.ticker}" style="width:100%;justify-content:space-between;margin-bottom:3px;">` +
+            `<span><strong>${it.ticker}</strong> ${String(it.name || '').slice(0, 18)}</span>` +
+            `<span style="font-size:0.7rem;color:var(--ac-ink-3);">${it.mtf1HAvailable ? '1H+1D' : it.dailyAvailable ? '1D' : 'EOD'}</span>` +
+          `</button>`
+        ).join('');
+        listEl.querySelectorAll('[data-pick-ticker]').forEach((b) => b.addEventListener('click', async () => {
+          state.ticker = b.getAttribute('data-pick-ticker');
+          state.universeOpen = false;
+          await redrawAll();
+        }));
+      }
+    });
+    hostEl.querySelectorAll('[data-pick-ticker]').forEach((b) => b.addEventListener('click', async () => {
+      state.ticker = b.getAttribute('data-pick-ticker');
+      state.universeOpen = false;
+      await redrawAll();
+    }));
+
+    hostEl.querySelectorAll('[data-cw-tf]').forEach((b) => b.addEventListener('click', () => switchTimeframe(b.getAttribute('data-cw-tf'))));
+    hostEl.querySelectorAll('[data-cw-mode]').forEach((b) => b.addEventListener('click', async () => {
+      const m = PRESET_MODES.find((x) => x.id === b.getAttribute('data-cw-mode'));
+      if (!m) return;
+      state.mode = m.id;
+      state.tf = m.tfDefault; // Explicit UX rule: selecting a Mode applies its tfDefault!
+      state.activeLayers = new Set(m.layers);
+      state.activePatterns = new Set(m.patterns);
+      loadPreferences();
+      await redrawAll();
+    }));
+
+    const toggleIndMgr = () => { state.indManagerOpen = !state.indManagerOpen; paintShell(hostEl); };
+    hostEl.querySelector('#cwIndMgrBtn')?.addEventListener('click', toggleIndMgr);
+    hostEl.querySelector('#cwMobIndBtn')?.addEventListener('click', toggleIndMgr);
+    hostEl.querySelector('#cwIndCloseBtn')?.addEventListener('click', () => { state.indManagerOpen = false; paintShell(hostEl); });
+    hostEl.querySelector('#cwIndResetBtn')?.addEventListener('click', async () => {
+      const m = PRESET_MODES.find((x) => x.id === state.mode) || PRESET_MODES[2];
+      state.activeLayers = new Set(m.layers);
+      state.paramOverrides = {};
+      state.hiddenLayers.clear();
+      savePreferences();
+      paintShell(hostEl);
+    });
+    hostEl.querySelector('#cwIndSearchInp')?.addEventListener('input', (e) => {
+      state.indSearch = e.target.value;
+      paintShell(hostEl);
+      hostEl.querySelector('#cwIndSearchInp')?.focus();
+    });
+    hostEl.querySelectorAll('[data-ind-cat]').forEach((b) => b.addEventListener('click', () => { state.indCategory = b.getAttribute('data-ind-cat'); paintShell(hostEl); }));
+    hostEl.querySelectorAll('[data-ind-fav]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-ind-fav');
+      if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
+      savePreferences();
+      paintShell(hostEl);
+    }));
+    hostEl.querySelectorAll('[data-ind-eye]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-ind-eye');
+      if (state.hiddenLayers.has(id)) state.hiddenLayers.delete(id); else state.hiddenLayers.add(id);
+      paintShell(hostEl);
+    }));
+    hostEl.querySelectorAll('[data-ind-remove]').forEach((b) => b.addEventListener('click', () => {
+      state.activeLayers.delete(b.getAttribute('data-ind-remove'));
+      savePreferences();
+      paintShell(hostEl);
+    }));
+    hostEl.querySelectorAll('[data-ind-param]').forEach((inp) => inp.addEventListener('change', () => {
+      const [id, key] = inp.getAttribute('data-ind-param').split(':');
+      state.paramOverrides[id] = { ...(state.paramOverrides[id] || {}), [key]: Number(inp.value) };
+      savePreferences();
+      renderMainChart(hostEl);
+    }));
+    hostEl.querySelectorAll('[data-ind-color]').forEach((inp) => inp.addEventListener('change', () => {
+      const id = inp.getAttribute('data-ind-color');
+      state.paramOverrides[id] = { ...(state.paramOverrides[id] || {}), color: inp.value };
+      savePreferences();
+      renderMainChart(hostEl);
+    }));
+    hostEl.querySelectorAll('[data-cw-ind]').forEach((cb) => cb.addEventListener('change', () => {
+      const id = cb.getAttribute('data-cw-ind');
+      if (cb.checked) state.activeLayers.add(id); else state.activeLayers.delete(id);
+      savePreferences();
+      paintShell(hostEl);
+    }));
+    hostEl.querySelectorAll('[data-cw-pat]').forEach((cb) => cb.addEventListener('change', () => {
+      const id = cb.getAttribute('data-cw-pat');
+      if (cb.checked) state.activePatterns.add(id); else state.activePatterns.delete(id);
+      renderMainChart(hostEl);
+    }));
+
+    const toggleDual = () => { state.dualMode = !state.dualMode; destroyCharts(); paintShell(hostEl); };
+    hostEl.querySelector('#cwDualBtn')?.addEventListener('click', toggleDual);
+    hostEl.querySelector('#cwMobDualBtn')?.addEventListener('click', toggleDual);
+    hostEl.querySelector('#cwFocusBtn')?.addEventListener('click', () => {
+      if (state.viewMode === 'fullscreen') exitFullscreen({ skipFocus: true });
+      state.viewMode = state.viewMode === 'focus' ? 'normal' : 'focus';
+      syncViewModeDom();
+    });
+    hostEl.querySelector('#cwFullscreenBtn')?.addEventListener('click', () => enterFullscreen());
+    hostEl.querySelector('#cwMobFullscreenBtn')?.addEventListener('click', () => {
+      if (state.viewMode === 'fullscreen') exitFullscreen();
+      else enterFullscreen();
+    });
+    hostEl.querySelector('#cwExitFullscreenBtn')?.addEventListener('click', () => exitFullscreen());
+    hostEl.querySelector('#cwFsPlanDrawerBtn')?.addEventListener('click', () => {
+      state.fsPlanDrawerOpen = !state.fsPlanDrawerOpen;
+      syncViewModeDom();
+    });
+    hostEl.querySelector('#cwZoomInBtn')?.addEventListener('click', () => zoomChart(0.7));
+    hostEl.querySelector('#cwZoomOutBtn')?.addEventListener('click', () => zoomChart(1.4));
+    hostEl.querySelector('#cwLatestBtn')?.addEventListener('click', () => {
+      for (const ch of [mainChart, dualChartA, dualChartB].filter(Boolean)) ch.timeScale().scrollToRealTime();
+    });
+    hostEl.querySelector('#cwAutoFitBtn')?.addEventListener('click', () => {
+      for (const ch of [mainChart, dualChartA, dualChartB].filter(Boolean)) ch.priceScale('right').applyOptions({ autoScale: true });
+    });
+    hostEl.querySelector('#cwResetZoomBtn')?.addEventListener('click', () => {
+      if (mainChart) {
+        const cLen = getVisibleCandles().length;
+        const winFrom = Math.max(0, cLen - defaultBarWindowForTf(state.tf));
+        mainChart.timeScale().setVisibleLogicalRange({ from: winFrom, to: cLen - 1 + 2 });
+      }
+      if (dualChartA) dualChartA.timeScale().fitContent();
+      if (dualChartB) dualChartB.timeScale().fitContent();
+    });
+    hostEl.querySelector('#cwToggleInspectorBtn')?.addEventListener('click', () => { state.inspectorCollapsed = !state.inspectorCollapsed; paintShell(hostEl); });
+    hostEl.querySelector('#cwCsvBtn')?.addEventListener('click', () => {
+      const cList = getVisibleCandles();
+      if (!cList.length) return;
+      const csv = ['time,open,high,low,close,volume', ...cList.map((c) => `${c.time},${c.open},${c.high},${c.low},${c.close},${c.volume ?? ''}`)].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `autocuan_${state.ticker}_${state.tf}.csv`;
+      a.click();
+    });
+
+    const toggleReplay = () => {
+      state.replay.active = !state.replay.active;
+      state.replay.index = state.replay.active ? Math.max(40, state.fullCandles.length - 30) : state.fullCandles.length;
+      const cutDate = getVisibleCandles().length ? String(getVisibleCandles()[getVisibleCandles().length - 1].time).slice(0, 10) : '';
+      root.ACStockAiPanel?.setReplayLocked?.(state.replay.active, cutDate);
+      paintShell(hostEl);
+    };
+    hostEl.querySelector('#cwReplayBtn')?.addEventListener('click', toggleReplay);
+    hostEl.querySelector('#cwMobReplayBtn')?.addEventListener('click', toggleReplay);
+    hostEl.querySelector('#cwReplayStepBtn')?.addEventListener('click', () => {
+      state.replay.index = Math.min(state.fullCandles.length, state.replay.index + 1);
+      const cutDate = getVisibleCandles().length ? String(getVisibleCandles()[getVisibleCandles().length - 1].time).slice(0, 10) : '';
+      root.ACStockAiPanel?.setReplayLocked?.(true, cutDate);
+      paintShell(hostEl);
+    });
+    hostEl.querySelector('#cwReplayResetBtn')?.addEventListener('click', () => {
+      state.replay.active = false;
+      state.replay.index = state.fullCandles.length;
+      root.ACStockAiPanel?.setReplayLocked?.(false, '');
+      paintShell(hostEl);
+    });
+    hostEl.querySelector('#cwClearPatternFocusBtn')?.addEventListener('click', () => {
+      state.patternFocus = null;
+      paintShell(hostEl);
+    });
+    hostEl.querySelector('#cwClearTradeFocusBtn')?.addEventListener('click', () => {
+      state.tradeFocus = null;
+      paintShell(hostEl);
+    });
+    hostEl.querySelector('#caBannerToggleLinesBtn')?.addEventListener('click', () => {
+      state.showCatatanLines = !state.showCatatanLines;
+      paintShell(hostEl);
+    });
+    hostEl.querySelector('#cwClearCatatanFocusBtn')?.addEventListener('click', () => {
+      state.catatanFocus = null;
+      paintShell(hostEl);
+    });
+
+    hostEl.querySelector('#cwMagnetBtn')?.addEventListener('click', () => { state.magnetEnabled = !state.magnetEnabled; drawingSession?.setMagnet(state.magnetEnabled); updateToolbarStates(hostEl); });
+    hostEl.querySelector('#cwLockDrawBtn')?.addEventListener('click', () => { state.drawLocked = !state.drawLocked; drawingSession?.setLocked(state.drawLocked); updateToolbarStates(hostEl); });
+    hostEl.querySelector('#cwHideDrawBtn')?.addEventListener('click', () => { state.drawHidden = !state.drawHidden; drawingSession?.setHidden(state.drawHidden); updateToolbarStates(hostEl); });
+    hostEl.querySelectorAll('[data-cw-tool]').forEach((b) => b.addEventListener('click', () => drawingSession?.setTool(b.getAttribute('data-cw-tool'))));
+    hostEl.querySelector('#cwUndoBtn')?.addEventListener('click', () => drawingSession?.undo());
+    hostEl.querySelector('#cwRedoBtn')?.addEventListener('click', () => drawingSession?.redo());
+    hostEl.querySelector('#cwClearDrawBtn')?.addEventListener('click', () => drawingSession?.clearAll());
+
+    syncViewModeDom();
+    if (state.dualMode) renderDualCharts(hostEl);
+    else renderMainChart(hostEl);
+  }
+
+  root.ACChartWorkstation = {
+    mount: async function (container, appState, navigateFn) {
+      rootContainerRef = container;
+      container.innerHTML = '<div id="cwWorkstationHost"></div><div id="cwBelowAnalysisHost"></div>';
+      containerRef = container.querySelector('#cwWorkstationHost');
+      belowHostRef = container.querySelector('#cwBelowAnalysisHost');
+      hostNavigate = navigateFn;
+      if (appState?.user?.id) state.userId = appState.user.id;
+      if (appState?.role) state.userRole = appState.role;
+      if (appState?.ticker) state.ticker = appState.ticker;
+      if (appState?.pendingPatternFocus && appState.pendingPatternFocus.ticker === state.ticker) {
+        state.patternFocus = { ...appState.pendingPatternFocus };
+        state.tf = root.ACTimeframeUtils?.normalizeTimeframe(state.patternFocus.timeframe || '1D') || '1D';
+        appState.pendingPatternFocus = null;
+      } else {
+        state.patternFocus = null;
+      }
+      if (appState?.pendingTradeFocus && appState.pendingTradeFocus.ticker === state.ticker) {
+        state.tradeFocus = { ...appState.pendingTradeFocus };
+        state.tf = root.ACTimeframeUtils?.normalizeTimeframe(state.tradeFocus.timeframe || '1D') || '1D';
+        appState.pendingTradeFocus = null;
+      } else {
+        state.tradeFocus = null;
+      }
+      if (appState?.pendingCatatanFocus && appState.pendingCatatanFocus.ticker === state.ticker) {
+        state.catatanFocus = { ...appState.pendingCatatanFocus };
+        state.showCatatanLines = true;
+        state.tf = state.catatanFocus.strategy === 'DayTrade' ? '1D' : state.tf;
+        appState.pendingCatatanFocus = null;
+      } else {
+        state.catatanFocus = null;
+      }
+      loadPreferences();
+
+      if (!fullscreenHandler) {
+        fullscreenHandler = () => {
+          if (!document.fullscreenElement && state.viewMode === 'fullscreen' && state.fullscreenBackend === 'native') {
+            state.viewMode = 'normal';
+            state.fullscreenBackend = 'none';
+            state.fsPlanDrawerOpen = false;
+            syncViewModeDom();
+            containerRef?.querySelector('#cwFullscreenBtn')?.focus();
+          }
+        };
+        document.addEventListener('fullscreenchange', fullscreenHandler);
+      }
+      if (!keyHandler) {
+        keyHandler = (e) => {
+          const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+          if (e.key === 'Escape' && state.viewMode === 'fullscreen') {
+            e.preventDefault();
+            exitFullscreen();
+          } else if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'F' || e.key === 'f')) {
+            e.preventDefault();
+            if (state.viewMode === 'fullscreen') exitFullscreen();
+            else enterFullscreen();
+          }
+        };
+        document.addEventListener('keydown', keyHandler);
+      }
+
+      if (!themeObserver && typeof MutationObserver !== 'undefined') {
+        themeObserver = new MutationObserver(() => {
+          const pal = palette();
+          for (const ch of [mainChart, dualChartA, dualChartB]) {
+            if (ch) {
+              try {
+                ch.applyOptions({ layout: { background: { color: pal.bg }, textColor: pal.text }, grid: { vertLines: { color: pal.grid }, horzLines: { color: pal.grid } } });
+              } catch (_) {}
+            }
+          }
+        });
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      }
+      await redrawAll();
+    },
+    unmount: function () {
+      if (state.viewMode === 'fullscreen') {
+        if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+          try { document.exitFullscreen(); } catch (_) {}
+        }
+        state.viewMode = 'normal';
+        state.fullscreenBackend = 'none';
+      }
+      state.focusMode = false;
+      state.fsPlanDrawerOpen = false;
+      document.body.classList.remove('ac-cw-fullscreen', 'ac-cw-fullscreen-fallback', 'ac-cw-focus-mode');
+      if (fullscreenHandler) { document.removeEventListener('fullscreenchange', fullscreenHandler); fullscreenHandler = null; }
+      if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; }
+      if (fetchController) { try { fetchController.abort(); } catch (_) {} fetchController = null; }
+      if (themeObserver) { try { themeObserver.disconnect(); } catch (_) {} themeObserver = null; }
+      root.ACStockAiPanel?.unmount();
+      destroyCharts();
+      rootContainerRef = containerRef = belowHostRef = null;
+    },
+    selectTickerAndTf: async function (ticker, tf, opts = {}) {
+      state.ticker = ticker;
+      state.tf = root.ACTimeframeUtils?.normalizeTimeframe(tf) || tf;
+      state.signalId = opts.signalId || null;
+      state.horizon = opts.horizon || null;
+      await redrawAll();
+    },
+    enterFullscreen,
+    exitFullscreen,
+    getState: () => {
+      const boxEl = containerRef?.querySelector(state.dualMode ? '#acCwDualWrap' : '#acCwMainBox');
+      const rect = boxEl ? boxEl.getBoundingClientRect() : null;
+      const vw = window.innerWidth || 1;
+      const vh = window.innerHeight || 1;
+      return {
+        ticker: state.ticker,
+        tf: state.tf,
+        mode: state.mode,
+        viewMode: state.viewMode,
+        focusMode: state.viewMode === 'focus',
+        fullscreenBackend: state.fullscreenBackend,
+        fsPlanDrawerOpen: state.fsPlanDrawerOpen,
+        fetchCount: state.fetchCount,
+        chartRect: rect ? { width: Math.round(rect.width), height: Math.round(rect.height), top: Math.round(rect.top), left: Math.round(rect.left) } : null,
+        viewportRect: { width: vw, height: vh },
+        chartAreaRatio: rect ? Math.round(((rect.width * rect.height) / (vw * vh)) * 1000) / 1000 : 0,
+        visibleLogicalRange: mainChart ? mainChart.timeScale().getVisibleLogicalRange() : null,
+        dualMode: state.dualMode,
+        dualSync: { ...state.dualSync },
+        dualStats: state.dualStats,
+        replayActive: state.replay.active,
+        replayCutoffCloseEpoch: getReplayCutoffCloseEpoch(getVisibleCandles()),
+        barsRendered: getVisibleCandles().length,
+        defaultVisibleBars: state.defaultVisibleBars,
+        dynamicVpvr: state.dynamicVpvr ? { poc: state.dynamicVpvr.poc, vah: state.dynamicVpvr.vah, val: state.dynamicVpvr.val, barsSampled: state.dynamicVpvr.barsSampled } : null,
+        rejectedStaleCount: state.rejectedStaleCount,
+        drawingsCount: drawingSession ? drawingSession.getState().drawings.length : 0,
+        listenerCount: drawingSession ? drawingSession.getListenerCount() : 0,
+        effectivePlan: getEffectivePlan(getVisibleCandles()),
+        paneOrder: state.paneOrder.slice()
+      };
+    }
+  };
+})(window);

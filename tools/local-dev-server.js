@@ -65,8 +65,10 @@ function readCanonicalDbStatus() {
   const { DatabaseSync } = require('node:sqlite');
   const fsMod = require('node:fs');
   const candidates = [process.env.AUTO_CUAN_MARKET_DB,
-    '/home/ubuntu/auto-cuan-data/market.sqlite',
-    path.join(__dirname, '..', 'data', 'market.sqlite')].filter(Boolean);
+    process.platform !== 'win32' ? '/home/ubuntu/auto-cuan-data/market.sqlite' : null,
+    path.join(__dirname, '..', 'data', 'market.sqlite'),
+    path.join(__dirname, '..', 'data-subset', 'market-vps-full.sqlite'),
+    ...(!process.env.OFFLINE_MIRROR_ROOT ? ['D:/auto-cuan/data-subset/market-vps-full.sqlite', 'D:\\Auto-Cuan\\data-subset\\market-vps-full.sqlite'] : [])].filter(Boolean);
   const dbPath = candidates.find(x => fsMod.existsSync(x));
   if (!dbPath) return { ok: false, error: 'DB_UNAVAILABLE', maxDate: null, updatedAt: null };
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -408,6 +410,7 @@ const ROUTE_REWRITES = {
   '/reset-password': '/auth.html',
   '/bantuan-publik': '/public-support.html',
   '/app': '/app.html',
+  '/chart': '/app.html',
   '/dashboard': '/index.html',
   '/screener': '/index.html',
   '/watchlist': '/index.html',
@@ -945,6 +948,16 @@ const server = http.createServer(async (req, res) => {
       } catch (_) {}
     });
     let endpointName = pathname.slice('/api/'.length).replace(/\.js$/, '');
+
+    // 4R-B Consolidated Workspace API Gateway routing (/api/workspace/*, /api/custom-screener/*, /api/chart/*)
+    if (
+      endpointName === 'workspace' || endpointName.startsWith('workspace/') ||
+      endpointName === 'custom-screener' || endpointName.startsWith('custom-screener/') ||
+      endpointName.startsWith('chart/')
+    ) {
+      parsedUrl.searchParams.set('path', '/api/' + endpointName);
+      endpointName = 'workspace';
+    }
 
     // V6 (W2a / 13A): /api/whats-new/ack -> whats-new?sub=ack. The generic
     // API_DIR loader only resolves api/whats-new.js, so the sub-path is mapped

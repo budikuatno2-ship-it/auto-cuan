@@ -682,7 +682,7 @@ module.exports = async function handler(req, res) {
         if (Number.isFinite(slPx) && slPx > 0 && slPx < 1) return false;
         return true;
       });
-      const hzTradeDate = hz.session_date || (canonicalMeta && canonicalMeta.trade_date) || responseData.trade_date;
+      const hzTradeDate = hz.session_date || (canonicalThreeHorizonMeta && canonicalThreeHorizonMeta.trade_date) || responseData.trade_date;
       if (hzTradeDate) {
         responseData.trade_date = hzTradeDate;
         responseData.date = hzTradeDate;
