@@ -16,7 +16,7 @@
     { id: 'dashboard', title: 'Dashboard', group: 'Utama', legacyHref: '/dashboard', readyInShell: true },
     { id: 'screener', title: 'Screener', group: 'Utama', legacyHref: '/screener', readyInShell: true },
     { id: 'sektor-hot', title: 'Sektor Hot', group: 'Pasar & Riset', legacyHref: '/sektor-hot', readyInShell: true },
-    { id: 'catatan-admin', title: 'Catatan Admin', group: 'Pasar & Riset', legacyHref: '/catatan-admin', readyInShell: false },
+    { id: 'catatan-admin', title: 'Catatan Admin', group: 'Pasar & Riset', legacyHref: '/catatan-admin', readyInShell: true },
     { id: 'analisis-saham', title: 'Analisis Saham', group: 'Pasar & Riset', legacyHref: '/analisis-saham', readyInShell: true },
     { id: 'bandarmologi', title: 'Bandarmologi', group: 'Pasar & Riset', legacyHref: '/bandarmologi', readyInShell: true },
     { id: 'sinyal-intelijen', title: 'Sinyal Intelijen', group: 'Pasar & Riset', legacyHref: '/broksum?tab=intel', readyInShell: true },
@@ -620,6 +620,8 @@
       await root.ACTrackRecordMoney.renderTrackRecord(viewEl, state, navigate, setTicker);
     } else if (state.route === 'kelola-keuangan' && root.ACTrackRecordMoney?.renderKelolaKeuangan) {
       await root.ACTrackRecordMoney.renderKelolaKeuangan(viewEl, state, navigate);
+    } else if (state.route === 'catatan-admin' && root.ACAccountSubscriptionNotes?.renderCatatanAdmin) {
+      await root.ACAccountSubscriptionNotes.renderCatatanAdmin(viewEl, state, navigate, setTicker);
     } else if (state.route === 'pusat-akun' && root.ACAccountSubscriptionNotes?.renderPusatAkun) {
       await root.ACAccountSubscriptionNotes.renderPusatAkun(viewEl, state, navigate);
     } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
