@@ -27,7 +27,7 @@
     { id: 'struktur-pasar', title: 'Struktur Pasar', group: 'Pasar & Riset', legacyHref: '/struktur-pasar', readyInShell: true },
     { id: 'watchlist', title: 'Watchlist', group: 'Pantau', legacyHref: '/watchlist', readyInShell: true },
     { id: 'portfolio', title: 'Portfolio', group: 'Pantau', legacyHref: '/portofolio', readyInShell: true },
-    { id: 'track-record', title: 'Track Record', group: 'Pantau', legacyHref: '/track-record', readyInShell: false },
+    { id: 'track-record', title: 'Track Record', group: 'Pantau', legacyHref: '/track-record', readyInShell: true },
     { id: 'kelola-keuangan', title: 'Kelola Keuangan', group: 'Pantau', legacyHref: '/kelola-keuangan', readyInShell: true },
     { id: 'pusat-akun', title: 'Pusat Akun', group: 'Akun & Dukungan', legacyHref: '/dashboard', readyInShell: true },
     { id: 'langganan', title: 'Langganan VIP', group: 'Akun & Dukungan', legacyHref: '/dashboard', readyInShell: true },
@@ -616,6 +616,8 @@
       await root.ACWatchlistWorkspace.render(viewEl, state, navigate, setTicker);
     } else if (state.route === 'portfolio' && root.ACPortfolioWorkspace?.render) {
       await root.ACPortfolioWorkspace.render(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'track-record' && root.ACTrackRecordMoney?.renderTrackRecord) {
+      await root.ACTrackRecordMoney.renderTrackRecord(viewEl, state, navigate, setTicker);
     } else if (state.route === 'kelola-keuangan' && root.ACTrackRecordMoney?.renderKelolaKeuangan) {
       await root.ACTrackRecordMoney.renderKelolaKeuangan(viewEl, state, navigate);
     } else if (state.route === 'pusat-akun' && root.ACAccountSubscriptionNotes?.renderPusatAkun) {

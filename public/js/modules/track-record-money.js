@@ -194,5 +194,128 @@
     });
   }
 
-  root.ACTrackRecordMoney = { renderKelolaKeuangan };
+  const trUi = {
+    subTab: 'official',
+    filterOutcome: 'ALL'
+  };
+
+  async function renderTrackRecord(container, appState, navigate, setTicker) {
+    container.innerHTML =
+      '<div class="ac-editorial-head"><div><h1>Track Record &amp; Strategy Lab</h1><p class="ac-editorial-sub">Memuat pemisahan 3 jalur: Sinyal Resmi Auto Cuan, Performa Portofolio Pribadi, dan Strategy Lab...</p></div></div>';
+
+    const res = await fetch('/api/workspace/track-record');
+    if (!res.ok) {
+      container.innerHTML = '<section class="ac-panel"><h1>Track Record</h1><p>Gagal memuat (' + res.status + ').</p></section>';
+      return;
+    }
+
+    const d = await res.json();
+    const off = d.officialLiveSignals || {};
+    const sm = off.summary || {};
+    const pers = d.personalPortfolioPerformance || {};
+    const signals = Array.isArray(off.signals) ? off.signals : [];
+    const filteredSignals = trUi.filterOutcome === 'ALL'
+      ? signals
+      : signals.filter((s) => String(s.outcome || '') === trUi.filterOutcome);
+
+    container.innerHTML =
+      '<div data-testid="module-track-record">' +
+        '<div class="ac-editorial-head">' +
+          '<div><h1>Track Record Resmi &amp; Strategy Lab</h1><p class="ac-editorial-sub">Pemisahan ketat 3 sumber kebenaran: Sinyal Resmi Auto Cuan, Performa Realized Portofolio Anda, dan Simulasi Backtest Conditional.</p></div>' +
+          '<span class="ac-pill ac-pill-info">3-Way Isolation Aktif</span>' +
+        '</div>' +
+
+        '<div class="ac-tabs-row" role="tablist">' +
+          '<button type="button" class="ac-tab-btn" role="tab" data-tr-tab="official" aria-selected="' + (trUi.subTab === 'official') + '">1. Track Record Sinyal Resmi (' + Number(sm.total_signals || 0) + ')</button>' +
+          '<button type="button" class="ac-tab-btn" role="tab" data-tr-tab="personal" aria-selected="' + (trUi.subTab === 'personal') + '">2. Performa Portofolio Pribadi</button>' +
+          '<button type="button" class="ac-tab-btn" role="tab" data-tr-tab="lab" aria-selected="' + (trUi.subTab === 'lab') + '">3. Strategy Lab (Conditional)</button>' +
+        '</div>' +
+
+        '<div id="trBodySlot">' +
+          (trUi.subTab === 'official'
+            ? '<section class="ac-panel" style="margin-bottom:14px;">' +
+                '<div class="ac-panel-head"><h2>Ledger Sinyal Resmi Auto Cuan</h2><span class="ac-pill ac-pill-neutral">' + esc(off.holdingHorizon || 'Short Swing') + '</span></div>' +
+                '<p style="font-size:0.85rem; color:var(--ac-ink-2); margin-top:0;">' + esc(off.subtitle || '') + '</p>' +
+                (off.sampleWarning === 'SAMPLE_TOO_SMALL'
+                  ? '<div class="ac-banner-warn" style="margin-bottom:12px;">Transparansi Statistik: Jumlah sinyal terselesaikan (<strong>' + Number(sm.total_resolved || 0) + '</strong>) masih di bawah 30 sampel minimum, sehingga win rate belum dapat digeneralisasi. Posisi masih berjalan (<strong>' + Number(sm.floating_open || 0) + '</strong> WAITING/ENTERED) tidak dihitung sebagai menang maupun kalah.</div>'
+                  : '') +
+                '<div class="ac-kpi-grid" style="margin-bottom:12px;">' +
+                  '<div class="ac-kpi-card"><div class="ac-kpi-label">Total Sinyal Terkunci</div><div class="ac-kpi-num">' + Number(sm.total_signals || 0) + '</div><div class="ac-kpi-sub">Floating Terbuka: ' + Number(sm.floating_open || 0) + '</div></div>' +
+                  '<div class="ac-kpi-card"><div class="ac-kpi-label">Sinyal Selesai (Win + Loss)</div><div class="ac-kpi-num">' + Number(sm.total_resolved || 0) + '</div><div class="ac-kpi-sub">TP1: ' + Number(sm.tp1_hits || 0) + ' · TP2: ' + Number(sm.tp2_hits || 0) + ' · SL: ' + Number(sm.sl_hits || 0) + '</div></div>' +
+                  '<div class="ac-kpi-card"><div class="ac-kpi-label">Win Rate (Selesai Saja)</div><div class="ac-kpi-num">' + (sm.win_rate_on_resolved_pct != null ? Number(sm.win_rate_on_resolved_pct).toFixed(1) + '%' : '—') + '</div><div class="ac-kpi-sub">' + (sm.total_resolved < 30 ? 'Sampel belum cukup (&lt;30)' : 'Terhitung dari posisi selesai') + '</div></div>' +
+                  '<div class="ac-kpi-card"><div class="ac-kpi-label">Tidak Masuk / Kedaluwarsa</div><div class="ac-kpi-num">' + Number(sm.closed_without_outcome || 0) + '</div><div class="ac-kpi-sub">Dipisahkan dari pembagi win rate</div></div>' +
+                '</div>' +
+                '<div style="display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">' +
+                  '<label for="trOutcomeFilter" style="font-size:0.84rem;">Filter Status:</label>' +
+                  '<select class="ac-input" id="trOutcomeFilter" style="width:auto;">' +
+                    '<option value="ALL">Semua (' + signals.length + ')</option>' +
+                    ['WAITING', 'ENTERED', 'TP1_HIT', 'TP2_HIT', 'SL_HIT', 'EXPIRED', 'TIME_EXIT'].map((o) => '<option value="' + o + '"' + (trUi.filterOutcome === o ? ' selected' : '') + '>' + o + '</option>').join('') +
+                  '</select>' +
+                '</div>' +
+                (filteredSignals.length === 0
+                  ? '<p>Tidak ada sinyal pada filter terpilih.</p>'
+                  : '<div class="ac-data-grid-wrap"><table class="ac-data-grid is-compact"><thead><tr><th>Tanggal</th><th>Emiten</th><th>Kategori</th><th class="ac-num">Entry</th><th class="ac-num">TP1</th><th class="ac-num">SL</th><th>Status</th><th class="ac-num">Net %</th></tr></thead><tbody>' +
+                      filteredSignals.slice(0, 60).map((s) =>
+                        '<tr>' +
+                          '<td class="ac-num">' + esc(s.date) + '</td>' +
+                          '<td><a href="#chart" data-tr-ticker="' + esc(s.ticker) + '" style="font-weight:700;">' + esc(s.ticker) + '</a></td>' +
+                          '<td>' + esc(s.category || '—') + '</td>' +
+                          '<td class="ac-num">' + nfInt.format(Math.round(s.entry1 || s.entry || 0)) + '</td>' +
+                          '<td class="ac-num">' + (s.tp1 ? nfInt.format(Math.round(s.tp1)) : '—') + '</td>' +
+                          '<td class="ac-num">' + (s.sl ? nfInt.format(Math.round(s.sl)) : '—') + '</td>' +
+                          '<td><span class="ac-pill ac-pill-info">' + esc(s.outcome) + '</span></td>' +
+                          '<td class="ac-num">' + (s.net_gain_pct != null ? Number(s.net_gain_pct).toFixed(2) + '%' : '—') + '</td>' +
+                        '</tr>'
+                      ).join('') +
+                    '</tbody></table></div>') +
+              '</section>'
+            : trUi.subTab === 'personal'
+              ? '<section class="ac-panel" data-testid="tr-personal-pnl">' +
+                  '<div class="ac-panel-head"><h2>Performa Nyata Portofolio Pribadi (Terpisah dari Sinyal Resmi)</h2><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="trGoPortfolioBtn">Buka Portfolio Lengkap</button></div>' +
+                  '<div class="ac-kpi-grid" style="margin-bottom:12px;">' +
+                    '<div class="ac-kpi-card"><div class="ac-kpi-label">Total Ekuitas</div><div class="ac-kpi-num">' + fmtRp(pers.totalEquityIdr) + '</div></div>' +
+                    '<div class="ac-kpi-card"><div class="ac-kpi-label">Realized P&amp;L Bersih</div><div class="ac-kpi-num ' + ((pers.realizedPnlIdr || 0) >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtRp(pers.realizedPnlIdr) + '</div></div>' +
+                    '<div class="ac-kpi-card"><div class="ac-kpi-label">Unrealized P&amp;L</div><div class="ac-kpi-num ' + ((pers.unrealizedPnlIdr || 0) >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtRp(pers.unrealizedPnlIdr) + '</div></div>' +
+                    '<div class="ac-kpi-card"><div class="ac-kpi-label">Total Dividen</div><div class="ac-kpi-num ac-pos">' + fmtRp(pers.totalDividendsIdr) + '</div><div class="ac-kpi-sub">Total Biaya/Fee: ' + fmtRp(pers.totalFeesPaidIdr) + '</div></div>' +
+                  '</div>' +
+                  '<p style="font-size:0.84rem; color:var(--ac-ink-2); margin:0;">Catatan: Angka ini hanya mencatat transaksi riil yang Anda masukkan pada modul Portfolio Workstation.</p>' +
+                '</section>'
+              : '') +
+        '</div>' +
+      '</div>';
+
+    if (trUi.subTab === 'lab') {
+      const labSlot = container.querySelector('#trBodySlot');
+      if (labSlot && root.ACStrategyLab?.renderStrategyLab) {
+        await root.ACStrategyLab.renderStrategyLab(labSlot, appState, navigate, setTicker);
+      }
+    }
+
+    container.querySelectorAll('[data-tr-tab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        trUi.subTab = b.getAttribute('data-tr-tab');
+        renderTrackRecord(container, appState, navigate, setTicker);
+      });
+    });
+
+    container.querySelector('#trOutcomeFilter')?.addEventListener('change', (e) => {
+      trUi.filterOutcome = e.target.value;
+      renderTrackRecord(container, appState, navigate, setTicker);
+    });
+
+    container.querySelector('#trGoPortfolioBtn')?.addEventListener('click', () => {
+      if (typeof navigate === 'function') navigate('portfolio');
+    });
+
+    container.querySelectorAll('[data-tr-ticker]').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const tk = a.getAttribute('data-tr-ticker');
+        if (typeof setTicker === 'function') setTicker(tk);
+        if (typeof navigate === 'function') navigate('chart', { ticker: tk });
+      });
+    });
+  }
+
+  root.ACTrackRecordMoney = { renderKelolaKeuangan, renderTrackRecord };
 })(window);
