@@ -798,6 +798,7 @@
   "test/v7-4rb-integration.test.js",
   "test/v7-4rc-preflight.test.js",
   "test/v7-4rc-residual.test.js",
+  "test/v7-4rd-cp1-personal.test.js",
   "test/vercel-readonly-intel-scanner.test.js",
   "test/viewport-runtime.test.js",
   "test/volume-breakout-revalidation.test.js",

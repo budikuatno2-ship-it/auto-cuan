@@ -352,8 +352,17 @@
           '</div>' +
         '</section>' +
         '<section class="ac-panel">' +
-          '<div class="ac-panel-head"><h2>Ringkasan Arus Asing &amp; Watchlist</h2><span class="ac-pill ac-pill-neutral">BEI EOD</span></div>' +
-          '<div class="ac-table-wrap" tabindex="0" role="region" aria-label="Ringkasan Arus Asing" style="max-height:260px;">' +
+          '<div class="ac-panel-head"><h2>Ringkasan Arus Asing &amp; Watchlist</h2>' +
+            (d.watchlist?.isPersonalWatchlist
+              ? '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="dashGoWatchlistBtn">Watchlist (' + nfInt.format(d.watchlist.count || 0) + ')</button>'
+              : '<span class="ac-pill ac-pill-neutral">BEI EOD</span>') +
+          '</div>' +
+          (d.watchlist?.isPersonalWatchlist && Array.isArray(d.watchlist.items) && d.watchlist.items.length
+            ? '<div class="ac-table-wrap" tabindex="0" role="region" aria-label="Watchlist Pribadi" style="margin-bottom:10px;max-height:155px;"><table class="ac-data-grid is-compact" data-testid="dash-personal-watchlist"><thead><tr><th>Watchlist: ' + esc(d.watchlist.listName) + '</th><th class="ac-num">Harga EOD</th><th class="ac-num">Target</th></tr></thead><tbody>' +
+              d.watchlist.items.slice(0, 6).map((w) => '<tr><td><button type="button" class="ac-sort-btn" data-dash-chart="' + esc(w.ticker) + '">' + esc(w.ticker) + '</button></td><td class="ac-num">' + fmtRp(w.close) + '</td><td class="ac-num">' + (w.targetPrice != null ? fmtRp(w.targetPrice) : '—') + '</td></tr>').join('') +
+              '</tbody></table></div>'
+            : '') +
+          '<div class="ac-table-wrap" tabindex="0" role="region" aria-label="Ringkasan Arus Asing" style="max-height:220px;">' +
             '<table class="ac-data-grid">' +
               '<thead><tr><th>Emiten</th><th>Tanggal</th><th class="ac-num">Net Asing</th></tr></thead>' +
               '<tbody>' +
@@ -373,6 +382,7 @@
       '</div>';
 
     hostRef.querySelector('#dashGoScreenerBtn')?.addEventListener('click', () => navigateFn?.('screener'));
+    hostRef.querySelector('#dashGoWatchlistBtn')?.addEventListener('click', () => navigateFn?.('watchlist'));
     hostRef.querySelector('#dashGoChartBtn')?.addEventListener('click', () => openChartForTicker(appStateRef?.ticker || 'BBCA'));
     hostRef.querySelectorAll('[data-top5-horizon]').forEach((b) => {
       b.addEventListener('click', () => switchHorizon(b.getAttribute('data-top5-horizon')));

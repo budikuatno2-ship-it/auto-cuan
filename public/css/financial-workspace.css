@@ -698,3 +698,24 @@ html {
   color: #FDA4AF;
   border-color: rgba(239, 83, 80, 0.38);
 }
+.ac-banner-warn {
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--ac-warn, #8A5300);
+  background: var(--ac-warn-soft, rgba(138, 83, 0, 0.08));
+  color: var(--ac-ink);
+  font-size: 0.875rem;
+}
+.ac-promo-chip {
+  padding: 4px 8px;
+  min-height: 28px;
+  font-size: 0.78rem;
+}
+@media (max-width: 767px) {
+  .ac-ledger-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ac-ledger-cell {
+    border-bottom: 1px solid var(--ac-border-hairline);
+  }
+}

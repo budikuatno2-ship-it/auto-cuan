@@ -25,10 +25,10 @@
     { id: 'ranking', title: 'Ranking', group: 'Pasar & Riset', legacyHref: '/ranking', readyInShell: true },
     { id: 'financial', title: 'Financial', group: 'Pasar & Riset', legacyHref: '/financial', readyInShell: true },
     { id: 'struktur-pasar', title: 'Struktur Pasar', group: 'Pasar & Riset', legacyHref: '/struktur-pasar', readyInShell: true },
-    { id: 'watchlist', title: 'Watchlist', group: 'Pantau', legacyHref: '/watchlist', readyInShell: false },
-    { id: 'portfolio', title: 'Portfolio', group: 'Pantau', legacyHref: '/portofolio', readyInShell: false },
+    { id: 'watchlist', title: 'Watchlist', group: 'Pantau', legacyHref: '/watchlist', readyInShell: true },
+    { id: 'portfolio', title: 'Portfolio', group: 'Pantau', legacyHref: '/portofolio', readyInShell: true },
     { id: 'track-record', title: 'Track Record', group: 'Pantau', legacyHref: '/track-record', readyInShell: false },
-    { id: 'kelola-keuangan', title: 'Kelola Keuangan', group: 'Pantau', legacyHref: '/kelola-keuangan', readyInShell: false },
+    { id: 'kelola-keuangan', title: 'Kelola Keuangan', group: 'Pantau', legacyHref: '/kelola-keuangan', readyInShell: true },
     { id: 'pusat-akun', title: 'Pusat Akun', group: 'Akun & Dukungan', legacyHref: '/dashboard', readyInShell: true },
     { id: 'langganan', title: 'Langganan VIP', group: 'Akun & Dukungan', legacyHref: '/dashboard', readyInShell: true },
     { id: 'bantuan', title: 'Pusat Bantuan', group: 'Akun & Dukungan', legacyHref: '/bantuan-publik', readyInShell: true },
@@ -612,6 +612,14 @@
       await root.ACRankingFinancialStructure.renderStrukturPasar(viewEl, state, navigate, setTicker);
     } else if (state.route === 'pattern-radar' && root.ACPatternRadarModule?.render) {
       await root.ACPatternRadarModule.render(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'watchlist' && root.ACWatchlistWorkspace?.render) {
+      await root.ACWatchlistWorkspace.render(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'portfolio' && root.ACPortfolioWorkspace?.render) {
+      await root.ACPortfolioWorkspace.render(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'kelola-keuangan' && root.ACTrackRecordMoney?.renderKelolaKeuangan) {
+      await root.ACTrackRecordMoney.renderKelolaKeuangan(viewEl, state, navigate);
+    } else if (state.route === 'pusat-akun' && root.ACAccountSubscriptionNotes?.renderPusatAkun) {
+      await root.ACAccountSubscriptionNotes.renderPusatAkun(viewEl, state, navigate);
     } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
       viewEl.innerHTML = renderAccountView();
     } else if (state.route === 'bantuan') {
