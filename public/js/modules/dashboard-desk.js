@@ -359,7 +359,7 @@
           '</div>' +
           (d.watchlist?.isPersonalWatchlist && Array.isArray(d.watchlist.items) && d.watchlist.items.length
             ? '<div class="ac-table-wrap" tabindex="0" role="region" aria-label="Watchlist Pribadi" style="margin-bottom:10px;max-height:155px;"><table class="ac-data-grid is-compact" data-testid="dash-personal-watchlist"><thead><tr><th>Watchlist: ' + esc(d.watchlist.listName) + '</th><th class="ac-num">Harga EOD</th><th class="ac-num">Target</th></tr></thead><tbody>' +
-              d.watchlist.items.slice(0, 6).map((w) => '<tr><td><button type="button" class="ac-sort-btn" data-dash-chart="' + esc(w.ticker) + '">' + esc(w.ticker) + '</button></td><td class="ac-num">' + fmtRp(w.close) + '</td><td class="ac-num">' + (w.targetPrice != null ? fmtRp(w.targetPrice) : '—') + '</td></tr>').join('') +
+              d.watchlist.items.slice(0, 6).map((w) => '<tr><td><button type="button" class="ac-sort-btn" data-dash-chart="' + esc(w.ticker) + '">' + esc(w.ticker) + '</button></td><td class="ac-num">' + fmtRp(w.close) + '</td><td class="ac-num">' + (w.targetPrice != null ? fmtRp(w.targetPrice) : '-') + '</td></tr>').join('') +
               '</tbody></table></div>'
             : '') +
           '<div class="ac-table-wrap" tabindex="0" role="region" aria-label="Ringkasan Arus Asing" style="max-height:220px;">' +

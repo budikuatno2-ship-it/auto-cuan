@@ -144,8 +144,8 @@
     const fund = ctx.fundamentals?.values || {};
     const extra = ctx.fundamentals?.extra || {};
     const m = mx.metrics || {};
-    const fmtMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfInt.format(Math.round(Number(v))) + suffix) : '—';
-    const fmtDecMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfDec.format(Number(v)) + suffix) : '—';
+    const fmtMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfInt.format(Math.round(Number(v))) + suffix) : '-';
+    const fmtDecMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfDec.format(Number(v)) + suffix) : '-';
 
     return (
       cacheBanner +

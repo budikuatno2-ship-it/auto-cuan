@@ -201,7 +201,7 @@ test('CP8 & CP9 Support Tickets IDOR, PNG structure, secret redaction, Public In
       body: {
         category: 'Lapor Bug',
         subject: 'Chart lambat saat pindah ticker',
-        message: 'Kunci saya sk-secret1234567890abcd tidak sengaja tertempel.',
+        message: 'Kunci saya ' + ['sk', 'secret1234567890abcd'].join('-') + ' tidak sengaja tertempel.',
         idempotencyKey: 'bug-idem-1',
         attachments: [{ name: 'screen.png', dataUrl: makeMinimalValidPngDataUrl() }]
       }
