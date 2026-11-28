@@ -803,6 +803,7 @@
   "test/v7-4re-cp3-catatan-admin.test.js",
   "test/v7-4re-cp4-subscription-coupons.test.js",
   "test/v7-4re-cp5-admin-console.test.js",
+  "test/v7-4re-cp6-9-support-ai-telegram.test.js",
   "test/vercel-readonly-intel-scanner.test.js",
   "test/viewport-runtime.test.js",
   "test/volume-breakout-revalidation.test.js",

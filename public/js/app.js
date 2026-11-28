@@ -635,7 +635,11 @@
     } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
       viewEl.innerHTML = renderAccountView();
     } else if (state.route === 'bantuan') {
-      viewEl.innerHTML = renderSupportView();
+      if (root.ACSupportCenter?.renderPusatBantuan) {
+        await root.ACSupportCenter.renderPusatBantuan(viewEl, state, navigate);
+      } else {
+        viewEl.innerHTML = renderSupportView();
+      }
     } else {
       const targetHref = meta.id === 'analisis-saham' && meta.legacyHref
         ? meta.legacyHref + '?ticker=' + encodeURIComponent(state.ticker)

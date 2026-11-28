@@ -62,17 +62,22 @@
         </div>
       </section>
 
-      <section class="au-card" aria-label="Jalur Verifikasi dan Dukungan Resmi">
-        <h2 style="margin-top:0; font-size:1.25rem;">Saluran Verifikasi Resmi</h2>
-        <div class="au-alert au-alert-warn" style="margin-bottom:14px;">
-          Portal formulir tiket bantuan pra-login interaktif sedang disiapkan untuk tahap integrasi Pusat Bantuan penuh. Untuk saat ini gunakan jalur verifikasi akun resmi di bawah ini tanpa mengirim data sensitif atau kata sandi.
-        </div>
+      <section class="au-card" aria-label="Jalur Verifikasi dan Formulir Bantuan Publik">
+        <h2 style="margin-top:0; font-size:1.25rem;">Formulir Kendala Akses &amp; Saluran Resmi</h2>
+        <form id="pubInquiryForm" style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+          <div class="au-field"><label for="pubEmail">Email / Gmail Kontak</label><input class="au-input" id="pubEmail" type="email" required placeholder="nama@gmail.com"></div>
+          <div class="au-field"><label for="pubTopic">Topik Kendala</label><select class="au-input" id="pubTopic"><option>Kendala Verifikasi Telegram</option><option>Akun Menunggu Persetujuan Admin</option><option>Reset Kata Sandi / Batas Perangkat</option></select></div>
+          <div class="au-field"><label for="pubMsg">Penjelasan Kendala (min 10 karakter, jangan kirim sandi/PIN)</label><textarea class="au-input" id="pubMsg" rows="3" required minlength="10"></textarea></div>
+          <div class="au-field"><label for="pubSpam">Verifikasi Anti-Spam: Berapa hasil 4 + 5?</label><input class="au-input" id="pubSpam" type="number" required placeholder="9"></div>
+          <div id="pubFormStatus" class="au-alert" hidden></div>
+          <button type="submit" class="au-btn au-btn-primary">Kirim Pertanyaan Bantuan</button>
+        </form>
 
         <div style="display:flex; flex-direction:column; gap:12px;">
           <div style="padding:12px; border:1px solid var(--ac-border-strong); border-radius:var(--r-sm); background:var(--ac-bg);">
             <div style="font-weight:700; margin-bottom:4px;">1. Bot Verifikasi Pendaftaran &amp; Reset</div>
             <div style="font-size:0.875rem; color:var(--ac-ink-2); margin-bottom:10px;">Gunakan hanya bot verifikasi resmi untuk mengirim kode 8 karakter atau menyetujui reset sandi.</div>
-            <a class="au-btn au-btn-primary" href="https://t.me/AutoCuanVerificationBot" target="_blank" rel="noopener noreferrer">Buka @AutoCuanVerificationBot</a>
+            <a class="au-btn au-btn-ghost" href="https://t.me/AutoCuanVerificationBot" target="_blank" rel="noopener noreferrer">Buka @AutoCuanVerificationBot</a>
           </div>
 
           <div style="padding:12px; border:1px solid var(--ac-border-strong); border-radius:var(--r-sm); background:var(--ac-bg);">
@@ -104,6 +109,23 @@
       }
       try { applyTheme(localStorage.getItem('ac_theme') || 'light'); } catch (_) { applyTheme('light'); }
       btn?.addEventListener('click', () => applyTheme(htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+      document.getElementById('pubInquiryForm')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const stEl = document.getElementById('pubFormStatus');
+        const r = await fetch('/api/workspace/public-support/inquiry', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('pubEmail').value,
+            topic: document.getElementById('pubTopic').value,
+            message: document.getElementById('pubMsg').value,
+            antiSpamAnswer: Number(document.getElementById('pubSpam').value)
+          })
+        });
+        const out = await r.json().catch(() => ({}));
+        stEl.hidden = false;
+        stEl.textContent = r.ok ? out.message : (out.message || 'Gagal mengirim pertanyaan.');
+      });
       if (window.ACIcons) window.ACIcons.hydrate(document);
     })();
   </script>
