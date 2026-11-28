@@ -17,22 +17,28 @@
   }
 
   let cyInstance = null;
-  const intlState = { cat: 'all', q: '', selectedTicker: null };
+  let intlSearchTimer = null;
+  const intlState = { cat: 'all', q: '', page: 1, limit: 120, selectedTicker: null };
   const bhState = { broker: 'AK', period: '1d' };
   const BH_QUICK_BROKERS = ['AK', 'BK', 'YP', 'ZP', 'CC', 'RX', 'KZ', 'CG'];
 
   async function renderSinyalIntelijen(container, appState, navigate, setTicker) {
     container.innerHTML = '<section class="ac-panel"><p>Memuat sinyal intelijen bandar...</p></section>';
-    const r = await fetch('/api/workspace/sinyal-intelijen');
+    const qp = new URLSearchParams({
+      cat: intlState.cat || 'all',
+      q: intlState.q || '',
+      page: String(intlState.page || 1),
+      limit: String(intlState.limit || 120)
+    });
+    const r = await fetch(`/api/workspace/sinyal-intelijen?${qp.toString()}`);
     if (!r.ok) {
       container.innerHTML = `<section class="ac-panel"><h1>Sinyal Intelijen</h1><p>${r.status === 403 ? 'Fitur Sinyal Intelijen membutuhkan paket PRO, VIP, atau Admin.' : 'Error ' + r.status}</p></section>`;
       return;
     }
     const d = await r.json();
+    intlState.page = d.page || intlState.page;
 
-    let rows = (d.tickerSignals || []).filter((x) => x && x.ticker);
-    if (intlState.cat !== 'all') rows = rows.filter((x) => x.signals && x.signals[intlState.cat]?.matched);
-    if (intlState.q) rows = rows.filter((x) => x.ticker.includes(intlState.q.toUpperCase()));
+    const rows = (d.tickerSignals || []).filter((x) => x && x.ticker);
     if (!intlState.selectedTicker || !rows.some((x) => x.ticker === intlState.selectedTicker)) {
       intlState.selectedTicker = rows[0]?.ticker || null;
     }
@@ -43,7 +49,7 @@
       `<div data-testid="module-sinyal-intelijen">` +
         `<header class="ac-editorial-head">` +
           `<div><h1>Sinyal Intelijen Pasar</h1><p class="ac-editorial-sub">Evaluasi ${nfInt.format(d.totalEvaluated)} saham per ${esc(d.updatedAt || '-')} berdasarkan bukti transaksi historis dan Wilder RSI(14).</p></div>` +
-          `<input type="search" class="ac-input" id="intlSearchInp" aria-label="Cari kode saham sinyal intelijen" value="${esc(intlState.q)}" placeholder="Cari kode saham..." style="width:190px;">` +
+          `<input type="search" class="ac-input" id="intlSearchInp" aria-label="Cari kode saham sinyal intelijen" value="${esc(intlState.q)}" placeholder="Cari kode saham (953 emiten)..." style="width:210px;">` +
         `</header>` +
         `<div class="ac-disclosure-bar">${esc(d.disclaimer)}</div>` +
         `<section class="ac-ledger-strip">` +
@@ -58,9 +64,14 @@
           ).join('') +
         `</div>` +
         `<div class="ac-split-main-drawer">` +
-          `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Tabel Sinyal Intelijen Pasar"><table class="ac-data-grid"><thead><tr><th class="ac-sticky-col">Emiten</th><th>Confluence</th><th class="ac-num">Sinyal (+)</th><th class="ac-num">Sinyal (-)</th><th class="ac-num">RSI(14)</th><th>Aksi</th></tr></thead><tbody>` +
-            rows.map((row) => `<tr data-intl-pick="${esc(row.ticker)}" aria-selected="${sel?.ticker === row.ticker}"><td class="ac-sticky-col"><strong>${esc(row.ticker)}</strong></td><td><span class="ac-pill ${row.confluence_badge === 'BULLISH' ? 'ac-pill-ok' : 'ac-pill-neutral'}">${esc(row.confluence_badge || 'NETRAL')}</span></td><td class="ac-num ac-pos">${row.bullish_signals_count ?? 0}</td><td class="ac-num ac-neg">${row.bearish_signals_count ?? 0}</td><td class="ac-num">${row.rsi14 != null && Number.isFinite(Number(row.rsi14)) ? nfDec.format(Number(row.rsi14)) : '—'}</td><td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-intl-chart="${esc(row.ticker)}">Chart</button></td></tr>`).join('') +
-          `</tbody></table></div>` +
+          `<div>` +
+            `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Tabel Sinyal Intelijen Pasar"><table class="ac-data-grid"><thead><tr><th class="ac-sticky-col">Emiten</th><th>Confluence</th><th class="ac-num">Sinyal (+)</th><th class="ac-num">Sinyal (-)</th><th class="ac-num">RSI(14)</th><th>Aksi</th></tr></thead><tbody>` +
+              (rows.length
+                ? rows.map((row) => `<tr data-intl-pick="${esc(row.ticker)}" aria-selected="${sel?.ticker === row.ticker}"><td class="ac-sticky-col"><strong>${esc(row.ticker)}</strong></td><td><span class="ac-pill ${row.confluence_badge === 'BULLISH' ? 'ac-pill-ok' : 'ac-pill-neutral'}">${esc(row.confluence_badge || 'NETRAL')}</span></td><td class="ac-num ac-pos">${row.bullish_signals_count ?? 0}</td><td class="ac-num ac-neg">${row.bearish_signals_count ?? 0}</td><td class="ac-num">${row.rsi14 != null && Number.isFinite(Number(row.rsi14)) ? nfDec.format(Number(row.rsi14)) : '—'}</td><td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-intl-chart="${esc(row.ticker)}">Chart</button></td></tr>`).join('')
+                : `<tr><td colspan="6" style="text-align:center;color:var(--ac-ink-3);padding:16px;">Tidak ada sinyal emiten yang cocok dengan filter saat ini.</td></tr>`) +
+            `</tbody></table></div>` +
+            `<div class="ac-pagination-bar" data-testid="intl-pagination-bar"><span>Total ditemukan: <strong>${nfInt.format(d.filteredTotal ?? rows.length)}</strong> emiten</span><div style="display:flex;gap:6px;align-items:center;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="intlPrevBtn" ${(d.page || 1) <= 1 ? 'disabled' : ''}>Sebelumnya</button><span>Hal. ${d.page || 1} / ${d.totalPages || 1}</span><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="intlNextBtn" ${(d.page || 1) >= (d.totalPages || 1) ? 'disabled' : ''}>Berikutnya</button></div></div>` +
+          `</div>` +
           `<aside class="ac-inspector-panel">` +
             (sel ? `<h2 style="margin-top:0;">Bukti Sinyal ${esc(sel.ticker)}</h2><p style="font-size:0.76rem;color:var(--ac-ink-3);">Evaluasi: ${esc(sel.evaluated_at || d.updatedAt || '-')}</p>` +
               `<ul style="padding-left:18px;font-size:0.8125rem;color:var(--ac-ink-2);">${Object.entries(sel.signals || {}).map(([k, v]) => {
@@ -80,8 +91,19 @@
         `</div>` +
       `</div>`;
 
-    container.querySelector('#intlSearchInp')?.addEventListener('input', (e) => { intlState.q = e.target.value; renderSinyalIntelijen(container, appState, navigate, setTicker); container.querySelector('#intlSearchInp')?.focus(); });
-    container.querySelectorAll('[data-intl-cat]').forEach((b) => b.addEventListener('click', () => { intlState.cat = b.getAttribute('data-intl-cat'); renderSinyalIntelijen(container, appState, navigate, setTicker); }));
+    container.querySelector('#intlSearchInp')?.addEventListener('input', (e) => {
+      intlState.q = e.target.value;
+      intlState.page = 1;
+      if (intlSearchTimer) clearTimeout(intlSearchTimer);
+      intlSearchTimer = setTimeout(async () => {
+        await renderSinyalIntelijen(container, appState, navigate, setTicker);
+        const inp = container.querySelector('#intlSearchInp');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      }, 150);
+    });
+    container.querySelector('#intlPrevBtn')?.addEventListener('click', () => { if (intlState.page > 1) { intlState.page -= 1; renderSinyalIntelijen(container, appState, navigate, setTicker); } });
+    container.querySelector('#intlNextBtn')?.addEventListener('click', () => { if (intlState.page < (d.totalPages || 1)) { intlState.page += 1; renderSinyalIntelijen(container, appState, navigate, setTicker); } });
+    container.querySelectorAll('[data-intl-cat]').forEach((b) => b.addEventListener('click', () => { intlState.cat = b.getAttribute('data-intl-cat'); intlState.page = 1; renderSinyalIntelijen(container, appState, navigate, setTicker); }));
     container.querySelectorAll('[data-intl-pick]').forEach((tr) => tr.addEventListener('click', () => { intlState.selectedTicker = tr.getAttribute('data-intl-pick'); setTicker(intlState.selectedTicker); renderSinyalIntelijen(container, appState, navigate, setTicker); }));
     container.querySelectorAll('[data-intl-chart]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); setTicker(b.getAttribute('data-intl-chart')); navigate('analisis-saham'); }));
   }
@@ -133,6 +155,11 @@
     graphFullscreen: false,
     relationFilter: 'ALL',
     searchQ: '',
+    txDateFrom: '',
+    txDateTo: '',
+    txPage: 1,
+    rosterPage: 1,
+    chgPage: 1,
     selectedEntity: null,
     themeObserver: null
   };
@@ -164,14 +191,17 @@
     if (n.type === 'emiten' || n.isTarget) return 'emiten';
     if (n.type === 'emiten_linked' || n.type === 'ticker') return 'emiten_linked';
     if (n.type === 'insider_actor') return 'insider_actor';
-    const pct = Number(n.percentage);
+    const pct = n.percentage == null || n.percentage === '' ? NaN : Number(n.percentage);
     const cat = String(n.category || '').toLowerCase();
-    if (n.isController === true || n.controlEvidence || n.uboEvidence || cat.includes('pengendali') || cat.includes('controller') || cat.includes('ubo') || cat.includes('beneficial')) {
+    const isExplicitNonController = /\bnon[-\s_]?pengendali\b|\bnon[-\s_]?controlling\b|\bbukan\s+pengendali\b/i.test(cat);
+    const isPositiveController = /\b(pengendali|controller|controlling|ubo|ultimate\s+beneficial)\b/i.test(cat);
+    if (n.isController === true || n.controlEvidence || n.uboEvidence || (!isExplicitNonController && isPositiveController)) {
       return 'controller';
     }
     if (Number.isFinite(pct) && pct >= 20) return 'major_holder_ge20';
     if (Number.isFinite(pct) && pct >= 5) return 'substantial_holder';
-    return 'minority_holder';
+    if (Number.isFinite(pct)) return 'minority_holder';
+    return 'unknown_holder';
   }
 
   function describeRoleLabel(role) {
@@ -181,6 +211,7 @@
       case 'major_holder_ge20': return 'Kepemilikan >=20% (Tanpa Bukti UBO)';
       case 'substantial_holder': return 'Kepemilikan >=5% (5%-19.99%)';
       case 'minority_holder': return 'Kepemilikan Tercatat <5%';
+      case 'unknown_holder': return 'Kepemilikan Tidak Tercantum (Data Kosong)';
       case 'insider_actor': return 'Afiliasi / Pelaku Transaksi Insider';
       case 'emiten_linked': return 'Emiten Terkait Lintas Kepemilikan';
       default: return 'Entitas Tercatat';
@@ -195,7 +226,15 @@
     const params = new URLSearchParams({
       ticker: appState.ticker || 'BBCA',
       txScope: insUi.tab === 'transaksi' ? insUi.txScope : 'TICKER',
-      q: insUi.searchQ || ''
+      q: insUi.searchQ || '',
+      txDateFrom: insUi.txDateFrom || '',
+      txDateTo: insUi.txDateTo || '',
+      txPage: String(insUi.txPage || 1),
+      txLimit: '80',
+      rosterPage: String(insUi.rosterPage || 1),
+      rosterLimit: '60',
+      chgPage: String(insUi.chgPage || 1),
+      chgLimit: '80'
     });
     const r = await fetch(`/api/workspace/insider?${params.toString()}`);
     if (!r.ok) { container.innerHTML = `<section class="ac-panel"><h1>Insider</h1><p>Error ${r.status}</p></section>`; return; }
@@ -365,6 +404,7 @@
           `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Daftar emiten basis KSEI" style="max-height:360px;"><table class="ac-data-grid is-compact"><thead><tr><th>Emiten</th><th>Nama Perusahaan</th><th>Sektor</th><th class="ac-num">Free Float KSEI</th><th class="ac-num">Entitas Tercatat</th><th>Pemegang Terbesar</th></tr></thead><tbody>` +
             roster.map((x) => `<tr data-ins-pick="${esc(x.ticker)}"><td><button type="button" class="ac-sort-btn" data-ins-pick="${esc(x.ticker)}">${esc(x.ticker)}</button></td><td>${esc(x.name || '—')}</td><td>${esc(x.sector || '—')}</td><td class="ac-num">${x.freeFloat != null ? nfDec.format(x.freeFloat) + '%' : '—'}</td><td class="ac-num">${x.investorCount || 0}</td><td>${esc(x.investors?.[0]?.investorName || '—')}</td></tr>`).join('') +
           `</tbody></table></div>` +
+          `<div class="ac-pagination-bar" data-testid="ins-roster-pagination"><span>Hal. ${d.rosterPage || 1} / ${d.rosterTotalPages || 1} (${nfInt.format(d.totalRosterMatches || roster.length)} emiten)</span><div style="display:flex;gap:6px;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insRosterPrevBtn" ${(d.rosterPage || 1) <= 1 ? 'disabled' : ''}>Sebelumnya</button><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insRosterNextBtn" ${(d.rosterPage || 1) >= (d.rosterTotalPages || 1) ? 'disabled' : ''}>Berikutnya</button></div></div>` +
         `</section>`;
     } else if (insUi.tab === 'perubahan') {
       tabBody.innerHTML =
@@ -372,7 +412,8 @@
         (changes.length
           ? `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Perubahan kepemilikan KSEI" style="max-height:460px;"><table class="ac-data-grid is-compact"><thead><tr><th>Emiten</th><th>Investor</th><th>Tipe</th><th class="ac-num">Perubahan Lembar</th><th class="ac-num">Posisi Akhir</th><th class="ac-num">Porsi %</th></tr></thead><tbody>` +
               changes.map((c) => `<tr><td><button type="button" class="ac-sort-btn" data-ins-pick="${esc(c.ticker)}">${esc(c.ticker)}</button></td><td>${esc(c.investorName)}</td><td>${esc(c.investorType || '—')}</td><td class="ac-num ${c.changeShares >= 0 ? 'ac-pos' : 'ac-neg'}">${c.changeShares >= 0 ? '+' : ''}${nfInt.format(c.changeShares)}</td><td class="ac-num">${nfInt.format(c.totalHoldingShare || 0)}</td><td class="ac-num">${nfDec.format(c.percentage || 0)}%</td></tr>`).join('') +
-            `</tbody></table></div>`
+            `</tbody></table></div>` +
+            `<div class="ac-pagination-bar" data-testid="ins-chg-pagination"><span>Hal. ${d.chgPage || 1} / ${d.chgTotalPages || 1} (${nfInt.format(d.ownershipChangesTotal || changes.length)} perubahan)</span><div style="display:flex;gap:6px;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insChgPrevBtn" ${(d.chgPage || 1) <= 1 ? 'disabled' : ''}>Sebelumnya</button><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insChgNextBtn" ${(d.chgPage || 1) >= (d.chgTotalPages || 1) ? 'disabled' : ''}>Berikutnya</button></div></div>`
           : `<div style="padding:18px;border:1px dashed var(--ac-border-strong);border-radius:var(--r-sm);">` +
               `<strong>Tidak ada perubahan porsi antar-periode tercatat pada KSEI ${esc(d.kseiAsOf)}.</strong>` +
               `<p style="color:var(--ac-ink-2);margin:6px 0 0;">Periksa tab Transaksi Insider untuk melihat ${nfInt.format(d.allTransactionsCount || 0)} pengungkapan transaksi individu dari keterbukaan BEI.</p>` +
@@ -382,10 +423,14 @@
       tabBody.innerHTML =
         `<section class="ac-panel">` +
           `<div class="ac-panel-head">` +
-            `<div><h2>Linimasa Keterbukaan Transaksi Insider (Ter-deduplikasi)</h2><div style="font-size:0.78rem;color:var(--ac-ink-3);">Menampilkan data resmi BEI secara unik per transaksi tanpa duplikasi snapshot harian.</div></div>` +
-            `<div class="ac-seg-group" role="group" aria-label="Cakupan Transaksi Insider">` +
-              `<button type="button" class="ac-seg-btn" data-ins-txscope="TICKER" aria-pressed="${insUi.txScope === 'TICKER'}">Hanya ${esc(d.ticker)} (${sum.tickerTransactionsCount || 0})</button>` +
-              `<button type="button" class="ac-seg-btn" data-ins-txscope="ALL" aria-pressed="${insUi.txScope === 'ALL'}">Semua Emiten (${nfInt.format(d.allTransactionsCount || 0)})</button>` +
+            `<div><h2>Linimasa Keterbukaan Transaksi Insider (Ter-deduplikasi)</h2><div style="font-size:0.78rem;color:var(--ac-ink-3);">Menampilkan data resmi BEI secara unik per transaksi lintas snapshot SQLite tanpa duplikasi harian.</div></div>` +
+            `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">` +
+              `<input type="date" class="ac-input ac-input-sm" id="insTxDateFrom" aria-label="Dari tanggal transaksi" value="${esc(insUi.txDateFrom)}">` +
+              `<input type="date" class="ac-input ac-input-sm" id="insTxDateTo" aria-label="Sampai tanggal transaksi" value="${esc(insUi.txDateTo)}">` +
+              `<div class="ac-seg-group" role="group" aria-label="Cakupan Transaksi Insider">` +
+                `<button type="button" class="ac-seg-btn" data-ins-txscope="TICKER" aria-pressed="${insUi.txScope === 'TICKER'}">Hanya ${esc(d.ticker)} (${sum.tickerTransactionsCount || 0})</button>` +
+                `<button type="button" class="ac-seg-btn" data-ins-txscope="ALL" aria-pressed="${insUi.txScope === 'ALL'}">Semua Emiten (${nfInt.format(d.allTransactionsCount || 0)})</button>` +
+              `</div>` +
             `</div>` +
           `</div>` +
           `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Linimasa transaksi insider BEI" style="max-height:460px;"><table class="ac-data-grid is-compact"><thead><tr><th>Tanggal</th><th>Emiten</th><th>Pihak / Jabatan</th><th>Jenis Aksi</th><th>Asal</th><th class="ac-num">Perubahan Lembar</th><th class="ac-num">Perubahan %</th><th class="ac-num">Porsi Sebelum → Sesudah</th></tr></thead><tbody>` +
@@ -393,6 +438,7 @@
               ? txs.map((t) => `<tr><td>${esc(t.date || '—')}</td><td><button type="button" class="ac-sort-btn" data-ins-pick="${esc(t.ticker)}">${esc(t.ticker)}</button></td><td><strong>${esc(t.insider_name || t.name)}</strong><div style="font-size:0.72rem;color:var(--ac-ink-3);">${esc(t.position || '')}</div></td><td><span class="ac-pill ${t.action_type === 'BUY' ? 'ac-pill-ok' : (t.action_type === 'SELL' ? 'ac-pill-bad' : 'ac-pill-neutral')}">${esc(t.actionLabel || t.action_type)}</span></td><td>${esc(t.nationality || '—')}</td><td class="ac-num ${(t.shares_change || 0) > 0 ? 'ac-pos' : ((t.shares_change || 0) < 0 ? 'ac-neg' : '')}">${t.shares_change != null ? nfInt.format(t.shares_change) : '—'}</td><td class="ac-num">${esc(t.pct_change || '—')}</td><td class="ac-num">${esc(t.previous_percentage || '—')} → ${esc(t.shares_after_percentage || '—')}</td></tr>`).join('')
               : `<tr><td colspan="8" style="text-align:center;color:var(--ac-ink-3);padding:16px;">Belum ada keterbukaan transaksi untuk filter saat ini.</td></tr>`) +
           `</tbody></table></div>` +
+          `<div class="ac-pagination-bar" data-testid="ins-tx-pagination"><span>Hal. ${d.txPage || 1} / ${d.txTotalPages || 1} (${nfInt.format(d.totalTransactionsMatched ?? txs.length)} transaksi unik)</span><div style="display:flex;gap:6px;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insTxPrevBtn" ${(d.txPage || 1) <= 1 ? 'disabled' : ''}>Sebelumnya</button><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insTxNextBtn" ${(d.txPage || 1) >= (d.txTotalPages || 1) ? 'disabled' : ''}>Berikutnya</button></div></div>` +
         `</section>`;
     }
 
@@ -404,19 +450,31 @@
         if (val !== 'ZXYZ') setTicker(val);
         else appState.ticker = 'ZXYZ';
         insUi.selectedEntity = null;
+        insUi.txPage = 1;
         renderInsider(container, appState, navigate, setTicker);
       }
     });
     container.querySelector('#insSearchInp')?.addEventListener('change', (e) => {
       insUi.searchQ = e.target.value;
+      insUi.txPage = 1;
+      insUi.rosterPage = 1;
       renderInsider(container, appState, navigate, setTicker);
     });
+    container.querySelector('#insTxDateFrom')?.addEventListener('change', (e) => { insUi.txDateFrom = e.target.value; insUi.txPage = 1; renderInsider(container, appState, navigate, setTicker); });
+    container.querySelector('#insTxDateTo')?.addEventListener('change', (e) => { insUi.txDateTo = e.target.value; insUi.txPage = 1; renderInsider(container, appState, navigate, setTicker); });
+    container.querySelector('#insTxPrevBtn')?.addEventListener('click', () => { if (insUi.txPage > 1) { insUi.txPage -= 1; renderInsider(container, appState, navigate, setTicker); } });
+    container.querySelector('#insTxNextBtn')?.addEventListener('click', () => { if (insUi.txPage < (d.txTotalPages || 1)) { insUi.txPage += 1; renderInsider(container, appState, navigate, setTicker); } });
+    container.querySelector('#insRosterPrevBtn')?.addEventListener('click', () => { if (insUi.rosterPage > 1) { insUi.rosterPage -= 1; renderInsider(container, appState, navigate, setTicker); } });
+    container.querySelector('#insRosterNextBtn')?.addEventListener('click', () => { if (insUi.rosterPage < (d.rosterTotalPages || 1)) { insUi.rosterPage += 1; renderInsider(container, appState, navigate, setTicker); } });
+    container.querySelector('#insChgPrevBtn')?.addEventListener('click', () => { if (insUi.chgPage > 1) { insUi.chgPage -= 1; renderInsider(container, appState, navigate, setTicker); } });
+    container.querySelector('#insChgNextBtn')?.addEventListener('click', () => { if (insUi.chgPage < (d.chgTotalPages || 1)) { insUi.chgPage += 1; renderInsider(container, appState, navigate, setTicker); } });
     container.querySelectorAll('[data-ins-pick]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       const tk = b.getAttribute('data-ins-pick');
       if (tk && tk !== 'ZXYZ') setTicker(tk);
       else appState.ticker = 'ZXYZ';
       insUi.selectedEntity = null;
+      insUi.txPage = 1;
       renderInsider(container, appState, navigate, setTicker);
     }));
     container.querySelectorAll('[data-ins-tab]').forEach((b) => b.addEventListener('click', () => {
@@ -426,6 +484,7 @@
     }));
     container.querySelectorAll('[data-ins-txscope]').forEach((b) => b.addEventListener('click', () => {
       insUi.txScope = b.getAttribute('data-ins-txscope');
+      insUi.txPage = 1;
       renderInsider(container, appState, navigate, setTicker);
     }));
     container.querySelector('#insRelFilterSel')?.addEventListener('change', (e) => {
@@ -516,6 +575,7 @@
             { selector: 'node[entityRole = "major_holder_ge20"]', style: { 'background-color': '#D97706', width: 24, height: 24, 'border-width': 1.5, 'border-color': p.emitenTextBg } },
             { selector: 'node[entityRole = "substantial_holder"]', style: { 'background-color': p.substantialBg, width: 22, height: 22 } },
             { selector: 'node[entityRole = "minority_holder"]', style: { 'background-color': p.minorityBg, width: 18, height: 18, 'border-width': 1.5, 'border-style': 'dashed', 'border-color': p.edgeLabel } },
+            { selector: 'node[entityRole = "unknown_holder"]', style: { 'background-color': p.edgeColor, width: 18, height: 18, 'border-width': 1.5, 'border-style': 'dotted', 'border-color': p.edgeLabel } },
             { selector: 'node[entityRole = "insider_actor"]', style: { 'background-color': p.insiderBg, shape: 'diamond', width: 22, height: 22 } },
             { selector: 'node[entityRole = "emiten_linked"]', style: { 'background-color': p.linkedBg, shape: 'round-rectangle', width: 28, height: 20 } },
             { selector: 'node:selected', style: { 'border-width': 3, 'border-color': p.emitenBg } },

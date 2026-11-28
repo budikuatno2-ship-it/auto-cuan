@@ -28,10 +28,12 @@ function pickRow(r, fallbackHorizonLabel) {
   const lastPrice = num(r.last_price != null ? r.last_price : r.close);
   if (!ticker || lastPrice == null || lastPrice < 1) return null;
   const entryLow = num(r.entry_low != null ? r.entry_low : r.entry2);
-  const entryHigh = num(r.entry_high != null ? r.entry_high : r.entry1);
+  const entryHigh = num(r.entry_high != null ? r.entry_high : (r.entry1 != null ? r.entry1 : r.entry));
   const sl = num(r.stop_loss != null ? r.stop_loss : r.sl);
   if (entryLow != null && entryLow < 1) return null;
   if (sl != null && sl < 1) return null;
+  const rawStatus = r.status != null ? String(r.status).trim().toUpperCase() : null;
+  const rawReadiness = r.readiness != null ? String(r.readiness).trim().toUpperCase() : null;
   return {
     ticker,
     emiten: r.emiten || r.company_name || ticker,
@@ -39,7 +41,7 @@ function pickRow(r, fallbackHorizonLabel) {
     last_price: lastPrice,
     entry_low: entryLow,
     entry_high: entryHigh,
-    entry: num(entryHigh != null ? entryHigh : lastPrice),
+    entry: entryHigh,
     tp: num(r.tp1 != null ? r.tp1 : r.tp),
     tp2: num(r.tp2),
     sl,
@@ -47,11 +49,12 @@ function pickRow(r, fallbackHorizonLabel) {
     change_pct: num(r.change_pct),
     volume_ratio: num(r.volume_ratio_20d != null ? r.volume_ratio_20d : r.volume_ratio),
     rsi14: num(r.rsi14),
-    status: r.status != null ? String(r.status) : 'READY',
+    readiness: rawReadiness,
+    status: rawStatus || 'UNKNOWN',
     holding_label: r.holding_label || fallbackHorizonLabel || null,
     horizon: r.horizon || r.horizon_key || null,
-    signal_age_status: r.signal_age_status || 'BARU',
-    signal_age_label: r.signal_age_label || 'BARU',
+    signal_age_status: r.signal_age_status || null,
+    signal_age_label: r.signal_age_label || null,
     machine: r.holding_label || r.horizon_label || r.machine || fallbackHorizonLabel || 'Three-Horizon EOD',
     trade_date: r.trade_date != null ? String(r.trade_date) : null
   };
@@ -92,10 +95,20 @@ function resolveCanonicalEodDate() {
 function buildThreeHorizonLanding(threeDoc, top5Doc, eodCandleDate) {
   if (!threeDoc || !threeDoc.horizons || !threeDoc.trade_date) return null;
   const tradeDate = String(threeDoc.trade_date).slice(0, 10);
-  const top5Blocked = Boolean(top5Doc && (top5Doc.data_status === 'BLOCKED' || top5Doc.top5_locked === false));
+  const canonicalPubStatus = String(
+    (top5Doc && (top5Doc.publication_status || top5Doc.data_status)) ||
+    threeDoc.publication_status ||
+    ''
+  ).trim().toUpperCase();
+  const top5Blocked = Boolean(
+    top5Doc && (top5Doc.data_status === 'BLOCKED' || top5Doc.publication_blocked === true || top5Doc.top5_locked === false)
+  );
   const isSkewedBehindEod = Boolean(eodCandleDate && tradeDate < eodCandleDate);
-  const isHistoricalSnapshot = isSkewedBehindEod || top5Blocked;
-  const publicationStatus = top5Blocked ? 'BLOCKED' : (isSkewedBehindEod ? 'HISTORICAL_BEHIND_EOD' : 'FINAL_EOD');
+  const missingCanonicalStatus = !canonicalPubStatus || ['UNKNOWN', 'NOT_READY', 'DRAFT', 'ARCHIVE_ONLY'].includes(canonicalPubStatus);
+  const isHistoricalSnapshot = isSkewedBehindEod || top5Blocked || missingCanonicalStatus;
+  const publicationStatus = top5Blocked
+    ? 'BLOCKED'
+    : (isSkewedBehindEod ? 'HISTORICAL_BEHIND_EOD' : (canonicalPubStatus || 'NOT_READY'));
   const hMap = threeDoc.horizons;
   const specs = [
     { key: 'potensi_besok', label: 'Potensi Besok (1–5H)' },
@@ -111,6 +124,9 @@ function buildThreeHorizonLanding(threeDoc, top5Doc, eodCandleDate) {
       .map((r) => {
         const picked = pickRow(r, src.holding_label || s.label);
         if (!picked) return null;
+        const hasValidPlanLevels = picked.entry_low != null && picked.entry_high != null && picked.sl != null && picked.tp != null && picked.sl < picked.entry_low && picked.tp > picked.entry_high;
+        const hasExplicitReady = (picked.readiness === 'READY' || picked.status === 'READY') && picked.readiness !== 'NOT_READY' && picked.status !== 'NOT_READY' && picked.status !== 'UNKNOWN';
+        const rowActive = !isHistoricalSnapshot && hasExplicitReady && hasValidPlanLevels;
         if (isHistoricalSnapshot) {
           picked.status = 'HISTORIS';
           picked.signal_age_status = 'HISTORIS';
@@ -123,8 +139,18 @@ function buildThreeHorizonLanding(threeDoc, top5Doc, eodCandleDate) {
           picked.tp2 = null;
           picked.sl = null;
           picked.rr = null;
+        } else if (!rowActive) {
+          picked.status = picked.status === 'UNKNOWN' ? 'NOT_READY' : picked.status;
+          picked.plan_active = false;
+          picked.entry_low = null;
+          picked.entry_high = null;
+          picked.entry = null;
+          picked.tp = null;
+          picked.tp2 = null;
+          picked.sl = null;
+          picked.rr = null;
         } else {
-          picked.plan_active = picked.status === 'READY';
+          picked.plan_active = true;
         }
         return picked;
       })
@@ -155,12 +181,12 @@ function buildThreeHorizonLanding(threeDoc, top5Doc, eodCandleDate) {
   const dtSource = (horizonsOut.potensi_besok && horizonsOut.potensi_besok.top5) || [];
   const dtSignals = dtSource.slice(0, 3).map((r) => ({
     ticker: r.ticker,
-    signal_type: isHistoricalSnapshot ? 'HISTORIS' : (r.status || 'READY'),
-    entry: isHistoricalSnapshot ? null : r.entry,
-    tp: isHistoricalSnapshot ? null : r.tp,
-    sl: isHistoricalSnapshot ? null : r.sl,
-    rr: isHistoricalSnapshot ? null : r.rr,
-    plan_active: !isHistoricalSnapshot && r.status === 'READY',
+    signal_type: isHistoricalSnapshot ? 'HISTORIS' : (r.plan_active ? 'READY' : (r.status || 'NOT_READY')),
+    entry: r.plan_active ? r.entry : null,
+    tp: r.plan_active ? r.tp : null,
+    sl: r.plan_active ? r.sl : null,
+    rr: r.plan_active ? r.rr : null,
+    plan_active: Boolean(r.plan_active),
     last_price: r.last_price,
     change_pct: r.change_pct,
     created_at: tradeDate
@@ -285,3 +311,5 @@ module.exports = async function handler(req, res) {
     return res.end(JSON.stringify({ success: false, error: 'Gagal membaca snapshot EOD.' }));
   }
 };
+
+module.exports.buildThreeHorizonLanding = buildThreeHorizonLanding;

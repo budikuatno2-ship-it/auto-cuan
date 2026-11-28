@@ -105,9 +105,19 @@ test('R4B-01: indicator input contract, Wilder RMA vs Screener SimpleAvg parity,
 });
 
 test('R4B-02: canonical trade plan fail-closed rules and separation from technical reference estimates', () => {
+  const validMeta = {
+    trade_date: '2026-11-27',
+    session_date: '2026-11-27',
+    publication_status: 'FINAL_EOD',
+    publication_timestamp: '2026-11-27T16:15:00+07:00',
+    horizon_bucket: 'SHORT_2_5D',
+    signal_id: 'SIG-1',
+    snapshot_id: 'snap-1'
+  };
+
   // 1. Missing readiness -> NOT_READY (NEVER ACTIVE!)
   const pMissingReady = canonicalTradePlan.evaluateCanonicalPlan(
-    { ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, trade_date: '2026-11-27', session_date: '2026-11-27', signal_id: 'SIG-1', snapshot_id: 'snap-1', is_actionable: true },
+    Object.assign({ ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, is_actionable: true }, validMeta),
     { time: '2026-11-27', close: 8050 },
     { ticker: 'BBCA' }
   );
@@ -116,7 +126,7 @@ test('R4B-02: canonical trade plan fail-closed rules and separation from technic
 
   // 2. is_actionable = false -> INACTIVE
   const pDisallowed = canonicalTradePlan.evaluateCanonicalPlan(
-    { ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, trade_date: '2026-11-27', session_date: '2026-11-27', signal_id: 'SIG-1', snapshot_id: 'snap-1', readiness: 'READY', is_actionable: false },
+    Object.assign({ ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, readiness: 'READY', is_actionable: false }, validMeta),
     { time: '2026-11-27', close: 8050 },
     { ticker: 'BBCA' }
   );
@@ -124,7 +134,7 @@ test('R4B-02: canonical trade plan fail-closed rules and separation from technic
 
   // 3. Missing latest candle -> PRICE_UNVERIFIED
   const pNoCandle = canonicalTradePlan.evaluateCanonicalPlan(
-    { ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, trade_date: '2026-11-27', session_date: '2026-11-27', signal_id: 'SIG-1', snapshot_id: 'snap-1', readiness: 'READY', is_actionable: true },
+    Object.assign({ ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, readiness: 'READY', is_actionable: true }, validMeta),
     null,
     { ticker: 'BBCA' }
   );
@@ -132,7 +142,7 @@ test('R4B-02: canonical trade plan fail-closed rules and separation from technic
 
   // 4. Inverted SL >= Entry fixture (Entry 1000, SL 1050, TP1 1200) -> MUST refuse without rewriting SL=995!
   const pInvalidSl = canonicalTradePlan.evaluateCanonicalPlan(
-    { ticker: 'BBCA', entry_low: 1000, entry_high: 1000, sl: 1050, tp1: 1200, trade_date: '2026-11-27', session_date: '2026-11-27', signal_id: 'SIG-1', snapshot_id: 'snap-1', readiness: 'READY', is_actionable: true },
+    Object.assign({ ticker: 'BBCA', entry_low: 1000, entry_high: 1000, sl: 1050, tp1: 1200, readiness: 'READY', is_actionable: true }, validMeta),
     { time: '2026-11-27', close: 1000 },
     { ticker: 'BBCA' }
   );
@@ -143,7 +153,7 @@ test('R4B-02: canonical trade plan fail-closed rules and separation from technic
 
   // 5. Missing official signal_id / snapshot_id -> PLAN_UNAVAILABLE
   const pNoIds = canonicalTradePlan.evaluateCanonicalPlan(
-    { ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, trade_date: '2026-11-27', session_date: '2026-11-27', readiness: 'READY', is_actionable: true },
+    { ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, trade_date: '2026-11-27', session_date: '2026-11-27', publication_status: 'FINAL_EOD', publication_timestamp: '2026-11-27T16:15:00+07:00', horizon_bucket: 'SHORT_2_5D', readiness: 'READY', is_actionable: true },
     { time: '2026-11-27', close: 8050 },
     { ticker: 'BBCA' }
   );
@@ -151,7 +161,7 @@ test('R4B-02: canonical trade plan fail-closed rules and separation from technic
 
   // 6. Future PIT cutoff -> FUTURE_SIGNAL_PIT_BLOCKED
   const pFuturePit = canonicalTradePlan.evaluateCanonicalPlan(
-    { ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, trade_date: '2026-11-28', session_date: '2026-11-28', signal_id: 'SIG-1', snapshot_id: 'snap-1', readiness: 'READY', is_actionable: true },
+    { ticker: 'BBCA', entry_low: 8000, entry_high: 8100, sl: 7700, tp1: 8700, trade_date: '2026-11-28', session_date: '2026-11-28', publication_status: 'FINAL_EOD', publication_timestamp: '2026-11-28T16:15:00+07:00', horizon_bucket: 'SHORT_2_5D', signal_id: 'SIG-1', snapshot_id: 'snap-1', readiness: 'READY', is_actionable: true },
     { time: '2026-11-27', close: 8050 },
     { ticker: 'BBCA', referenceAsOf: '2026-11-27' }
   );

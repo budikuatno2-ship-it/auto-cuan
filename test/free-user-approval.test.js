@@ -311,11 +311,14 @@ test('password confirmation remains required before password hashing and registr
   assert.match(register, /Konfirmasi password tidak sama\./);
 });
 
-function createApprovalDatabase(row) {
+function createApprovalDatabase(row, adminOverride) {
   const state = {
     // v2 approval gate: an approvable account is Telegram-verified with a bound
     // identity and a known private chat. These fields let the eligibility check
     // pass so the existing conditional-transition + notification assertions hold.
+    adminRow: adminOverride === undefined
+      ? { id: 'admin-id', username: 'budi', role: 'admin', is_approved: true, is_blocked: false, session_revoked_at: null }
+      : adminOverride,
     row: Object.assign({
       id: 'approval-user-id', username: 'maxphillips',
       created_at: '2026-07-20T00:00:00Z', is_approved: false, is_blocked: false,
@@ -336,6 +339,9 @@ function createApprovalDatabase(row) {
         order() { return this; },
         limit() { return Promise.resolve({ data: [], error: null }); },
         maybeSingle() {
+          if (!this._update && this._filters.some(function(f) { return f[0] === 'id' && f[1] === 'admin-id'; })) {
+            return Promise.resolve({ data: state.adminRow, error: null });
+          }
           if (this._update && this._update.is_approved === true) {
             state.approvalFilters.push(this._filters.slice());
             const usernameMatch = this._filters.some(function(filter) { return filter[0] === 'username' && filter[1] === state.row.username; });
@@ -736,4 +742,24 @@ test('doLogin routes a valid pending response to the approval panel and never lo
 test('API endpoint JavaScript count remains exactly 13', function() {
   const endpoints = fs.readdirSync(path.join(ROOT, 'api')).filter(function(file) { return file.endsWith('.js'); });
   vpsSurface.assertVpsApiSurface(assert);
+});
+
+test('blocked, unapproved, downgraded, or revoked admin sessions cannot approve pending accounts', async function() {
+  const rejectedAdmins = [
+    { id: 'admin-id', username: 'budi', role: 'admin', is_approved: true, is_blocked: true, session_revoked_at: null },
+    { id: 'admin-id', username: 'budi', role: 'admin', is_approved: false, is_blocked: false, session_revoked_at: null },
+    { id: 'admin-id', username: 'budi', role: 'member', is_approved: true, is_blocked: false, session_revoked_at: null },
+    { id: 'admin-id', username: 'budi', role: 'admin', is_approved: true, is_blocked: false, session_revoked_at: '2099-01-01T00:00:00Z' },
+    null
+  ];
+  for (const adminRow of rejectedAdmins) {
+    const db = createApprovalDatabase({}, adminRow);
+    const result = await runAdmin(db, { action: 'approve', username: 'maxphillips' }, null, {
+      TELEGRAM_APPROVAL_NOTIFICATIONS_ENABLED: '1',
+      TELEGRAM_APPROVAL_CHAT_ID: '-1001approval'
+    });
+    assert.ok(result.res.statusCode === 401 || result.res.statusCode === 403, 'inactive admin must fail closed');
+    assert.equal(db.state.row.is_approved, false, 'target account must stay unapproved');
+    assert.equal(result.calls.length, 0, 'no Telegram notification may fire for rejected admin');
+  }
 });

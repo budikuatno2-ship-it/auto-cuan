@@ -270,11 +270,11 @@ test('BUG-CAN-04: calcVolumeRatio keeps the trailing-window contract and never r
   assert.equal(ratio, 2.29); // mean(100..2000) = 1050 -> 2400/1050
 
   // Degenerate inputs must degrade to 0 rather than NaN/Infinity.
-  assert.equal(candlesTest.calcVolumeRatio([], 100, 20), 0);
-  assert.equal(candlesTest.calcVolumeRatio([0, 0, 0], 100, 20), 0);
+  assert.equal(candlesTest.calcVolumeRatio([], 100, 20), null);
+  assert.equal(candlesTest.calcVolumeRatio([0, 0, 0], 100, 20), null);
   assert.equal(candlesTest.calcVolumeRatio(volumes, 0, 20), 0);
-  assert.equal(candlesTest.calcVolumeRatio(volumes, NaN, 20), 0);
-  assert.equal(candlesTest.calcVolumeRatio(null, 100, 20), 0);
+  assert.equal(candlesTest.calcVolumeRatio(volumes, NaN, 20), null);
+  assert.equal(candlesTest.calcVolumeRatio(null, 100, 20), null);
 });
 
 // ---------------------------------------------------------------------------

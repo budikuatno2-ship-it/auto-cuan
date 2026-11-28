@@ -36,7 +36,10 @@ const handler = require('../lib/admin-users-handler');
 const TARGET_ID = 'user-target-1';
 const CLIENT_HASH = 'a'.repeat(64);
 
-function fakeDb() {
+function fakeDb(opts) {
+  const adminRow = (opts && Object.prototype.hasOwnProperty.call(opts, 'adminRow'))
+    ? opts.adminRow
+    : { id: 'admin-1', username: 'budi', role: 'admin', is_approved: true, is_blocked: false, session_revoked_at: null };
   const state = { updates: [] };
   const db = {
     state,
@@ -45,8 +48,15 @@ function fakeDb() {
       return {
         select() {
           return {
-            eq() {
-              return { maybeSingle() { return Promise.resolve({ data: { id: TARGET_ID }, error: null }); } };
+            eq(col, val) {
+              return {
+                maybeSingle() {
+                  if (col === 'id' && val === 'admin-1') {
+                    return Promise.resolve({ data: adminRow, error: null });
+                  }
+                  return Promise.resolve({ data: { id: TARGET_ID }, error: null });
+                }
+              };
             }
           };
         },
@@ -108,8 +118,10 @@ async function resetPassword(t, newPasswordHash, username) {
 test('1. the stored credential is protected, not the raw client hash', async (t) => {
   const { res, db } = await resetPassword(t, CLIENT_HASH);
   assert.strictEqual(res.statusCode, 200, 'a valid reset must still succeed');
-  assert.strictEqual(db.updates.length, 1);
-  const stored = db.updates[0].patch.password_hash;
+  const pwUpdates = db.updates.filter((u) => u.patch && Object.prototype.hasOwnProperty.call(u.patch, 'password_hash'));
+  assert.strictEqual(pwUpdates.length, 1);
+  assert.ok(db.updates.some((u) => u.patch && Object.prototype.hasOwnProperty.call(u.patch, 'session_revoked_at')), 'password reset also revokes existing sessions');
+  const stored = pwUpdates[0].patch.password_hash;
   assert.notStrictEqual(
     stored, CLIENT_HASH,
     'the raw client hash must never be what lands in the row — a database value must not be replayable as a login hash'
@@ -173,4 +185,28 @@ test('8. resetting the budi account is still refused (unchanged)', async (t) => 
   const { res, db } = await resetPassword(t, CLIENT_HASH, 'budi');
   assert.strictEqual(res.statusCode, 400);
   assert.strictEqual(db.updates.length, 0);
+});
+
+test('9. blocked, unapproved, downgraded, or revoked admin actor is rejected fail-closed', async (t) => {
+  const badActors = [
+    { id: 'admin-1', username: 'budi', role: 'admin', is_approved: true, is_blocked: true, session_revoked_at: null },
+    { id: 'admin-1', username: 'budi', role: 'admin', is_approved: false, is_blocked: false, session_revoked_at: null },
+    { id: 'admin-1', username: 'budi', role: 'member', is_approved: true, is_blocked: false, session_revoked_at: null },
+    { id: 'admin-1', username: 'budi', role: 'admin', is_approved: true, is_blocked: false, session_revoked_at: '2099-01-01T00:00:00Z' },
+    null
+  ];
+  for (const adminRow of badActors) {
+    withEnv(t);
+    currentDb = fakeDb({ adminRow });
+    const token = createSessionToken({ userId: 'admin-1', username: 'budi', isAdmin: true });
+    const req = {
+      method: 'POST',
+      headers: { cookie: SESSION_COOKIE_NAME + '=' + token },
+      body: { action: 'reset_password', username: 'someuser', newPasswordHash: CLIENT_HASH }
+    };
+    const res = fakeRes();
+    await handler(req, res);
+    assert.ok(res.state.statusCode === 401 || res.state.statusCode === 403, 'inactive/revoked/demoted admin must fail closed');
+    assert.strictEqual(currentDb.state.updates.length, 0, 'rejected admin must never mutate DB');
+  }
 });

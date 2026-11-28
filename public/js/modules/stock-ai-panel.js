@@ -131,16 +131,24 @@
   function renderFactsTab() {
     const ctx = state.context;
     const mx = ctx && ctx.matrix;
+    const cs = ctx && ctx.candleSource;
+    const cacheBanner = (cs && cs.availabilityStatus === 'CACHED_HISTORICAL')
+      ? '<div class="ac-disclosure-bar" data-testid="ai-cached-historical-banner"><strong>Arsip Cache Historis (' + esc(ctx.tf || state.tf) + '):</strong> Feed intraday live tidak aktif; menampilkan cache historis ' + esc(cs.lastBarTime || '-') + ' tanpa simulasi bar baru.</div>'
+      : '';
     if (!mx) {
-      return '<div style="color:var(--ac-ink-2);">Data historis untuk ' + esc(state.ticker) + ' belum mencukupi untuk menghitung Lembar Fakta &amp; Fibonacci.</div>';
+      if (ctx && ctx.matrixFallbackReason) {
+        return cacheBanner + '<div class="ac-disclosure-bar" data-testid="ai-intraday-unavailable-banner"><strong>Matriks Intraday ' + esc(ctx.tf || state.tf) + ' Tidak Tersedia:</strong> ' + esc(ctx.matrixNote || 'Data candle intraday belum mencukupi/tidak tersedia dan tidak disubstitusi oleh data 1D.') + '</div>';
+      }
+      return cacheBanner + '<div style="color:var(--ac-ink-2);">Data historis untuk ' + esc(state.ticker) + ' belum mencukupi untuk menghitung Lembar Fakta &amp; Fibonacci.</div>';
     }
     const fund = ctx.fundamentals?.values || {};
     const extra = ctx.fundamentals?.extra || {};
     const m = mx.metrics || {};
-    const fmtMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfInt.format(Math.round(Number(v))) + suffix) : '-';
-    const fmtDecMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfDec.format(Number(v)) + suffix) : '-';
+    const fmtMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfInt.format(Math.round(Number(v))) + suffix) : '—';
+    const fmtDecMetric = (v, suffix = '') => (v != null && Number.isFinite(Number(v))) ? (nfDec.format(Number(v)) + suffix) : '—';
 
     return (
+      cacheBanner +
       '<div class="ac-facts-grid">' +
         '<div class="ac-fact-card"><span class="ac-fact-label">Penutupan (' + esc(mx.as_of) + ')</span><strong class="ac-fact-val">' + fmtRp(mx.last) + '</strong></div>' +
         '<div class="ac-fact-card"><span class="ac-fact-label">Papan / Sektor</span><strong class="ac-fact-val">' + esc(ctx.board || '-') + ' · ' + esc(extra.sector || '-') + '</strong></div>' +
@@ -185,8 +193,16 @@
   function renderAiAndByokTab() {
     const byok = state.byok || {};
     const draft = state.byokDraft;
+    const ctx = state.context || {};
+    const cs = ctx.candleSource || null;
+    const feedBanner = (cs && cs.availabilityStatus === 'CACHED_HISTORICAL')
+      ? '<div class="ac-disclosure-bar" style="margin-bottom:8px;"><strong>Sumber Intraday: Arsip Cache Historis (' + esc(ctx.tf || state.tf) + ')</strong> · Bukan feed live.</div>'
+      : (ctx.matrixFallbackReason
+        ? '<div class="ac-disclosure-bar" style="margin-bottom:8px;"><strong>Catatan Timeframe ' + esc(ctx.tf || state.tf) + ':</strong> Matriks intraday tidak tersedia; analisis tidak memakai data 1D sebagai substitusi intraday.</div>'
+        : '');
     return (
       '<div>' +
+        feedBanner +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="aiQuickQuantBtn">Ringkasan Kuantitatif Lokal</button>' +
