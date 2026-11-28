@@ -33,7 +33,7 @@
     { id: 'langganan', title: 'Langganan VIP', group: 'Akun & Dukungan', legacyHref: '/dashboard', readyInShell: true },
     { id: 'bantuan', title: 'Pusat Bantuan', group: 'Akun & Dukungan', legacyHref: '/bantuan-publik', readyInShell: true },
     { id: 'pattern-radar', title: 'Pattern Radar', group: 'Administrasi', adminOnly: true, legacyHref: '/pattern-radar', readyInShell: true },
-    { id: 'admin-console', title: 'Konsol Admin', group: 'Administrasi', adminOnly: true, legacyHref: '/admin-console', readyInShell: false }
+    { id: 'admin-console', title: 'Konsol Admin', group: 'Administrasi', adminOnly: true, legacyHref: '/admin-console', readyInShell: true }
   ];
 
   const state = {
@@ -626,6 +626,12 @@
       await root.ACAccountSubscriptionNotes.renderLangganan(viewEl, state, navigate);
     } else if (state.route === 'pusat-akun' && root.ACAccountSubscriptionNotes?.renderPusatAkun) {
       await root.ACAccountSubscriptionNotes.renderPusatAkun(viewEl, state, navigate);
+    } else if (state.route === 'admin-console' && root.ACAdminConsoleWorkspace?.render) {
+      if (!state.user?.isAdmin) {
+        viewEl.innerHTML = '<section class="ac-panel"><h1>Akses Ditolak (403)</h1><p>Konsol Admin hanya dapat diakses oleh Administrator aktif.</p></section>';
+      } else {
+        await root.ACAdminConsoleWorkspace.render(viewEl, state);
+      }
     } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
       viewEl.innerHTML = renderAccountView();
     } else if (state.route === 'bantuan') {
