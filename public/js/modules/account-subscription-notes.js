@@ -21,7 +21,17 @@
     drawerNote: null,
     drawerForm: null,
     noteBanner: null,
-    noteError: null
+    noteError: null,
+    selectedPlan: 'PREMIUM_3_MONTHS',
+    voucherCode: '',
+    simOutcome: 'pending',
+    paymentTermsAccepted: true,
+    quoteResult: null,
+    quotePlanCode: null,
+    quoteVoucherCode: null,
+    quoteError: null,
+    subBanner: null,
+    subError: null
   };
 
   async function renderPusatAkun(container, appState, navigate) {
@@ -626,5 +636,226 @@
     });
   }
 
-  root.ACAccountSubscriptionNotes = { renderPusatAkun, renderCatatanAdmin };
+  function fmtRp(v) {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    return 'Rp ' + nfInt.format(Math.round(Number(v)));
+  }
+
+  async function renderLangganan(container, appState) {
+    container.innerHTML =
+      '<div class="ac-editorial-head"><div><h1>Langganan &amp; Paket Akses</h1><p class="ac-editorial-sub">Memuat katalog paket, status keanggotaan aktif, dan validator kupon server-side...</p></div></div>';
+
+    const res = await fetch('/api/workspace/subscription');
+    if (!res.ok) {
+      container.innerHTML = '<section class="ac-panel"><h1>Langganan</h1><p>Gagal memuat (' + res.status + ').</p></section>';
+      return;
+    }
+
+    const d = await res.json();
+    const plans = Array.isArray(d.plans) ? d.plans : [];
+    const promos = Array.isArray(d.availablePromos) ? d.availablePromos : [];
+    const checkouts = Array.isArray(d.checkouts) ? d.checkouts : [];
+    const sub = d.subscription || {};
+    const selPlan = plans.find((p) => p.code === ui.selectedPlan) || plans[2] || plans[0] || {};
+    const qPreview = ui.quoteResult && ui.quotePlanCode === selPlan.code && ui.quoteVoucherCode === ui.voucherCode
+      ? ui.quoteResult
+      : null;
+    const isDevTransport = d.paymentTransport !== 'supabase';
+
+    container.innerHTML =
+      '<div data-testid="module-langganan">' +
+        '<div class="ac-editorial-head">' +
+          '<div><h1>Langganan, Checkout &amp; Kupon</h1><p class="ac-editorial-sub">Peningkatan paket PRO/VIP, perlindungan Lifetime permanen, dan penukaran kupon atomik server-side.</p></div>' +
+          '<span class="ac-pill ' + (sub.lifetimeProtected ? 'ac-pill-brand' : 'ac-pill-info') + '">' +
+            (sub.lifetimeProtected ? 'VIP LIFETIME TERLINDUNGI' : ('Tier Aktif: ' + esc(sub.effectiveTier || sub.tier || 'FREE'))) +
+          '</span>' +
+        '</div>' +
+
+        (isDevTransport
+          ? '<div class="ac-banner-warn" style="margin-bottom:12px;">Mode Transportasi Uji Terisolasi (Lokal): pembuktian alur invoice, penguncian kupon, dan pelestarian Lifetime berjalan terisolasi tanpa tagihan pembayaran produksi.</div>'
+          : '') +
+
+        (ui.subBanner ? '<div class="ac-banner-warn" data-testid="sub-banner" style="margin-bottom:12px;border-color:var(--ac-up);">' + esc(ui.subBanner) + '</div>' : '') +
+        (ui.subError ? '<div class="ac-banner-warn" data-testid="sub-error" style="margin-bottom:12px;border-color:var(--ac-down);color:var(--ac-down);">' + esc(ui.subError) + '</div>' : '') +
+
+        '<section class="ac-panel" style="margin-bottom:14px;">' +
+          '<div class="ac-panel-head"><h2>Status Keanggotaan Saat Ini</h2><span class="ac-pill ac-pill-ok">' + esc(sub.status || 'ACTIVE') + '</span></div>' +
+          '<div style="display:flex;gap:18px;flex-wrap:wrap;font-size:0.86rem;">' +
+            '<div>Paket Aktif: <strong>' + esc(sub.activePlanCode || 'FREE') + '</strong></div>' +
+            '<div>Tier Efektif: <strong>' + esc(sub.effectiveTier || 'FREE') + '</strong></div>' +
+            '<div>Lifetime: <strong>' + (sub.lifetimeProtected ? 'Aktif Permanen (Tidak Dapat Ditimpa/Downgrade)' : 'Tidak') + '</strong></div>' +
+            (sub.expiresAt ? '<div>Berlaku s.d.: <strong>' + esc(String(sub.expiresAt).slice(0, 10)) + '</strong></div>' : '') +
+          '</div>' +
+        '</section>' +
+
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:16px;">' +
+          plans.map((p) =>
+            '<section class="ac-panel" style="' + (selPlan.code === p.code ? 'border-color:var(--ac-brand);' : '') + '" data-testid="plan-card-' + esc(p.code) + '">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;"><strong>' + esc(p.name) + '</strong><span class="ac-pill ac-pill-brand">' + esc(p.badge) + '</span></div>' +
+              '<div class="ac-num" style="font-size:1.15rem;font-weight:700;">' + fmtRp(p.promoPriceIdr) + '</div>' +
+              '<div class="ac-num" style="font-size:0.78rem;color:var(--ac-ink-3);text-decoration:line-through;">' + fmtRp(p.normalPriceIdr) + '</div>' +
+              '<div style="margin-top:8px;font-size:0.78rem;color:var(--ac-ink-2);">Akses Tier: <strong>' + esc(p.tier) + '</strong></div>' +
+              '<button type="button" class="ac-btn ' + (selPlan.code === p.code ? 'ac-btn-primary' : 'ac-btn-ghost') + ' ac-btn-sm" style="margin-top:10px;width:100%;" data-sub-pick="' + esc(p.code) + '">' + (selPlan.code === p.code ? 'Dipilih' : 'Pilih Paket Ini') + '</button>' +
+            '</section>'
+          ).join('') +
+        '</div>' +
+
+        (promos.length
+          ? '<section class="ac-panel" style="margin-bottom:14px;"><div class="ac-panel-head"><h2>Promo &amp; Kupon Tersedia</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              promos.map((pr) =>
+                '<button type="button" class="ac-promo-chip" data-sub-promo="' + esc(pr.code) + '" data-sub-scope="' + esc(pr.planScope || 'ALL') + '">' +
+                  '<strong>' + esc(pr.code) + '</strong> · ' + esc(pr.label) + (pr.remaining != null ? ' (Sisa ' + pr.remaining + ')' : '') +
+                '</button>'
+              ).join('') +
+            '</div></section>'
+          : '') +
+
+        '<div class="ac-split-55-45">' +
+          '<section class="ac-panel">' +
+            '<h2>Checkout &amp; Penukaran Kupon</h2>' +
+            '<form id="subCheckoutForm" style="display:flex;flex-direction:column;gap:10px;">' +
+              '<div class="ac-field"><label for="coPlanSel">Paket Dipilih</label><select class="ac-input" id="coPlanSel">' +
+                plans.map((p) => '<option value="' + esc(p.code) + '"' + (selPlan.code === p.code ? ' selected' : '') + '>' + esc(p.name) + ' (' + fmtRp(p.promoPriceIdr) + ')</option>').join('') +
+              '</select></div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">' +
+                '<div class="ac-field" style="flex:1 1 180px;margin:0;"><label for="coVoucher">Kode Kupon</label><input class="ac-input" id="coVoucher" value="' + esc(ui.voucherCode || '') + '" placeholder="Opsional (mis. HEMAT20)"></div>' +
+                '<button type="button" class="ac-btn ac-btn-ghost" id="coApplyVoucherBtn">Cek Kupon</button>' +
+              '</div>' +
+              (qPreview
+                ? '<div style="padding:10px;border:1px solid var(--ac-up);border-radius:var(--r-sm);font-size:0.84rem;" data-testid="co-quote-box">' +
+                    '<div>Kupon Valid: <strong>' + esc(qPreview.coupon?.code || ui.voucherCode) + '</strong> (' + esc(qPreview.coupon?.label || '') + ')</div>' +
+                    '<div>Harga Awal: <s>' + fmtRp(qPreview.basePriceIdr) + '</s> · Potongan: <strong>-' + fmtRp(qPreview.discountAmountIdr) + '</strong> · Total Server: <strong>' + fmtRp(qPreview.finalPriceIdr) + '</strong></div>' +
+                  '</div>'
+                : (ui.quoteError
+                  ? '<div style="padding:10px;border:1px solid var(--ac-down);color:var(--ac-down);border-radius:var(--r-sm);font-size:0.84rem;" data-testid="co-quote-error">' + esc(ui.quoteError) + '</div>'
+                  : '')) +
+              (isDevTransport
+                ? '<div class="ac-field"><label for="coOutcome">Outcome Uji Terisolasi</label><select class="ac-input" id="coOutcome">' +
+                    ['pending', 'approved', 'failed', 'expired'].map((st) => '<option value="' + st + '"' + (ui.simOutcome === st ? ' selected' : '') + '>' + st.toUpperCase() + '</option>').join('') +
+                  '</select></div>'
+                : '') +
+              '<label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;"><input type="checkbox" id="coTermsAccept"' + (ui.paymentTermsAccepted ? ' checked' : '') + '> Saya menyetujui ketentuan pembayaran &amp; layanan versi ' + esc(d.termsVersion || '2026-08-16-v1') + '</label>' +
+              '<button type="submit" class="ac-btn ac-btn-primary" id="coSubmitBtn">Buat Invoice Langganan</button>' +
+            '</form>' +
+          '</section>' +
+          '<section class="ac-panel">' +
+            '<div class="ac-panel-head"><h2>Riwayat Tagihan</h2><span class="ac-pill ac-pill-neutral">' + checkouts.length + ' Invoice</span></div>' +
+            (checkouts.length
+              ? '<div class="ac-data-grid-wrap"><table class="ac-data-grid is-compact" data-testid="sub-checkout-history"><thead><tr><th>Referensi</th><th>Paket &amp; Kupon</th><th class="ac-num">Total</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
+                  checkouts.map((c) => {
+                    const snapTxt = c.couponSnapshot
+                      ? esc(c.couponSnapshot.code) + ' (-' + fmtRp(c.couponSnapshot.discountAmountIdr) + ')'
+                      : (c.voucherCode ? esc(c.voucherCode) : 'Tanpa kupon');
+                    const pillCls = c.status === 'approved' ? 'ac-pill-ok' : (['failed', 'cancelled', 'expired'].includes(c.status) ? 'ac-pill-bad' : 'ac-pill-warn');
+                    const actionsHtml = c.status === 'pending'
+                      ? '<div style="display:flex;gap:4px;"><button type="button" class="ac-btn ac-btn-primary ac-btn-sm" data-co-settle="' + esc(c.reference) + '">Selesaikan</button><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-co-cancel="' + esc(c.reference) + '">Batalkan</button></div>'
+                      : (['failed', 'expired', 'cancelled'].includes(c.status)
+                        ? '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-co-retry="' + esc(c.reference) + '">Coba Lagi</button>'
+                        : '<span style="font-size:0.75rem;color:var(--ac-ink-3);">Selesai</span>');
+                    return '<tr><td style="font-family:var(--ac-font-mono);font-size:0.76rem;">' + esc(c.reference) + '</td><td><strong>' + esc(c.planName) + '</strong><div style="font-size:0.74rem;color:var(--ac-ink-3);">' + snapTxt + '</div></td><td class="ac-num">' + fmtRp(c.finalPriceIdr) + '</td><td><span class="ac-pill ' + pillCls + '">' + esc(c.status) + '</span></td><td>' + actionsHtml + '</td></tr>';
+                  }).join('') +
+                '</tbody></table></div>'
+              : '<p style="color:var(--ac-ink-2);">Belum ada riwayat invoice pada akun ini.</p>') +
+          '</section>' +
+        '</div>' +
+      '</div>';
+
+    const rerenderSub = () => renderLangganan(container, appState);
+    async function quoteCurrentVoucher() {
+      ui.subBanner = null;
+      ui.subError = null;
+      ui.quoteError = null;
+      ui.voucherCode = (container.querySelector('#coVoucher')?.value || '').trim().toUpperCase();
+      if (!ui.voucherCode) {
+        ui.quoteResult = null;
+        ui.quoteError = 'Masukkan kode kupon sebelum memeriksa potongan.';
+        rerenderSub();
+        return;
+      }
+      const qr = await fetch('/api/workspace/voucher/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planCode: selPlan.code, voucherCode: ui.voucherCode })
+      });
+      const qData = await qr.json().catch(() => ({}));
+      if (!qr.ok) {
+        ui.quoteResult = null;
+        ui.quoteError = qData.message || qData.error || 'Kode kupon ditolak.';
+      } else {
+        ui.quoteResult = qData;
+        ui.quotePlanCode = selPlan.code;
+        ui.quoteVoucherCode = ui.voucherCode;
+      }
+      rerenderSub();
+    }
+
+    container.querySelectorAll('[data-sub-pick]').forEach((b) => b.addEventListener('click', () => { ui.selectedPlan = b.getAttribute('data-sub-pick'); ui.quoteResult = null; ui.quoteError = null; rerenderSub(); }));
+    container.querySelectorAll('[data-sub-promo]').forEach((b) => b.addEventListener('click', () => {
+      const sc = b.getAttribute('data-sub-scope');
+      if (sc && sc !== 'ALL') ui.selectedPlan = sc;
+      ui.voucherCode = b.getAttribute('data-sub-promo');
+      const inp = container.querySelector('#coVoucher');
+      if (inp) inp.value = ui.voucherCode;
+      quoteCurrentVoucher();
+    }));
+    container.querySelector('#coPlanSel')?.addEventListener('change', (e) => { ui.selectedPlan = e.target.value; ui.quoteResult = null; ui.quoteError = null; rerenderSub(); });
+    container.querySelector('#coTermsAccept')?.addEventListener('change', (e) => { ui.paymentTermsAccepted = Boolean(e.target.checked); });
+    container.querySelector('#coApplyVoucherBtn')?.addEventListener('click', quoteCurrentVoucher);
+    container.querySelector('#subCheckoutForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      ui.subBanner = null;
+      ui.subError = null;
+      ui.voucherCode = (container.querySelector('#coVoucher')?.value || '').trim().toUpperCase();
+      ui.simOutcome = container.querySelector('#coOutcome')?.value || 'pending';
+      ui.paymentTermsAccepted = Boolean(container.querySelector('#coTermsAccept')?.checked);
+      const idemKey = 'co-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6);
+      const resCo = await fetch('/api/workspace/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          planCode: selPlan.code,
+          voucherCode: ui.voucherCode,
+          simOutcome: ui.simOutcome,
+          paymentTermsAccepted: ui.paymentTermsAccepted,
+          termsVersion: d.termsVersion || '2026-08-16-v1',
+          idempotencyKey: idemKey
+        })
+      });
+      const out = await resCo.json().catch(() => ({}));
+      if (!resCo.ok) ui.subError = out.message || out.error || 'Checkout ditolak.';
+      else {
+        ui.quoteResult = null;
+        ui.quoteError = null;
+        ui.subBanner = 'Invoice ' + out.checkout.reference + ' dibuat dengan status ' + out.checkout.status + '.';
+      }
+      rerenderSub();
+    });
+    container.querySelectorAll('[data-co-cancel]').forEach((b) => b.addEventListener('click', async () => {
+      const ref = b.getAttribute('data-co-cancel');
+      const resC = await fetch('/api/workspace/checkout/' + encodeURIComponent(ref) + '/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const out = await resC.json().catch(() => ({}));
+      ui.subBanner = resC.ok ? 'Invoice ' + ref + ' dibatalkan' + (out.quotaReleased ? ' dan reservasi kupon dilepaskan.' : '.') : null;
+      ui.subError = !resC.ok ? (out.message || 'Gagal membatalkan invoice.') : null;
+      rerenderSub();
+    }));
+    container.querySelectorAll('[data-co-settle]').forEach((b) => b.addEventListener('click', async () => {
+      const ref = b.getAttribute('data-co-settle');
+      const resS = await fetch('/api/workspace/checkout/' + encodeURIComponent(ref) + '/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ simOutcome: 'approved' }) });
+      const out = await resS.json().catch(() => ({}));
+      ui.subBanner = resS.ok ? 'Invoice ' + ref + ' diselesaikan dan paket diperbarui.' : null;
+      ui.subError = !resS.ok ? (out.message || 'Gagal menyelesaikan invoice.') : null;
+      rerenderSub();
+    }));
+    container.querySelectorAll('[data-co-retry]').forEach((b) => b.addEventListener('click', async () => {
+      const ref = b.getAttribute('data-co-retry');
+      const resR = await fetch('/api/workspace/checkout/' + encodeURIComponent(ref) + '/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ simOutcome: 'approved' }) });
+      const out = await resR.json().catch(() => ({}));
+      ui.subBanner = resR.ok ? 'Percobaan ulang membuat invoice ' + out.checkout.reference + ' (' + out.checkout.status + ').' : null;
+      ui.subError = !resR.ok ? (out.message || 'Percobaan ulang ditolak.') : null;
+      rerenderSub();
+    }));
+  }
+
+  root.ACAccountSubscriptionNotes = { renderPusatAkun, renderCatatanAdmin, renderLangganan };
+  root.ACAccountSubNotes = root.ACAccountSubscriptionNotes;
 })(window);

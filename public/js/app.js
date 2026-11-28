@@ -622,6 +622,8 @@
       await root.ACTrackRecordMoney.renderKelolaKeuangan(viewEl, state, navigate);
     } else if (state.route === 'catatan-admin' && root.ACAccountSubscriptionNotes?.renderCatatanAdmin) {
       await root.ACAccountSubscriptionNotes.renderCatatanAdmin(viewEl, state, navigate, setTicker);
+    } else if (state.route === 'langganan' && root.ACAccountSubscriptionNotes?.renderLangganan) {
+      await root.ACAccountSubscriptionNotes.renderLangganan(viewEl, state, navigate);
     } else if (state.route === 'pusat-akun' && root.ACAccountSubscriptionNotes?.renderPusatAkun) {
       await root.ACAccountSubscriptionNotes.renderPusatAkun(viewEl, state, navigate);
     } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
