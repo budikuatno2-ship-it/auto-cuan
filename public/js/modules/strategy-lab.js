@@ -52,8 +52,15 @@
 
   let equityChartInst = null;
 
-  function renderEquityChart(canvasEl, simPayload, benchmarkCandles) {
-    if (!canvasEl || typeof root.echarts === 'undefined') return;
+  async function renderEquityChart(canvasEl, simPayload, benchmarkCandles) {
+    if (!canvasEl) return;
+    if (typeof root.echarts === 'undefined' && root.ACVendorLoader?.loadECharts) {
+      try { await root.ACVendorLoader.loadECharts(); } catch (_) {}
+    }
+    if (typeof root.echarts === 'undefined') {
+      canvasEl.innerHTML = '<p style="padding:18px; color:var(--ac-ink-3);">Grafik kurva ekuitas tidak tersedia karena pustaka ECharts gagal dimuat.</p>';
+      return;
+    }
     const curveSource = simPayload?.chainedOos?.equityCurve?.length
       ? simPayload.chainedOos.equityCurve
       : (simPayload?.outOfSample?.equityCurve?.length
@@ -139,10 +146,16 @@
       }, 12000);
       worker.onmessage = (ev) => {
         if (settled) return;
+        const msg = ev && ev.data ? ev.data : {};
+        if (msg.type === 'PROGRESS') return;
         settled = true;
         clearTimeout(timer);
         try { worker.terminate(); } catch (_) {}
-        resolve(ev.data?.result || null);
+        if (msg.type === 'ERROR' || msg.type === 'CANCELLED') {
+          resolve(null);
+          return;
+        }
+        resolve(msg.result || null);
       };
       worker.onerror = () => {
         if (settled) return;
@@ -151,7 +164,7 @@
         try { worker.terminate(); } catch (_) {}
         resolve(null);
       };
-      worker.postMessage({ type: 'RUN_VALIDATION_SUITE', candles, params });
+      worker.postMessage({ type: 'RUN', runId: 'sl-' + Date.now(), candles, params });
     });
   }
 
@@ -393,7 +406,7 @@
 
     const chartDiv = container.querySelector('#slEquityChart');
     if (chartDiv && res?.ok) {
-      renderEquityChart(chartDiv, res, ctx?.benchmark?.candles || []);
+      await renderEquityChart(chartDiv, res, ctx?.benchmark?.candles || []);
     }
 
     container.querySelector('#slTicker')?.addEventListener('change', (e) => {

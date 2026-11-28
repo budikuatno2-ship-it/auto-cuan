@@ -16,14 +16,14 @@ self.onmessage = function (evt) {
     self.postMessage({ type: 'CANCELLED', runId: msg.runId || null });
     return;
   }
-  if (msg.type === 'RUN') {
+  if (msg.type === 'RUN' || msg.type === 'RUN_VALIDATION_SUITE') {
     activeCancelled = false;
     const t0 = Date.now();
     try {
       const candles = msg.candles || [];
       const params = {
         ...(msg.params || {}),
-        benchmarkCandles: msg.benchmarkCandles || [],
+        benchmarkCandles: msg.benchmarkCandles || (msg.params && msg.params.benchmarkCandles) || [],
         shouldCancel: () => activeCancelled
       };
       self.postMessage({ type: 'PROGRESS', runId: msg.runId || null, pct: 25, stage: 'VALIDATING_FEASIBILITY_AND_OHLCV' });
