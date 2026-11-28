@@ -5,6 +5,7 @@
   grid-template-columns: 216px minmax(0, 1fr);
   min-height: 100dvh;
   background: var(--ac-bg);
+  transition: grid-template-columns var(--dur-norm) var(--ease-editorial);
 }
 .ac-shell.is-collapsed {
   grid-template-columns: 58px minmax(0, 1fr);
@@ -95,9 +96,11 @@
   gap: 10px;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-editorial), color var(--dur-fast) var(--ease-editorial), transform var(--dur-instant) ease;
 }
 .ac-nav-item svg { flex-shrink: 0; }
 .ac-nav-item:hover { background: var(--ac-surface-hover); color: var(--ac-ink); }
+.ac-nav-item:active { transform: translate3d(0, 1px, 0); }
 .ac-nav-item[aria-current="page"] {
   background: var(--ac-brand-soft);
   color: var(--ac-brand);
@@ -189,8 +192,10 @@
   justify-content: center;
   gap: 6px;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-editorial), border-color var(--dur-fast) var(--ease-editorial), transform var(--dur-instant) ease;
 }
 .ac-icon-btn:hover { background: var(--ac-surface-hover); }
+.ac-icon-btn:active { transform: translate3d(0, 1px, 0); }
 
 .ac-role-select {
   min-height: 36px;

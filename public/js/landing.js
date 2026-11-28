@@ -50,22 +50,48 @@
     });
   }
 
-  // Mobile navigation drawer
+  // Mobile navigation drawer with gentle reveal
   const menuBtn = document.getElementById('lpMenuBtn');
   const drawer = document.getElementById('lpMobileDrawer');
+  function closeDrawer() {
+    if (!drawer || drawer.hidden) return;
+    drawer.classList.remove('is-open');
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+    setTimeout(() => { drawer.hidden = true; }, 170);
+  }
   if (menuBtn && drawer) {
     menuBtn.addEventListener('click', () => {
       const willOpen = drawer.hidden;
-      drawer.hidden = !willOpen;
-      menuBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen) {
+        drawer.hidden = false;
+        requestAnimationFrame(() => drawer.classList.add('is-open'));
+        menuBtn.setAttribute('aria-expanded', 'true');
+      } else {
+        closeDrawer();
+      }
     });
     drawer.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => {
-        drawer.hidden = true;
-        menuBtn.setAttribute('aria-expanded', 'false');
-      });
+      link.addEventListener('click', closeDrawer);
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !drawer.hidden) closeDrawer();
     });
   }
+
+  // Smooth exit transition toward standalone Auth or Support routes
+  function isReducedMotion() {
+    try { return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) { return false; }
+  }
+  document.querySelectorAll('a[href="/masuk"], a[href="/daftar"], a[href="/bantuan-publik"]').forEach((link) => {
+    link.addEventListener('click', (ev) => {
+      if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.shiftKey || isReducedMotion()) return;
+      const href = link.getAttribute('href');
+      if (!href) return;
+      ev.preventDefault();
+      document.body.classList.add('is-navigating');
+      setTimeout(() => { window.location.href = href; }, 110);
+    });
+  });
 
   if (window.ACIcons) window.ACIcons.hydrate(document);
 
@@ -79,16 +105,24 @@
   let bbcaLoaded = false;
   let sectorLoaded = false;
 
-  tabBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.getAttribute('data-desk-tab');
-      tabBtns.forEach((b) => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
-      Object.keys(panels).forEach((k) => {
-        if (panels[k]) panels[k].hidden = k !== target;
-      });
-      if (target === 'chart' && !bbcaLoaded) loadChartContext();
-      if (target === 'sector' && !sectorLoaded) loadSectorContext();
+  function activateDeskTab(target) {
+    tabBtns.forEach((b) => b.setAttribute('aria-selected', b.getAttribute('data-desk-tab') === target ? 'true' : 'false'));
+    Object.keys(panels).forEach((k) => {
+      const p = panels[k];
+      if (!p) return;
+      p.hidden = k !== target;
+      if (k === target && !isReducedMotion()) {
+        p.classList.remove('lp-panel-enter');
+        void p.offsetWidth;
+        p.classList.add('lp-panel-enter');
+      }
     });
+    if (target === 'chart' && !bbcaLoaded) loadChartContext('BBCA');
+    if (target === 'sector' && !sectorLoaded) loadSectorContext();
+  }
+
+  tabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => activateDeskTab(btn.getAttribute('data-desk-tab')));
   });
 
   let landingSnapshot = null;
@@ -96,8 +130,8 @@
   let currentHorizon = 'potensi_besok';
   const ledgerBody = document.getElementById('lpLedgerBody');
   const asOfPill = document.getElementById('deskAsOfPill');
-  const freshNote = document.getElementById('deskFreshnessNote');
   const dateDisclosure = document.getElementById('deskComponentDates');
+  const deskFootNote = document.getElementById('deskFootNote');
 
   function resolveHorizonRows(snapshot, horizonKey) {
     if (!snapshot) return [];
@@ -124,25 +158,36 @@
     const rows = resolveHorizonRows(landingSnapshot, horizonKey);
     const snapDate = landingSnapshot.trade_date || null;
     const snapDateLabel = fmtDateId(snapDate);
-    const eodLabel = eodCanonicalDate ? fmtDateId(eodCanonicalDate) : snapDateLabel;
-    const isSkewed = Boolean(eodCanonicalDate && snapDate && eodCanonicalDate > snapDate);
+    const eodDate = eodCanonicalDate || landingSnapshot.eod_candle_date || snapDate;
+    const eodLabel = eodDate ? fmtDateId(eodDate) : snapDateLabel;
+    const isSkewed = Boolean(eodDate && snapDate && eodDate > snapDate);
+    const isHistorical = Boolean(
+      isSkewed ||
+      landingSnapshot.is_historical_snapshot === true ||
+      landingSnapshot.is_eod_final === false ||
+      landingSnapshot.publication_status === 'BLOCKED' ||
+      landingSnapshot.publication_status === 'HISTORICAL_BEHIND_EOD'
+    );
     const hMeta = landingSnapshot.horizons && landingSnapshot.horizons[horizonKey] ? landingSnapshot.horizons[horizonKey] : null;
     const pubCount = hMeta && hMeta.published_count != null ? hMeta.published_count : rows.length;
     const uniCount = hMeta && hMeta.universe_count != null ? hMeta.universe_count : null;
 
-    if (asOfPill) asOfPill.textContent = 'Sesi EOD ' + snapDateLabel;
-    if (freshNote) {
-      freshNote.textContent = isSkewed
-        ? ('Snapshot Screener per ' + snapDateLabel + ' (Candle DB: ' + eodLabel + ')')
-        : (landingSnapshot.is_eod_final ? 'Final EOD ' + snapDateLabel : 'Data historis EOD');
+    if (asOfPill) {
+      asOfPill.textContent = isHistorical ? 'Arsip Historis' : 'EOD Final';
+      asOfPill.className = 'lp-badge ' + (isHistorical ? 'lp-badge-warn' : 'lp-badge-brand');
     }
     if (dateDisclosure) {
-      const uniText = uniCount != null ? (' | Lolos ' + nfInt.format(pubCount) + ' dari ' + nfInt.format(uniCount) + ' emiten') : '';
+      const uniText = uniCount != null ? (' · ' + nfInt.format(pubCount) + ' dari ' + nfInt.format(uniCount) + ' emiten') : '';
       dateDisclosure.innerHTML =
-        '<span>Snapshot: <strong>' + escapeHtml(snapDateLabel) +
-        '</strong> | Sesi Bursa Terbaru DB: <strong>' + escapeHtml(eodLabel) +
-        '</strong>' + escapeHtml(uniText) + '</span>' +
-        '<span>Bukan ajakan beli atau jual</span>';
+        '<span><strong>Snapshot Screener:</strong> ' + escapeHtml(snapDateLabel) +
+        ' &middot; <strong>Candle DB BEI:</strong> ' + escapeHtml(eodLabel) +
+        escapeHtml(uniText) + '</span>' +
+        '<span>' + (isHistorical ? 'Arsip historis: rencana beli, SL, dan TP1 dinonaktifkan' : 'Penutupan EOD BEI resmi, bukan rekomendasi beli/jual') + '</span>';
+    }
+    if (deskFootNote) {
+      deskFootNote.textContent = isHistorical
+        ? 'Data historis ditampilkan sebagai konteks; buka tab Chart Konteks untuk melihat harga penutupan terbaru.'
+        : 'Nilai rencana beli, Stop Loss, Target 1, dan R:R dibaca langsung dari snapshot EOD BEI resmi.';
     }
 
     if (!rows.length) {
@@ -157,22 +202,38 @@
       const chgText = row.change_pct != null && Number.isFinite(chg) ? ((chg >= 0 ? '+' : '') + nfDec.format(chg) + '%') : '-';
       const chgCls = Number.isFinite(chg) ? (chg >= 0 ? 'ac-pos' : 'ac-neg') : '';
 
+      const rowHistorical = isHistorical || row.plan_active === false || String(row.status || '').toUpperCase() === 'HISTORIS';
       const entryPlan = row.entry_high != null ? Number(row.entry_high) : (row.entry != null ? Number(row.entry) : null);
       const sl = row.sl != null ? Number(row.sl) : null;
       const tp1 = row.tp != null ? Number(row.tp) : (row.tp1 != null ? Number(row.tp1) : null);
       const rrVal = row.rr != null ? Number(row.rr) : null;
-      const rrLabel = row.rr != null && Number.isFinite(rrVal) ? ('1 : ' + nfDec.format(rrVal)) : '-';
-      const isFca = Number.isFinite(entryPlan) && entryPlan > 0 && entryPlan < 50;
-      const statusText = row.signal_age_label || row.status || 'EOD';
+      const rrLabel = !rowHistorical && row.rr != null && Number.isFinite(rrVal) ? ('1 : ' + nfDec.format(rrVal)) : '-';
+      const isFca = Number.isFinite(row.last_price) && Number(row.last_price) > 0 && Number(row.last_price) < 50;
       const rowCls = idx >= 3 ? ' class="lp-row-mob-extra"' : '';
+
+      const entryColHtml = rowHistorical
+        ? '<div>Historis</div><div class="lp-ticker-sub">Nonaktif</div>'
+        : ('<div>' + fmtRp(entryPlan) + '</div><div class="lp-ticker-sub">Beli maks</div>');
+      const slTpColHtml = rowHistorical
+        ? '<div>-</div><div class="lp-ticker-sub">Diarsipkan</div>'
+        : ('<div>SL ' + fmtRp(sl) + '</div><div class="lp-ticker-sub">TP1 ' + fmtRp(tp1) + '</div>');
+      const statusBadgeHtml = rowHistorical
+        ? '<span class="lp-badge lp-badge-neutral">Historis</span>'
+        : ('<span class="lp-badge lp-badge-warn">' + escapeHtml(row.signal_age_label || row.status || 'EOD') + '</span>');
+      const rrColHtml = rowHistorical
+        ? statusBadgeHtml
+        : ('<div><strong>' + rrLabel + '</strong></div><div style="margin-top:2px;">' + statusBadgeHtml + '</div>');
+      const actionBtnHtml = rowHistorical
+        ? ('<button type="button" class="lp-btn lp-btn-subtle lp-btn-sm" data-chart-preview="' + ticker + '">Lihat Chart</button>')
+        : ('<button type="button" class="lp-btn lp-btn-subtle lp-btn-sm" data-handoff-ticker="' + ticker + '" data-entry="' + (entryPlan || '') + '" data-sl="' + (sl || '') + '" data-tp="' + (tp1 || '') + '" data-fca="' + (isFca ? '1' : '0') + '">Uji Lot</button>');
 
       return '<tr' + rowCls + '>' +
         '<td><div class="lp-ticker-cell"><span class="lp-ticker-code">' + ticker + '</span><span class="lp-ticker-sub">' + setup + '</span></div></td>' +
         '<td class="ac-num"><div>' + fmtRp(row.last_price) + '</div><div class="lp-ticker-sub ' + chgCls + '">' + chgText + '</div></td>' +
-        '<td class="ac-num"><div>' + fmtRp(entryPlan) + '</div><div class="lp-ticker-sub">Beli maks</div></td>' +
-        '<td class="ac-num"><div>SL ' + fmtRp(sl) + '</div><div class="lp-ticker-sub">TP1 ' + fmtRp(tp1) + '</div></td>' +
-        '<td class="ac-num"><div><strong>' + rrLabel + '</strong></div><div style="margin-top:2px;"><span class="lp-badge lp-badge-warn">' + escapeHtml(statusText) + '</span></div></td>' +
-        '<td><button type="button" class="lp-btn lp-btn-subtle lp-btn-sm" data-handoff-ticker="' + ticker + '" data-entry="' + (entryPlan || '') + '" data-sl="' + (sl || '') + '" data-tp="' + (tp1 || '') + '" data-fca="' + (isFca ? '1' : '0') + '">Uji Lot</button></td>' +
+        '<td class="ac-num">' + entryColHtml + '</td>' +
+        '<td class="ac-num">' + slTpColHtml + '</td>' +
+        '<td class="ac-num">' + rrColHtml + '</td>' +
+        '<td>' + actionBtnHtml + '</td>' +
       '</tr>';
     }).join('');
 
@@ -191,6 +252,17 @@
         recalcSizing();
         const calcSec = document.getElementById('kalkulatorLot');
         if (calcSec) calcSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    ledgerBody.querySelectorAll('[data-chart-preview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tk = btn.getAttribute('data-chart-preview') || 'BBCA';
+        const calcTickerEl = document.getElementById('calcTicker');
+        if (calcTickerEl) calcTickerEl.value = tk;
+        bbcaLoaded = true;
+        activateDeskTab('chart');
+        loadChartContext(tk);
       });
     });
   }
@@ -218,14 +290,16 @@
     }
   });
 
-  // Load Chart Context SVG directly from /api/chart?ticker=BBCA
-  function loadChartContext() {
+  // Load Chart Context SVG directly from /api/chart?ticker=...
+  function loadChartContext(reqTicker) {
     bbcaLoaded = true;
+    const tk = String(reqTicker || 'BBCA').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'BBCA';
     const host = document.getElementById('lpChartSvgHost');
     const titleEl = document.getElementById('lpChartTitle');
     const asOfEl = document.getElementById('lpChartAsOf');
     const statsEl = document.getElementById('lpChartStats');
-    fetch('/api/chart?ticker=BBCA')
+    const chartUrl = tk === 'BBCA' ? '/api/chart?ticker=BBCA' : ('/api/chart?ticker=' + encodeURIComponent(tk));
+    fetch(chartUrl)
       .then((r) => r.json())
       .then((data) => {
         if (!data || !data.success || !Array.isArray(data.candles) || !data.candles.length || !host) {

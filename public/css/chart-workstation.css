@@ -104,7 +104,9 @@ body.ac-route-chart .ac-workspace {
   justify-content: center;
   gap: 4px;
   white-space: nowrap;
+  transition: background-color 140ms var(--ease-editorial), color 140ms var(--ease-editorial), border-color 140ms var(--ease-editorial), transform 90ms ease;
 }
+.ac-cw-btn:active:not(:disabled) { transform: translate3d(0, 1px, 0); }
 
 .ac-cw-btn:hover {
   background: var(--ac-surface);

@@ -1,5 +1,28 @@
-/* Auto Cuan Landing Stylesheet (Route-Scoped, Desktop + Mobile <= 3400px Reflow).
-   Supports both Winner "/" (Asymmetric Chart-First Desk) and Comparative "/alt-a" (Centered Broadsheet). */
+/* Auto Cuan Landing Stylesheet (Route-Scoped, Desktop + Mobile <= 3400px Reflow + Subtle Motion). */
+
+@keyframes lpPanelEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lp-page {
+  transition: opacity 120ms var(--ease-editorial);
+}
+.lp-page > main {
+  animation: lpPanelEnter 190ms var(--ease-editorial) both;
+}
+.lp-page.is-navigating {
+  opacity: 0.72;
+}
+.lp-panel-enter {
+  animation: lpPanelEnter 190ms var(--ease-editorial) both;
+}
 
 .lp-nav-wrap {
   position: sticky;
@@ -107,6 +130,13 @@
   flex-direction: column;
   gap: 8px;
   border-top: 1px solid var(--ac-border-hairline);
+  opacity: 0;
+  transform: translate3d(0, -8px, 0);
+  transition: opacity 180ms var(--ease-editorial), transform 180ms var(--ease-editorial);
+}
+.lp-drawer.is-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 .lp-drawer a {
   padding: 12px 14px;
@@ -118,6 +148,11 @@
   text-decoration: none;
   font-weight: 600;
   border: 1px solid var(--ac-border-hairline);
+  transition: background-color var(--dur-fast) var(--ease-editorial), border-color var(--dur-fast) var(--ease-editorial);
+}
+.lp-drawer a:hover {
+  background: var(--ac-surface-hover);
+  border-color: var(--ac-border-strong);
 }
 
 .lp-container {
@@ -228,7 +263,10 @@
   font-size: var(--ac-fs-sm);
   font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-editorial), color var(--dur-fast) var(--ease-editorial), box-shadow var(--dur-fast) var(--ease-editorial), transform var(--dur-instant) ease;
 }
+.lp-tab:hover { color: var(--ac-ink); }
+.lp-tab:active { transform: translate3d(0, 1px, 0); }
 .lp-tab[aria-selected="true"] {
   background: var(--ac-surface);
   color: var(--ac-ink);
@@ -262,7 +300,10 @@
   font-size: var(--ac-fs-sm);
   font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-editorial), border-color var(--dur-fast) var(--ease-editorial), color var(--dur-fast) var(--ease-editorial), transform var(--dur-instant) ease;
 }
+.lp-pill:hover { border-color: var(--ac-border-strong); color: var(--ac-ink); }
+.lp-pill:active { transform: translate3d(0, 1px, 0); }
 .lp-pill[aria-pressed="true"] {
   background: var(--ac-brand-soft);
   border-color: var(--ac-brand);

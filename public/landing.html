@@ -7,9 +7,10 @@
   <title>Auto Cuan: Analisis Saham Bursa Efek Indonesia dan Disiplin Risiko</title>
   <link rel="stylesheet" href="/fonts/ac-fonts.css">
   <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/motion.css">
   <link rel="stylesheet" href="/css/landing.css">
 </head>
-<body>
+<body class="lp-page">
   <a class="ac-skip-link" href="#mainContent">Lewati ke konten utama</a>
 
   <header class="lp-nav-wrap">
@@ -84,7 +85,6 @@
                 <button type="button" class="lp-pill" aria-pressed="false" data-horizon="short_swing">Short Swing (3-10H)</button>
                 <button type="button" class="lp-pill" aria-pressed="false" data-horizon="swing">Swing (7-30H)</button>
               </div>
-              <span class="lp-badge lp-badge-warn" id="deskFreshnessNote">Data historis EOD</span>
             </div>
 
             <div class="lp-desk-disclosure" id="deskComponentDates">
@@ -110,7 +110,7 @@
             </div>
 
             <div class="lp-desk-foot">
-              <span>Nilai rencana beli, Stop Loss, Target 1, dan R:R dibaca langsung dari snapshot EOD produksi tanpa fabrikasi.</span>
+              <span id="deskFootNote">Data bersumber langsung dari snapshot EOD BEI resmi tanpa fabrikasi.</span>
               <span>Harga penutupan akhir hari (EOD), bukan kuotasi real-time.</span>
             </div>
           </div>

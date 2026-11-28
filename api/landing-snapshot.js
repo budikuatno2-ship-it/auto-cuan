@@ -57,9 +57,45 @@ function pickRow(r, fallbackHorizonLabel) {
   };
 }
 
-function buildThreeHorizonLanding(threeDoc) {
+function resolveDataFile(root, relName) {
+  const dirs = [];
+  if (process.env.AUTO_CUAN_DATA_DIR) dirs.push(process.env.AUTO_CUAN_DATA_DIR);
+  dirs.push(path.join(root, 'data'));
+  for (const dir of dirs) {
+    try {
+      const cand = path.join(dir, relName);
+      if (fs.existsSync(cand)) return cand;
+    } catch (_) {}
+  }
+  return path.join(root, 'data', relName);
+}
+
+function resolveCanonicalEodDate() {
+  try {
+    const src = require('../lib/canonical-daily-history-source');
+    if (src && typeof src.readLatestTradeDate === 'function') {
+      const d = src.readLatestTradeDate();
+      if (d) return String(d).slice(0, 10);
+    }
+  } catch (_) {}
+  try {
+    const store = require('../lib/financial-fundamentals-adapter');
+    const h = store && typeof store.openStoreReadOnly === 'function' ? store.openStoreReadOnly() : null;
+    if (h && h.db) {
+      const r = h.db.prepare("SELECT MAX(substr(row_key, -10)) AS d FROM market_rows WHERE table_name = 'stock_daily_history'").get();
+      if (r && r.d && /^\d{4}-\d{2}-\d{2}$/.test(r.d)) return r.d;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function buildThreeHorizonLanding(threeDoc, top5Doc, eodCandleDate) {
   if (!threeDoc || !threeDoc.horizons || !threeDoc.trade_date) return null;
   const tradeDate = String(threeDoc.trade_date).slice(0, 10);
+  const top5Blocked = Boolean(top5Doc && (top5Doc.data_status === 'BLOCKED' || top5Doc.top5_locked === false));
+  const isSkewedBehindEod = Boolean(eodCandleDate && tradeDate < eodCandleDate);
+  const isHistoricalSnapshot = isSkewedBehindEod || top5Blocked;
+  const publicationStatus = top5Blocked ? 'BLOCKED' : (isSkewedBehindEod ? 'HISTORICAL_BEHIND_EOD' : 'FINAL_EOD');
   const hMap = threeDoc.horizons;
   const specs = [
     { key: 'potensi_besok', label: 'Potensi Besok (1–5H)' },
@@ -72,7 +108,26 @@ function buildThreeHorizonLanding(threeDoc) {
   for (const s of specs) {
     const src = hMap[s.key] || {};
     const list = (Array.isArray(src.top20) ? src.top20 : (Array.isArray(src.picks) ? src.picks : []))
-      .map((r) => pickRow(r, src.holding_label || s.label))
+      .map((r) => {
+        const picked = pickRow(r, src.holding_label || s.label);
+        if (!picked) return null;
+        if (isHistoricalSnapshot) {
+          picked.status = 'HISTORIS';
+          picked.signal_age_status = 'HISTORIS';
+          picked.signal_age_label = 'Arsip Historis';
+          picked.plan_active = false;
+          picked.entry_low = null;
+          picked.entry_high = null;
+          picked.entry = null;
+          picked.tp = null;
+          picked.tp2 = null;
+          picked.sl = null;
+          picked.rr = null;
+        } else {
+          picked.plan_active = picked.status === 'READY';
+        }
+        return picked;
+      })
       .filter(Boolean);
     horizonsOut[s.key] = {
       key: s.key,
@@ -100,11 +155,12 @@ function buildThreeHorizonLanding(threeDoc) {
   const dtSource = (horizonsOut.potensi_besok && horizonsOut.potensi_besok.top5) || [];
   const dtSignals = dtSource.slice(0, 3).map((r) => ({
     ticker: r.ticker,
-    signal_type: r.status || 'READY',
-    entry: r.entry,
-    tp: r.tp,
-    sl: r.sl,
-    rr: r.rr,
+    signal_type: isHistoricalSnapshot ? 'HISTORIS' : (r.status || 'READY'),
+    entry: isHistoricalSnapshot ? null : r.entry,
+    tp: isHistoricalSnapshot ? null : r.tp,
+    sl: isHistoricalSnapshot ? null : r.sl,
+    rr: isHistoricalSnapshot ? null : r.rr,
+    plan_active: !isHistoricalSnapshot && r.status === 'READY',
     last_price: r.last_price,
     change_pct: r.change_pct,
     created_at: tradeDate
@@ -112,8 +168,11 @@ function buildThreeHorizonLanding(threeDoc) {
 
   return {
     trade_date: tradeDate,
-    session_status: 'FINAL_EOD',
-    is_eod_final: true,
+    eod_candle_date: eodCandleDate || null,
+    session_status: isHistoricalSnapshot ? 'HISTORICAL_SNAPSHOT' : 'FINAL_EOD',
+    publication_status: publicationStatus,
+    is_eod_final: !isHistoricalSnapshot,
+    is_historical_snapshot: isHistoricalSnapshot,
     sectors,
     dt_signals: dtSignals,
     top_picks: primaryList.slice(0, 5),
@@ -149,12 +208,14 @@ module.exports = async function handler(req, res) {
     }
 
     const root = path.resolve(__dirname, '..');
-    const threeDoc = readJson(path.join(root, 'data', 'three-horizon-latest.json'));
-    const threeSnap = buildThreeHorizonLanding(threeDoc);
+    const threeDoc = readJson(resolveDataFile(root, 'three-horizon-latest.json'));
+    const top5Doc = readJson(resolveDataFile(root, 'top5-radar.json'));
+    const eodCandleDate = resolveCanonicalEodDate();
+    const threeSnap = buildThreeHorizonLanding(threeDoc, top5Doc, eodCandleDate);
     if (threeSnap) {
       const bodyStr = JSON.stringify({
         success: true,
-        stale: false,
+        stale: threeSnap.is_historical_snapshot,
         updated_at: threeSnap.generated_at,
         snapshot: threeSnap
       });
@@ -167,9 +228,9 @@ module.exports = async function handler(req, res) {
       return res.end(bodyStr);
     }
 
-    const k = readJson(path.join(root, 'data', 'screener-v3f04-konglo.json'));
-    const n = readJson(path.join(root, 'data', 'screener-v3f04-nonkonglo.json'));
-    const d = readJson(path.join(root, 'data', 'screener-v3f04-daytrade.json'));
+    const k = readJson(resolveDataFile(root, 'screener-v3f04-konglo.json'));
+    const n = readJson(resolveDataFile(root, 'screener-v3f04-nonkonglo.json'));
+    const d = readJson(resolveDataFile(root, 'screener-v3f04-daytrade.json'));
     if (!k || !n || !d) {
       res.statusCode = 503;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');

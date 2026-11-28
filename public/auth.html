@@ -6,6 +6,7 @@
   <title>Auto Cuan: Akun dan Keamanan</title>
   <link rel="stylesheet" href="/fonts/ac-fonts.css">
   <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/motion.css">
   <link rel="stylesheet" href="/css/auth.css">
 </head>
 <body class="au-page">
@@ -24,7 +25,6 @@
         </a>
       </div>
       <div class="au-header-right">
-        <a class="au-btn au-btn-ghost" href="/bantuan-publik">Bantuan Publik</a>
         <button type="button" class="au-btn au-btn-ghost au-btn-icon" id="auThemeBtn" aria-label="Ganti tema">
           <i data-ac-icon="moon" data-size="16"></i>
         </button>
@@ -34,12 +34,12 @@
 
   <main class="au-main">
     <div class="au-grid">
-      <section class="au-context" aria-labelledby="auContextHeading">
+      <section class="au-context" id="auContextPanel" aria-labelledby="auContextHeading">
         <h1 id="auContextHeading">Masuk ke Workspace Auto Cuan.</h1>
         <p id="auContextLead">Gunakan alamat Gmail aktif atau username terdaftar beserta kata sandi akun Anda untuk membuka ruang kerja analisis saham BEI.</p>
         <ul class="au-context-list" id="auContextList">
           <li><i data-ac-icon="check" data-size="16"></i><span>Akun aktif langsung terhubung ke ruang kerja Dashboard, Screener, Chart, dan Watchlist.</span></li>
-          <li><i data-ac-icon="check" data-size="16"></i><span>Kata sandi diproses dengan hash SHA-256 sebelum dikirim dan sesi memakai cookie HttpOnly sisi server.</span></li>
+          <li><i data-ac-icon="check" data-size="16"></i><span>Akses akun diverifikasi sisi server dan hanya aktif pada perangkat terdaftar Anda.</span></li>
           <li><i data-ac-icon="check" data-size="16"></i><span>Belum memiliki akun atau perlu pemulihan? Gunakan tab Daftar atau Reset Sandi di samping.</span></li>
         </ul>
       </section>
@@ -55,12 +55,15 @@
         </div>
 
         <div class="au-tabs" role="tablist" aria-label="Pilih mode autentikasi">
+          <span class="au-tab-indicator" id="auTabIndicator" aria-hidden="true"></span>
           <button type="button" class="au-tab" role="tab" id="tabMasuk" aria-selected="true" aria-controls="panelMasuk" data-auth-tab="masuk">Masuk</button>
           <button type="button" class="au-tab" role="tab" id="tabDaftar" aria-selected="false" aria-controls="panelDaftar" data-auth-tab="daftar">Daftar</button>
           <button type="button" class="au-tab" role="tab" id="tabReset" aria-selected="false" aria-controls="panelReset" data-auth-tab="reset">Reset Sandi</button>
         </div>
 
         <div id="auAlertBox" class="au-alert" role="alert" hidden></div>
+
+        <div class="au-panel-stage" id="auPanelStage">
 
         <form class="au-form" id="panelMasuk" role="tabpanel" aria-labelledby="tabMasuk" novalidate>
           <div class="au-field">
@@ -175,9 +178,11 @@
           </form>
         </div>
 
-        <div class="au-help-strip">
-          <span>Kendala login, verifikasi, atau aktivasi?</span>
-          <a href="/bantuan-publik">Buka Bantuan Akses Publik</a>
+        </div>
+
+        <div class="au-help-strip" data-testid="auth-help-strip">
+          <span>Kendala mengakses akun?</span>
+          <a href="/bantuan-publik">Pusat Bantuan</a>
         </div>
       </section>
     </div>

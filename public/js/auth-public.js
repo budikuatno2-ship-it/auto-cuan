@@ -153,10 +153,10 @@
   const AUTH_CONTEXT_COPY = {
     masuk: {
       heading: 'Masuk ke Workspace Auto Cuan.',
-      lead: 'Gunakan alamat Gmail terdaftar atau username akun lama beserta kata sandi Anda untuk membuka workspace analisis saham BEI.',
+      lead: 'Gunakan alamat Gmail terdaftar atau username akun Anda beserta kata sandi untuk membuka ruang kerja analisis saham BEI.',
       bullets: [
         'Akun aktif langsung terhubung ke Dashboard, Screener, Chart, dan Watchlist.',
-        'Kata sandi diproses dengan hash SHA-256 dan sesi diamankan cookie HttpOnly sisi server.',
+        'Akses akun diverifikasi sisi server dan hanya aktif pada perangkat terdaftar Anda.',
         'Status pendaftaran tertunda? Masuk tetap menampilkan kode verifikasi Telegram dan kode rujukan resmi.'
       ]
     },
@@ -175,13 +175,68 @@
       bullets: [
         'Masukkan username akun terdaftar untuk mengirim permintaan konfirmasi ke bot Telegram resmi.',
         'Ketuk konfirmasi di Telegram untuk membuka tautan reset dengan token sekali pakai.',
-        'Kendala akses Telegram? Buka Bantuan Publik atau kembali ke Beranda.'
+        'Kendala mengakses akun? Gunakan tautan Pusat Bantuan di bawah formulir.'
       ]
     }
   };
 
-  function updateContextCopy(name) {
+  function isReducedMotion() {
+    try { return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) { return false; }
+  }
+
+  function animateOnce(el, cls, slideX) {
+    if (!el || isReducedMotion()) return;
+    if (slideX != null) el.style.setProperty('--au-slide-x', slideX + 'px');
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    setTimeout(() => { el.classList.remove(cls); }, 250);
+  }
+
+  const panelStage = document.getElementById('auPanelStage');
+  let heightTimer = null;
+  function withSmoothStageHeight(mutateFn) {
+    if (!panelStage || isReducedMotion()) {
+      mutateFn();
+      return;
+    }
+    if (heightTimer) {
+      clearTimeout(heightTimer);
+      heightTimer = null;
+    }
+    const startH = panelStage.getBoundingClientRect().height;
+    if (startH > 0) {
+      panelStage.style.overflow = 'hidden';
+      panelStage.style.height = startH + 'px';
+    }
+    mutateFn();
+    panelStage.style.height = 'auto';
+    const endH = panelStage.getBoundingClientRect().height;
+    if (startH > 0 && Math.abs(endH - startH) > 2) {
+      panelStage.style.height = startH + 'px';
+      void panelStage.offsetHeight;
+      panelStage.style.height = endH + 'px';
+      heightTimer = setTimeout(() => {
+        panelStage.style.height = 'auto';
+        panelStage.style.overflow = '';
+        heightTimer = null;
+      }, 230);
+    } else {
+      panelStage.style.height = 'auto';
+      panelStage.style.overflow = '';
+    }
+  }
+
+  function setButtonLoading(btn, loading) {
+    if (!btn) return;
+    btn.disabled = Boolean(loading);
+    btn.classList.toggle('is-loading', Boolean(loading));
+    btn.setAttribute('aria-busy', loading ? 'true' : 'false');
+  }
+
+  function updateContextCopy(name, animate) {
     const cfg = AUTH_CONTEXT_COPY[name] || AUTH_CONTEXT_COPY.masuk;
+    const ctxPanel = document.getElementById('auContextPanel');
     const hEl = document.getElementById('auContextHeading');
     const lEl = document.getElementById('auContextLead');
     const ulEl = document.getElementById('auContextList');
@@ -191,23 +246,64 @@
       ulEl.innerHTML = cfg.bullets.map((b) => '<li><i data-ac-icon="check" data-size="16"></i><span>' + b + '</span></li>').join('');
       if (window.ACIcons) window.ACIcons.hydrate(ulEl);
     }
+    if (animate && ctxPanel) animateOnce(ctxPanel, 'is-updating');
   }
 
   const tabs = document.querySelectorAll('[data-auth-tab]');
+  const tabIndicator = document.getElementById('auTabIndicator');
+  const TAB_ORDER = { masuk: 0, daftar: 1, reset: 2 };
   const panels = {
     masuk: document.getElementById('panelMasuk'),
     daftar: document.getElementById('panelDaftar'),
     reset: document.getElementById('panelReset')
   };
 
-  function activateTab(name, syncUrl = false) {
+  function positionTabIndicator(activeBtn) {
+    if (!tabIndicator || !activeBtn) return;
+    const x = Math.max(0, activeBtn.offsetLeft - 4);
+    const w = activeBtn.offsetWidth;
+    if (w > 0) {
+      tabIndicator.style.width = w + 'px';
+      tabIndicator.style.transform = 'translate3d(' + x + 'px, 0, 0)';
+    }
+  }
+
+  function focusPanelPrimaryInput(name) {
+    const firstMap = {
+      masuk: 'loginIdentifier',
+      daftar: 'regUsername',
+      reset: (document.getElementById('resetCompleteForm')?.hidden === false) ? 'resetTokenInput' : 'resetUsername'
+    };
+    const target = document.getElementById(firstMap[name]);
+    if (target && typeof target.focus === 'function') {
+      requestAnimationFrame(() => target.focus({ preventScroll: true }));
+    }
+  }
+
+  function activateTab(name, syncUrl = false, userTriggered = false) {
+    const prevName = activeTabName;
+    const prevIdx = TAB_ORDER[prevName] ?? 0;
+    const nextIdx = TAB_ORDER[name] ?? 0;
+    const slideX = prevName === name ? 0 : (nextIdx >= prevIdx ? 12 : -12);
     activeTabName = name;
     clearAlert();
-    tabs.forEach((t) => t.setAttribute('aria-selected', t.getAttribute('data-auth-tab') === name ? 'true' : 'false'));
-    Object.keys(panels).forEach((k) => {
-      if (panels[k]) panels[k].hidden = k !== name;
+    let activeBtn = null;
+    tabs.forEach((t) => {
+      const match = t.getAttribute('data-auth-tab') === name;
+      t.setAttribute('aria-selected', match ? 'true' : 'false');
+      if (match) activeBtn = t;
     });
-    updateContextCopy(name);
+    positionTabIndicator(activeBtn);
+    withSmoothStageHeight(() => {
+      Object.keys(panels).forEach((k) => {
+        if (panels[k]) panels[k].hidden = k !== name;
+      });
+    });
+    if (panels[name] && userTriggered) {
+      animateOnce(panels[name], 'is-entering', slideX);
+    }
+    updateContextCopy(name, userTriggered);
+    if (userTriggered) focusPanelPrimaryInput(name);
     if (syncUrl && window.history?.replaceState) {
       const mapPath = name === 'daftar' ? '/daftar' : (name === 'reset' ? '/reset-password' : '/masuk');
       if (['/masuk', '/login', '/daftar', '/register', '/reset-password'].includes(window.location.pathname)) {
@@ -216,8 +312,19 @@
     }
   }
 
+  window.addEventListener('resize', () => {
+    const activeBtn = document.querySelector('[data-auth-tab][aria-selected="true"]');
+    positionTabIndicator(activeBtn);
+  });
+  try {
+    document.fonts?.ready?.then?.(() => {
+      const activeBtn = document.querySelector('[data-auth-tab][aria-selected="true"]');
+      positionTabIndicator(activeBtn);
+    });
+  } catch (_) {}
+
   tabs.forEach((btn) => {
-    btn.addEventListener('click', () => activateTab(btn.getAttribute('data-auth-tab'), true));
+    btn.addEventListener('click', () => activateTab(btn.getAttribute('data-auth-tab'), true, true));
   });
 
   const urlParams = new URLSearchParams(window.location.search || '');
@@ -225,29 +332,50 @@
   const resetReqForm = document.getElementById('resetRequestForm');
   const resetCompForm = document.getElementById('resetCompleteForm');
 
-  function toggleResetStep(showComplete) {
-    if (resetReqForm) resetReqForm.hidden = Boolean(showComplete);
-    if (resetCompForm) resetCompForm.hidden = !showComplete;
+  function toggleResetStep(showComplete, userTriggered = false) {
+    withSmoothStageHeight(() => {
+      if (resetReqForm) resetReqForm.hidden = Boolean(showComplete);
+      if (resetCompForm) resetCompForm.hidden = !showComplete;
+    });
+    if (userTriggered) {
+      const shown = showComplete ? resetCompForm : resetReqForm;
+      animateOnce(shown, 'is-entering', showComplete ? 10 : -10);
+      const focusEl = document.getElementById(showComplete ? 'resetTokenInput' : 'resetUsername');
+      focusEl && requestAnimationFrame(() => focusEl.focus({ preventScroll: true }));
+    }
   }
 
   const pathname = window.location.pathname;
-  if (pathname.includes('/daftar') || pathname.includes('/register')) activateTab('daftar', false);
+  if (pathname.includes('/daftar') || pathname.includes('/register')) activateTab('daftar', false, false);
   else if (pathname.includes('/reset-password') || resetTokenFromUrl) {
-    activateTab('reset', false);
+    activateTab('reset', false, false);
     if (resetTokenFromUrl) {
       const tokEl = document.getElementById('resetTokenInput');
       if (tokEl) tokEl.value = resetTokenFromUrl;
-      toggleResetStep(true);
+      toggleResetStep(true, false);
     }
-  } else activateTab('masuk', false);
+  } else activateTab('masuk', false, false);
 
   document.getElementById('switchToResetTokenBtn')?.addEventListener('click', () => {
     clearAlert();
-    toggleResetStep(true);
+    toggleResetStep(true, true);
   });
   document.getElementById('switchToResetReqBtn')?.addEventListener('click', () => {
     clearAlert();
-    toggleResetStep(false);
+    toggleResetStep(false, true);
+  });
+
+  // Gentle exit hint for cross-page links to Beranda / Pusat Bantuan
+  document.querySelectorAll('.au-page a[href="/"], .au-page a[href="/bantuan-publik"]').forEach((link) => {
+    link.addEventListener('click', (ev) => {
+      if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.shiftKey || isReducedMotion()) return;
+      if (link.id === 'auBackLandingLink' && hasUnsavedDraftInputs()) return;
+      const href = link.getAttribute('href');
+      if (!href) return;
+      ev.preventDefault();
+      document.body.classList.add('is-navigating');
+      setTimeout(() => { window.location.href = href; }, 110);
+    });
   });
 
   document.querySelectorAll('[data-pw-toggle]').forEach((btn) => {
@@ -278,7 +406,7 @@
         return showAlert('error', 'Masukkan email Gmail / username dan kata sandi Anda.');
       }
 
-      if (loginSubmitBtn) loginSubmitBtn.disabled = true;
+      setButtonLoading(loginSubmitBtn, true);
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 10000);
       try {
@@ -304,7 +432,9 @@
           if (res.status === 403 && data.approval_status === 'pending') {
             showAlert('warn', 'Akun ' + (data.masked_username || identifier) + ' belum disetujui admin. Selesaikan verifikasi Telegram di bawah ini.', false, true);
             if (loginPendingPanel) {
-              loginPendingPanel.hidden = false;
+              withSmoothStageHeight(() => {
+                loginPendingPanel.hidden = false;
+              });
               document.getElementById('loginApprovalCodeVal').textContent = data.approval_code || '-';
               const tgWrap = document.getElementById('loginTgCodeWrap');
               const tgVal = document.getElementById('loginTgCodeVal');
@@ -335,7 +465,7 @@
         showAlert('error', e.name === 'AbortError' ? 'Permintaan melebihi batas 10 detik. Silakan ulangi.' : 'Kendala koneksi saat menghubungi server.');
       } finally {
         clearTimeout(t);
-        if (loginSubmitBtn) loginSubmitBtn.disabled = false;
+        setButtonLoading(loginSubmitBtn, false);
       }
     });
   }
@@ -384,7 +514,7 @@
         return showAlert('error', 'Centang persetujuan Peraturan & Ketentuan sebelum mendaftar.');
       }
 
-      if (regSubmitBtn) regSubmitBtn.disabled = true;
+      setButtonLoading(regSubmitBtn, true);
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 10000);
       try {
@@ -421,19 +551,22 @@
             const diff = Math.floor((new Date(data.telegram_verification_expires_at).getTime() - Date.now()) / 1000);
             if (Number.isFinite(diff) && diff > 0) ttlSecs = diff;
           }
-          regForm.hidden = true;
-          if (regPanel) regPanel.hidden = false;
+          withSmoothStageHeight(() => {
+            regForm.hidden = true;
+            if (regPanel) regPanel.hidden = false;
+          });
+          setButtonLoading(regSubmitBtn, false);
           startTtlClock(ttlSecs);
         } else {
           showAlert('error', data.error || 'Pendaftaran gagal divalidasi.', false);
-          if (regSubmitBtn) regSubmitBtn.disabled = false;
+          setButtonLoading(regSubmitBtn, false);
         }
       } catch (e) {
         const msg = e.name === 'AbortError'
           ? 'Permintaan pendaftaran melewati batas 10 detik. Jika akun sudah sempat dibuat, cek lewat Masuk Akun.'
           : 'Gagal terhubung ke server pendaftaran.';
         showAlert('error', msg, e.name === 'AbortError');
-        if (regSubmitBtn) regSubmitBtn.disabled = false;
+        setButtonLoading(regSubmitBtn, false);
       } finally {
         clearTimeout(t);
       }
@@ -455,10 +588,13 @@
 
   document.getElementById('resetRegisterBtn')?.addEventListener('click', () => {
     if (ttlTimer) clearInterval(ttlTimer);
-    if (regForm) regForm.hidden = false;
-    if (regPanel) regPanel.hidden = true;
-    if (regSubmitBtn) regSubmitBtn.disabled = false;
+    withSmoothStageHeight(() => {
+      if (regForm) regForm.hidden = false;
+      if (regPanel) regPanel.hidden = true;
+    });
+    setButtonLoading(regSubmitBtn, false);
     clearAlert();
+    focusPanelPrimaryInput('daftar');
   });
 
   // Reset Password Step 1: request-password-reset via Telegram
@@ -471,7 +607,7 @@
         return showAlert('error', 'Masukkan username akun terdaftar yang valid (2-30 karakter).');
       }
       const reqBtn = document.getElementById('resetRequestBtn');
-      if (reqBtn) reqBtn.disabled = true;
+      setButtonLoading(reqBtn, true);
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 10000);
       try {
@@ -492,7 +628,7 @@
         showAlert('error', e.name === 'AbortError' ? 'Permintaan melebihi batas 10 detik.' : 'Gagal menghubungi layanan pemulihan akun.');
       } finally {
         clearTimeout(t);
-        if (reqBtn) reqBtn.disabled = false;
+        setButtonLoading(reqBtn, false);
       }
     });
   }
@@ -511,7 +647,7 @@
       if (pwErr) return showAlert('error', pwErr);
 
       const submitBtn = document.getElementById('resetSubmitBtn');
-      if (submitBtn) submitBtn.disabled = true;
+      setButtonLoading(submitBtn, true);
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 10000);
       try {
@@ -529,12 +665,12 @@
           return;
         }
         showAlert('ok', data.message || 'Password berhasil diperbarui. Mengalihkan ke halaman Masuk...');
-        setTimeout(() => activateTab('masuk', true), 1200);
+        setTimeout(() => activateTab('masuk', true, true), 1200);
       } catch (e) {
         showAlert('error', e.name === 'AbortError' ? 'Permintaan melebihi batas 10 detik.' : 'Kendala koneksi saat memperbarui kata sandi.');
       } finally {
         clearTimeout(t);
-        if (submitBtn) submitBtn.disabled = false;
+        setButtonLoading(submitBtn, false);
       }
     });
   }
