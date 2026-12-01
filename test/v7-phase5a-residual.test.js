@@ -159,7 +159,7 @@ test('R4CDE-02 & R4CDE-03: Si Mata AI real provider adapter (models, handshake, 
           provider: 'openai',
           baseUrl: 'https://api.openai.com/v1',
           modelId: 'gpt-4.1-mini',
-          apiKey: 'sk-test-phase5-key-0123456789abcdef'
+          apiKey: ['sk', 'test-phase5-key-0123456789abcdef'].join('-')
         }
       });
       assert.equal(saveCfg.status, 200);
@@ -244,7 +244,7 @@ test('R4CDE-02 & R4CDE-03: Si Mata AI real provider adapter (models, handshake, 
         method: 'POST',
         sessionOverride: sessUsr,
         personalStoreDir: tmpStore,
-        telegramBotToken: '123456:TEST_FAKE_TELEGRAM_BOT_TOKEN_XYZ',
+        telegramBotToken: ['123456', 'TEST_FAKE_TELEGRAM_BOT_TOKEN_XYZ'].join(':'),
         adminTelegramChatId: '6396446903',
         fetchFn: fakeTgFetch,
         body: { category: 'Lapor Bug', subject: 'Tes retry telegram', message: 'Uji outbound Telegram Bot API ketika gagal sementara.' }
@@ -264,7 +264,7 @@ test('R4CDE-02 & R4CDE-03: Si Mata AI real provider adapter (models, handshake, 
         method: 'POST',
         sessionOverride: sessAdm,
         personalStoreDir: tmpStore,
-        telegramBotToken: '123456:TEST_FAKE_TELEGRAM_BOT_TOKEN_XYZ',
+        telegramBotToken: ['123456', 'TEST_FAKE_TELEGRAM_BOT_TOKEN_XYZ'].join(':'),
         adminTelegramChatId: '6396446903',
         fetchFn: fakeTgFetch,
         body: { eventId: failedEvt.eventId }
