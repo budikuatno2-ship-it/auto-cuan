@@ -7,13 +7,13 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function fmtIdrB(v) {
-    if (v == null || !Number.isFinite(Number(v))) return '—';
+    if (v == null || !Number.isFinite(Number(v))) return '-';
     const n = Number(v);
     const abs = Math.abs(n);
     return (n < 0 ? '-' : '+') + 'Rp ' + nfDec.format(abs / 1e9) + ' M';
   }
   function fmtRp(v) {
-    return (v == null || !Number.isFinite(Number(v))) ? '—' : ('Rp ' + nfInt.format(Math.round(Number(v))));
+    return (v == null || !Number.isFinite(Number(v))) ? '-' : ('Rp ' + nfInt.format(Math.round(Number(v))));
   }
 
   let cyInstance = null;
@@ -67,7 +67,7 @@
           `<div>` +
             `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Tabel Sinyal Intelijen Pasar"><table class="ac-data-grid"><thead><tr><th class="ac-sticky-col">Emiten</th><th>Confluence</th><th class="ac-num">Sinyal (+)</th><th class="ac-num">Sinyal (-)</th><th class="ac-num">RSI(14)</th><th>Aksi</th></tr></thead><tbody>` +
               (rows.length
-                ? rows.map((row) => `<tr data-intl-pick="${esc(row.ticker)}" aria-selected="${sel?.ticker === row.ticker}"><td class="ac-sticky-col"><strong>${esc(row.ticker)}</strong></td><td><span class="ac-pill ${row.confluence_badge === 'BULLISH' ? 'ac-pill-ok' : 'ac-pill-neutral'}">${esc(row.confluence_badge || 'NETRAL')}</span></td><td class="ac-num ac-pos">${row.bullish_signals_count ?? 0}</td><td class="ac-num ac-neg">${row.bearish_signals_count ?? 0}</td><td class="ac-num">${row.rsi14 != null && Number.isFinite(Number(row.rsi14)) ? nfDec.format(Number(row.rsi14)) : '—'}</td><td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-intl-chart="${esc(row.ticker)}">Chart</button></td></tr>`).join('')
+                ? rows.map((row) => `<tr data-intl-pick="${esc(row.ticker)}" aria-selected="${sel?.ticker === row.ticker}"><td class="ac-sticky-col"><strong>${esc(row.ticker)}</strong></td><td><span class="ac-pill ${row.confluence_badge === 'BULLISH' ? 'ac-pill-ok' : 'ac-pill-neutral'}">${esc(row.confluence_badge || 'NETRAL')}</span></td><td class="ac-num ac-pos">${row.bullish_signals_count ?? 0}</td><td class="ac-num ac-neg">${row.bearish_signals_count ?? 0}</td><td class="ac-num">${row.rsi14 != null && Number.isFinite(Number(row.rsi14)) ? nfDec.format(Number(row.rsi14)) : '-'}</td><td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-intl-chart="${esc(row.ticker)}">Chart</button></td></tr>`).join('')
                 : `<tr><td colspan="6" style="text-align:center;color:var(--ac-ink-3);padding:16px;">Tidak ada sinyal emiten yang cocok dengan filter saat ini.</td></tr>`) +
             `</tbody></table></div>` +
             `<div class="ac-pagination-bar" data-testid="intl-pagination-bar"><span>Total ditemukan: <strong>${nfInt.format(d.filteredTotal ?? rows.length)}</strong> emiten</span><div style="display:flex;gap:6px;align-items:center;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="intlPrevBtn" ${(d.page || 1) <= 1 ? 'disabled' : ''}>Sebelumnya</button><span>Hal. ${d.page || 1} / ${d.totalPages || 1}</span><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="intlNextBtn" ${(d.page || 1) >= (d.totalPages || 1) ? 'disabled' : ''}>Berikutnya</button></div></div>` +
@@ -296,7 +296,7 @@
         `<section class="ac-ledger-strip" aria-label="Ringkasan Kepemilikan dan Transaksi">` +
           `<div class="ac-ledger-cell"><div class="ac-ledger-k">Emiten Basis KSEI</div><div class="ac-ledger-v">${nfInt.format(sum.totalIssuersInRoster || roster.length)}</div><div class="ac-ledger-note">KSEI resmi (${esc(d.kseiAsOf || '-')})</div></div>` +
           `<div class="ac-ledger-cell"><div class="ac-ledger-k">Transaksi Insider (Ter-dedup)</div><div class="ac-ledger-v">${nfInt.format(sum.totalTransactionsRecorded || 0)}</div><div class="ac-ledger-note">${nfInt.format(sum.buyCount || 0)} Beli · ${nfInt.format(sum.sellCount || 0)} Jual</div></div>` +
-          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Free Float KSEI (${esc(d.ticker)})</div><div class="ac-ledger-v">${kseiOwn?.freeFloat != null ? nfDec.format(kseiOwn.freeFloat) + '%' : '—'}</div><div class="ac-ledger-note">${kseiOwn ? esc(kseiOwn.sector || 'Tercatat') : 'Belum tersedia di KSEI'}</div></div>` +
+          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Free Float KSEI (${esc(d.ticker)})</div><div class="ac-ledger-v">${kseiOwn?.freeFloat != null ? nfDec.format(kseiOwn.freeFloat) + '%' : '-'}</div><div class="ac-ledger-note">${kseiOwn ? esc(kseiOwn.sector || 'Tercatat') : 'Belum tersedia di KSEI'}</div></div>` +
           `<div class="ac-ledger-cell"><div class="ac-ledger-k">Perubahan Kepemilikan</div><div class="ac-ledger-v">${nfInt.format(sum.ownershipChangeAlerts || 0)}</div><div class="ac-ledger-note">Relasi perubahan porsi</div></div>` +
         `</section>` +
 
@@ -395,14 +395,14 @@
                     const isVerifiedCtrl = Boolean(inv.isController || inv.controlEvidence || inv.uboEvidence);
                     const cls = isVerifiedCtrl ? 'Pengendali / UBO Terverifikasi' : (pct >= 20 ? 'Kepemilikan >=20% (Belum UBO)' : (pct >= 5 ? 'Kepemilikan >=5%' : 'Tercatat <5%'));
                     const pillCls = isVerifiedCtrl ? 'ac-pill-warn' : (pct >= 5 ? 'ac-pill-info' : 'ac-pill-neutral');
-                    return `<tr><td><strong>${esc(inv.investorName)}</strong></td><td><span class="ac-pill ${pillCls}">${cls}</span></td><td>${esc(inv.investorType || '—')}</td><td>${esc(inv.localForeign === 'D' ? 'Domestik' : 'Asing')} · ${esc(inv.domicile || '—')}</td><td class="ac-num">${inv.totalHoldingShare != null ? nfInt.format(inv.totalHoldingShare) : '—'}</td><td class="ac-num"><strong>${inv.percentage != null ? nfDec.format(inv.percentage) + '%' : '—'}</strong></td></tr>`;
+                    return `<tr><td><strong>${esc(inv.investorName)}</strong></td><td><span class="ac-pill ${pillCls}">${cls}</span></td><td>${esc(inv.investorType || '-')}</td><td>${esc(inv.localForeign === 'D' ? 'Domestik' : 'Asing')} · ${esc(inv.domicile || '-')}</td><td class="ac-num">${inv.totalHoldingShare != null ? nfInt.format(inv.totalHoldingShare) : '-'}</td><td class="ac-num"><strong>${inv.percentage != null ? nfDec.format(inv.percentage) + '%' : '-'}</strong></td></tr>`;
                   }).join('') +
                 `</tbody></table></div>` +
               `</div>`
             : `<p style="color:var(--ac-ink-2);">Belum terdapat rincian pemegang saham untuk ${esc(d.ticker)} di arsip KSEI.</p>`) +
           `<h3 style="margin:12px 0 8px;">Daftar Emiten Basis KSEI (Menampilkan ${roster.length} dari ${nfInt.format(d.totalRosterMatches || roster.length)} cocok)</h3>` +
           `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Daftar emiten basis KSEI" style="max-height:360px;"><table class="ac-data-grid is-compact"><thead><tr><th>Emiten</th><th>Nama Perusahaan</th><th>Sektor</th><th class="ac-num">Free Float KSEI</th><th class="ac-num">Entitas Tercatat</th><th>Pemegang Terbesar</th></tr></thead><tbody>` +
-            roster.map((x) => `<tr data-ins-pick="${esc(x.ticker)}"><td><button type="button" class="ac-sort-btn" data-ins-pick="${esc(x.ticker)}">${esc(x.ticker)}</button></td><td>${esc(x.name || '—')}</td><td>${esc(x.sector || '—')}</td><td class="ac-num">${x.freeFloat != null ? nfDec.format(x.freeFloat) + '%' : '—'}</td><td class="ac-num">${x.investorCount || 0}</td><td>${esc(x.investors?.[0]?.investorName || '—')}</td></tr>`).join('') +
+            roster.map((x) => `<tr data-ins-pick="${esc(x.ticker)}"><td><button type="button" class="ac-sort-btn" data-ins-pick="${esc(x.ticker)}">${esc(x.ticker)}</button></td><td>${esc(x.name || '-')}</td><td>${esc(x.sector || '-')}</td><td class="ac-num">${x.freeFloat != null ? nfDec.format(x.freeFloat) + '%' : '-'}</td><td class="ac-num">${x.investorCount || 0}</td><td>${esc(x.investors?.[0]?.investorName || '-')}</td></tr>`).join('') +
           `</tbody></table></div>` +
           `<div class="ac-pagination-bar" data-testid="ins-roster-pagination"><span>Hal. ${d.rosterPage || 1} / ${d.rosterTotalPages || 1} (${nfInt.format(d.totalRosterMatches || roster.length)} emiten)</span><div style="display:flex;gap:6px;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insRosterPrevBtn" ${(d.rosterPage || 1) <= 1 ? 'disabled' : ''}>Sebelumnya</button><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insRosterNextBtn" ${(d.rosterPage || 1) >= (d.rosterTotalPages || 1) ? 'disabled' : ''}>Berikutnya</button></div></div>` +
         `</section>`;
@@ -411,7 +411,7 @@
         `<section class="ac-panel"><div class="ac-panel-head"><h2>Deteksi Perubahan Kepemilikan KSEI</h2><span class="ac-pill ac-pill-info">Basis ${esc(d.kseiAsOf || '-')}</span></div>` +
         (changes.length
           ? `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Perubahan kepemilikan KSEI" style="max-height:460px;"><table class="ac-data-grid is-compact"><thead><tr><th>Emiten</th><th>Investor</th><th>Tipe</th><th class="ac-num">Perubahan Lembar</th><th class="ac-num">Posisi Akhir</th><th class="ac-num">Porsi %</th></tr></thead><tbody>` +
-              changes.map((c) => `<tr><td><button type="button" class="ac-sort-btn" data-ins-pick="${esc(c.ticker)}">${esc(c.ticker)}</button></td><td>${esc(c.investorName)}</td><td>${esc(c.investorType || '—')}</td><td class="ac-num ${c.changeShares >= 0 ? 'ac-pos' : 'ac-neg'}">${c.changeShares >= 0 ? '+' : ''}${nfInt.format(c.changeShares)}</td><td class="ac-num">${nfInt.format(c.totalHoldingShare || 0)}</td><td class="ac-num">${nfDec.format(c.percentage || 0)}%</td></tr>`).join('') +
+              changes.map((c) => `<tr><td><button type="button" class="ac-sort-btn" data-ins-pick="${esc(c.ticker)}">${esc(c.ticker)}</button></td><td>${esc(c.investorName)}</td><td>${esc(c.investorType || '-')}</td><td class="ac-num ${c.changeShares >= 0 ? 'ac-pos' : 'ac-neg'}">${c.changeShares >= 0 ? '+' : ''}${nfInt.format(c.changeShares)}</td><td class="ac-num">${nfInt.format(c.totalHoldingShare || 0)}</td><td class="ac-num">${nfDec.format(c.percentage || 0)}%</td></tr>`).join('') +
             `</tbody></table></div>` +
             `<div class="ac-pagination-bar" data-testid="ins-chg-pagination"><span>Hal. ${d.chgPage || 1} / ${d.chgTotalPages || 1} (${nfInt.format(d.ownershipChangesTotal || changes.length)} perubahan)</span><div style="display:flex;gap:6px;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insChgPrevBtn" ${(d.chgPage || 1) <= 1 ? 'disabled' : ''}>Sebelumnya</button><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insChgNextBtn" ${(d.chgPage || 1) >= (d.chgTotalPages || 1) ? 'disabled' : ''}>Berikutnya</button></div></div>`
           : `<div style="padding:18px;border:1px dashed var(--ac-border-strong);border-radius:var(--r-sm);">` +
@@ -435,7 +435,7 @@
           `</div>` +
           `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Linimasa transaksi insider BEI" style="max-height:460px;"><table class="ac-data-grid is-compact"><thead><tr><th>Tanggal</th><th>Emiten</th><th>Pihak / Jabatan</th><th>Jenis Aksi</th><th>Asal</th><th class="ac-num">Perubahan Lembar</th><th class="ac-num">Perubahan %</th><th class="ac-num">Porsi Sebelum → Sesudah</th></tr></thead><tbody>` +
             (txs.length
-              ? txs.map((t) => `<tr><td>${esc(t.date || '—')}</td><td><button type="button" class="ac-sort-btn" data-ins-pick="${esc(t.ticker)}">${esc(t.ticker)}</button></td><td><strong>${esc(t.insider_name || t.name)}</strong><div style="font-size:0.72rem;color:var(--ac-ink-3);">${esc(t.position || '')}</div></td><td><span class="ac-pill ${t.action_type === 'BUY' ? 'ac-pill-ok' : (t.action_type === 'SELL' ? 'ac-pill-bad' : 'ac-pill-neutral')}">${esc(t.actionLabel || t.action_type)}</span></td><td>${esc(t.nationality || '—')}</td><td class="ac-num ${(t.shares_change || 0) > 0 ? 'ac-pos' : ((t.shares_change || 0) < 0 ? 'ac-neg' : '')}">${t.shares_change != null ? nfInt.format(t.shares_change) : '—'}</td><td class="ac-num">${esc(t.pct_change || '—')}</td><td class="ac-num">${esc(t.previous_percentage || '—')} → ${esc(t.shares_after_percentage || '—')}</td></tr>`).join('')
+              ? txs.map((t) => `<tr><td>${esc(t.date || '-')}</td><td><button type="button" class="ac-sort-btn" data-ins-pick="${esc(t.ticker)}">${esc(t.ticker)}</button></td><td><strong>${esc(t.insider_name || t.name)}</strong><div style="font-size:0.72rem;color:var(--ac-ink-3);">${esc(t.position || '')}</div></td><td><span class="ac-pill ${t.action_type === 'BUY' ? 'ac-pill-ok' : (t.action_type === 'SELL' ? 'ac-pill-bad' : 'ac-pill-neutral')}">${esc(t.actionLabel || t.action_type)}</span></td><td>${esc(t.nationality || '-')}</td><td class="ac-num ${(t.shares_change || 0) > 0 ? 'ac-pos' : ((t.shares_change || 0) < 0 ? 'ac-neg' : '')}">${t.shares_change != null ? nfInt.format(t.shares_change) : '-'}</td><td class="ac-num">${esc(t.pct_change || '-')}</td><td class="ac-num">${esc(t.previous_percentage || '-')} → ${esc(t.shares_after_percentage || '-')}</td></tr>`).join('')
               : `<tr><td colspan="8" style="text-align:center;color:var(--ac-ink-3);padding:16px;">Belum ada keterbukaan transaksi untuk filter saat ini.</td></tr>`) +
           `</tbody></table></div>` +
           `<div class="ac-pagination-bar" data-testid="ins-tx-pagination"><span>Hal. ${d.txPage || 1} / ${d.txTotalPages || 1} (${nfInt.format(d.totalTransactionsMatched ?? txs.length)} transaksi unik)</span><div style="display:flex;gap:6px;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insTxPrevBtn" ${(d.txPage || 1) <= 1 ? 'disabled' : ''}>Sebelumnya</button><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="insTxNextBtn" ${(d.txPage || 1) >= (d.txTotalPages || 1) ? 'disabled' : ''}>Berikutnya</button></div></div>` +
@@ -744,7 +744,7 @@
               dt.fullName || dt.label,
               dt.entityRole === 'emiten' || dt.entityRole === 'emiten_linked'
                 ? `${dt.entityRoleLabel || 'Emiten BEI'} (${dt.label})${dt.freeFloat != null ? ' · Free Float ' + nfDec.format(dt.freeFloat) + '%' : ''}`
-                : `${dt.entityRoleLabel || 'Pemegang Tercatat'} · ${dt.investorType || 'Entitas'} · ${dt.localForeign || '—'}${dt.domicile ? ' (' + dt.domicile + ')' : ''}`,
+                : `${dt.entityRoleLabel || 'Pemegang Tercatat'} · ${dt.investorType || 'Entitas'} · ${dt.localForeign || '-'}${dt.domicile ? ' (' + dt.domicile + ')' : ''}`,
               [
                 ...(dt.percentage != null ? [`Porsi kepemilikan tercatat: ${nfDec.format(dt.percentage)}% (${dt.entityRoleLabel || ''})`] : []),
                 ...connEdges.slice(0, 6)

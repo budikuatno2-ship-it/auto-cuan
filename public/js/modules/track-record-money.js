@@ -109,7 +109,7 @@
                   '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="mmAddRowBtn">Tambah Baris</button>' +
                   '<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="mmSaveFormulaBtn">Simpan &amp; Hitung Formula</button>' +
                 '</div>' +
-                '<div style="margin-top:12px; padding:10px; border:1px solid var(--ac-border-hairline); border-radius:var(--r-sm); font-size:0.84rem;">Target Dana: <strong>' + esc(rec.financialGoalLabel || '—') + '</strong> (' + fmtRp(rec.financialGoalTargetIdr) + ')</div>' +
+                '<div style="margin-top:12px; padding:10px; border:1px solid var(--ac-border-hairline); border-radius:var(--r-sm); font-size:0.84rem;">Target Dana: <strong>' + esc(rec.financialGoalLabel || '-') + '</strong> (' + fmtRp(rec.financialGoalTargetIdr) + ')</div>' +
               '</section>' +
             '</div>'
           : '<section class="ac-panel">' +
@@ -242,7 +242,7 @@
                 '<div class="ac-kpi-grid" style="margin-bottom:12px;">' +
                   '<div class="ac-kpi-card"><div class="ac-kpi-label">Total Sinyal Terkunci</div><div class="ac-kpi-num">' + Number(sm.total_signals || 0) + '</div><div class="ac-kpi-sub">Floating Terbuka: ' + Number(sm.floating_open || 0) + '</div></div>' +
                   '<div class="ac-kpi-card"><div class="ac-kpi-label">Sinyal Selesai (Win + Loss)</div><div class="ac-kpi-num">' + Number(sm.total_resolved || 0) + '</div><div class="ac-kpi-sub">TP1: ' + Number(sm.tp1_hits || 0) + ' · TP2: ' + Number(sm.tp2_hits || 0) + ' · SL: ' + Number(sm.sl_hits || 0) + '</div></div>' +
-                  '<div class="ac-kpi-card"><div class="ac-kpi-label">Win Rate (Selesai Saja)</div><div class="ac-kpi-num">' + (sm.win_rate_on_resolved_pct != null ? Number(sm.win_rate_on_resolved_pct).toFixed(1) + '%' : '—') + '</div><div class="ac-kpi-sub">' + (sm.total_resolved < 30 ? 'Sampel belum cukup (&lt;30)' : 'Terhitung dari posisi selesai') + '</div></div>' +
+                  '<div class="ac-kpi-card"><div class="ac-kpi-label">Win Rate (Selesai Saja)</div><div class="ac-kpi-num">' + (sm.win_rate_on_resolved_pct != null ? Number(sm.win_rate_on_resolved_pct).toFixed(1) + '%' : '-') + '</div><div class="ac-kpi-sub">' + (sm.total_resolved < 30 ? 'Sampel belum cukup (&lt;30)' : 'Terhitung dari posisi selesai') + '</div></div>' +
                   '<div class="ac-kpi-card"><div class="ac-kpi-label">Tidak Masuk / Kedaluwarsa</div><div class="ac-kpi-num">' + Number(sm.closed_without_outcome || 0) + '</div><div class="ac-kpi-sub">Dipisahkan dari pembagi win rate</div></div>' +
                 '</div>' +
                 '<div style="display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">' +
@@ -259,12 +259,12 @@
                         '<tr>' +
                           '<td class="ac-num">' + esc(s.date) + '</td>' +
                           '<td><a href="#chart" data-tr-ticker="' + esc(s.ticker) + '" style="font-weight:700;">' + esc(s.ticker) + '</a></td>' +
-                          '<td>' + esc(s.category || '—') + '</td>' +
+                          '<td>' + esc(s.category || '-') + '</td>' +
                           '<td class="ac-num">' + nfInt.format(Math.round(s.entry1 || s.entry || 0)) + '</td>' +
-                          '<td class="ac-num">' + (s.tp1 ? nfInt.format(Math.round(s.tp1)) : '—') + '</td>' +
-                          '<td class="ac-num">' + (s.sl ? nfInt.format(Math.round(s.sl)) : '—') + '</td>' +
+                          '<td class="ac-num">' + (s.tp1 ? nfInt.format(Math.round(s.tp1)) : '-') + '</td>' +
+                          '<td class="ac-num">' + (s.sl ? nfInt.format(Math.round(s.sl)) : '-') + '</td>' +
                           '<td><span class="ac-pill ac-pill-info">' + esc(s.outcome) + '</span></td>' +
-                          '<td class="ac-num">' + (s.net_gain_pct != null ? Number(s.net_gain_pct).toFixed(2) + '%' : '—') + '</td>' +
+                          '<td class="ac-num">' + (s.net_gain_pct != null ? Number(s.net_gain_pct).toFixed(2) + '%' : '-') + '</td>' +
                         '</tr>'
                       ).join('') +
                     '</tbody></table></div>') +

@@ -4,7 +4,7 @@
 
   const nfInt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function fmtRp(v) { return (v == null || !Number.isFinite(Number(v))) ? '—' : 'Rp ' + nfInt.format(Math.round(Number(v))); }
+  function fmtRp(v) { return (v == null || !Number.isFinite(Number(v))) ? '-' : 'Rp ' + nfInt.format(Math.round(Number(v))); }
 
   const prState = {
     q: '', family: 'all', direction: 'all', status: 'ALL', date: 'ALL',
@@ -65,8 +65,8 @@
                       `<td><strong>${esc(p.ticker)}</strong><div style="font-size:0.7rem;color:var(--ac-ink-3);">${esc(String(p.companyName || '').slice(0, 18))}</div></td>` +
                       `<td><strong>${esc(p.pattern)}</strong><div style="font-size:0.7rem;color:var(--ac-ink-3);">${esc(String(p.patternFamily).toUpperCase())} · ${esc(p.timeframe)} · ${esc(p.direction)}</div></td>` +
                       `<td><span class="ac-pill ${st.cls}">${esc(st.text)}</span></td>` +
-                      `<td class="ac-num"><strong>${p.heuristicScore ?? '—'}</strong></td>` +
-                      `<td class="ac-num">${esc(p.dataDate || '—')}</td>` +
+                      `<td class="ac-num"><strong>${p.heuristicScore ?? '-'}</strong></td>` +
+                      `<td class="ac-num">${esc(p.dataDate || '-')}</td>` +
                       `<td><button type="button" class="ac-btn ${p.hasChartFixture ? 'ac-btn-primary' : 'ac-btn-ghost'} ac-btn-sm" data-pr-focus="${esc(p.patternId)}">Buka Chart</button></td>` +
                     `</tr>`;
                   }).join('')

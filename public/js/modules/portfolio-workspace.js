@@ -99,7 +99,7 @@
             '<div class="ac-panel-head"><h2>Daftar Rencana Posisi</h2><span class="ac-pill ac-pill-neutral">' + plans.length + ' Rencana</span></div>' +
             (plans.length
               ? '<div class="ac-data-grid-wrap"><table class="ac-data-grid is-compact"><thead><tr><th class="ac-sticky-col">Emiten</th><th class="ac-num">Entry</th><th class="ac-num">SL</th><th class="ac-num">TP1</th><th class="ac-num">Lot</th><th>Catatan</th><th>Aksi</th></tr></thead><tbody>' +
-                plans.map((pl) => '<tr><td class="ac-sticky-col"><strong>' + esc(pl.ticker) + '</strong></td><td class="ac-num">' + fmtRp(pl.entryPriceIdr) + '</td><td class="ac-num ac-neg">' + fmtRp(pl.stopLossIdr) + '</td><td class="ac-num ac-pos">' + (pl.tp1Idr ? fmtRp(pl.tp1Idr) : '—') + '</td><td class="ac-num">' + pl.lots + '</td><td style="font-size:0.8rem; color:var(--ac-ink-2);">' + esc(pl.note || '—') + '</td><td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pf-del-plan="' + esc(pl.id) + '">Hapus</button></td></tr>').join('') +
+                plans.map((pl) => '<tr><td class="ac-sticky-col"><strong>' + esc(pl.ticker) + '</strong></td><td class="ac-num">' + fmtRp(pl.entryPriceIdr) + '</td><td class="ac-num ac-neg">' + fmtRp(pl.stopLossIdr) + '</td><td class="ac-num ac-pos">' + (pl.tp1Idr ? fmtRp(pl.tp1Idr) : '-') + '</td><td class="ac-num">' + pl.lots + '</td><td style="font-size:0.8rem; color:var(--ac-ink-2);">' + esc(pl.note || '-') + '</td><td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pf-del-plan="' + esc(pl.id) + '">Hapus</button></td></tr>').join('') +
                 '</tbody></table></div>'
               : '<p style="color:var(--ac-ink-2);">Belum ada rencana posisi tersimpan.</p>') +
           '</section>' +
@@ -136,7 +136,7 @@
                     '<td class="ac-num">' + fmtRp(h.avgCostIdr) + '</td>' +
                     '<td class="ac-num">' + (h.marketPriceIdr != null ? fmtRp(h.marketPriceIdr) : '<span class="ac-pill ac-pill-warn">DATA_UNAVAILABLE</span>') + '</td>' +
                     '<td class="ac-num ' + (unr == null ? '' : (unr >= 0 ? 'ac-pos' : 'ac-neg')) + '">' + (unr != null ? fmtRp(unr) + ' (' + nfDec.format(h.unrealizedPnlPct) + '%)' : 'DATA_UNAVAILABLE') + '</td>' +
-                    '<td class="ac-num">' + (h.allocationPct != null ? nfDec.format(h.allocationPct) + '%' : '—') + '</td>' +
+                    '<td class="ac-num">' + (h.allocationPct != null ? nfDec.format(h.allocationPct) + '%' : '-') + '</td>' +
                   '</tr>';
                 }).join('') +
                 '</tbody></table></div>'
@@ -164,12 +164,12 @@
             '<div class="ac-panel-head"><h2>Buku Besar Transaksi &amp; Kas</h2><span class="ac-pill ac-pill-neutral">' + ledger.length + ' Baris</span></div>' +
             (ledger.length
               ? '<div class="ac-data-grid-wrap" style="max-height:360px;"><table class="ac-data-grid is-compact" data-testid="pf-ledger-table"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kode</th><th class="ac-num">Perubahan Kas</th><th class="ac-num">Realized</th><th>Aksi</th></tr></thead><tbody>' +
-                ledger.map((row) => '<tr><td>' + esc(row.date || '—') + '</td><td><strong>' + esc(row.type) + '</strong></td><td>' + esc(row.ticker || 'KAS') + '</td><td class="ac-num ' + (row.cashDeltaIdr >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtRp(row.cashDeltaIdr) + '</td><td class="ac-num">' + (row.realizedPnlDeltaIdr ? fmtRp(row.realizedPnlDeltaIdr) : '—') + '</td><td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pf-del-tx="' + esc(row.id) + '">Hapus</button></td></tr>').join('') +
+                ledger.map((row) => '<tr><td>' + esc(row.date || '-') + '</td><td><strong>' + esc(row.type) + '</strong></td><td>' + esc(row.ticker || 'KAS') + '</td><td class="ac-num ' + (row.cashDeltaIdr >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtRp(row.cashDeltaIdr) + '</td><td class="ac-num">' + (row.realizedPnlDeltaIdr ? fmtRp(row.realizedPnlDeltaIdr) : '-') + '</td><td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pf-del-tx="' + esc(row.id) + '">Hapus</button></td></tr>').join('') +
                 '</tbody></table></div>'
               : '<p style="color:var(--ac-ink-2);">Belum ada catatan transaksi di akun ini.</p>') +
             (closed.length
               ? '<h3 style="margin:14px 0 8px; font-size:0.9rem;">Arsip Posisi Tertutup</h3><div class="ac-data-grid-wrap"><table class="ac-data-grid is-compact"><thead><tr><th>Emiten</th><th>Periode</th><th class="ac-num">Realized Bersih</th></tr></thead><tbody>' +
-                closed.map((c) => '<tr><td><strong>' + esc(c.ticker) + '</strong></td><td>' + esc(c.openedDate || '—') + ' s.d. ' + esc(c.closedDate || '—') + '</td><td class="ac-num ' + (c.realizedPnlIdr >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtRp(c.realizedPnlIdr) + '</td></tr>').join('') +
+                closed.map((c) => '<tr><td><strong>' + esc(c.ticker) + '</strong></td><td>' + esc(c.openedDate || '-') + ' s.d. ' + esc(c.closedDate || '-') + '</td><td class="ac-num ' + (c.realizedPnlIdr >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtRp(c.realizedPnlIdr) + '</td></tr>').join('') +
                 '</tbody></table></div>'
               : '') +
           '</section>' +

@@ -51,7 +51,7 @@
         `<div class="ac-split-main-drawer">` +
           `<div>` +
             `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Tabel ranking emiten BEI"><table class="ac-data-grid is-compact"><thead><tr><th class="ac-sticky-col"># Rank · Kode</th><th>Sektor</th><th class="ac-num">Harga</th><th class="ac-num">%</th><th class="ac-num">Nilai (M)</th><th class="ac-num">Free Float</th></tr></thead><tbody>` +
-              rows.map((x) => `<tr data-rk-pick="${esc(x.ticker)}" aria-selected="${rkState.selected?.ticker === x.ticker}"><td class="ac-sticky-col"><strong>#${x.rank}</strong> ${x.tied ? '<span class="ac-pill ac-pill-neutral">TIE</span> ' : ''}<strong>${esc(x.ticker)}</strong></td><td>${esc(x.sector || '—')}</td><td class="ac-num">Rp ${x.close != null ? nfInt.format(x.close) : '—'}</td><td class="ac-num ${(x.changePct || 0) >= 0 ? 'ac-pos' : 'ac-neg'}">${x.changePct != null ? ((x.changePct >= 0 ? '+' : '') + nfDec.format(x.changePct) + '%') : '—'}</td><td class="ac-num">${x.valueM != null ? nfDec.format(x.valueM) + ' M' : '—'}</td><td class="ac-num">${x.freeFloatPct != null ? nfDec.format(x.freeFloatPct) + '%' : '—'}</td></tr>`).join('') +
+              rows.map((x) => `<tr data-rk-pick="${esc(x.ticker)}" aria-selected="${rkState.selected?.ticker === x.ticker}"><td class="ac-sticky-col"><strong>#${x.rank}</strong> ${x.tied ? '<span class="ac-pill ac-pill-neutral">TIE</span> ' : ''}<strong>${esc(x.ticker)}</strong></td><td>${esc(x.sector || '-')}</td><td class="ac-num">Rp ${x.close != null ? nfInt.format(x.close) : '-'}</td><td class="ac-num ${(x.changePct || 0) >= 0 ? 'ac-pos' : 'ac-neg'}">${x.changePct != null ? ((x.changePct >= 0 ? '+' : '') + nfDec.format(x.changePct) + '%') : '-'}</td><td class="ac-num">${x.valueM != null ? nfDec.format(x.valueM) + ' M' : '-'}</td><td class="ac-num">${x.freeFloatPct != null ? nfDec.format(x.freeFloatPct) + '%' : '-'}</td></tr>`).join('') +
             `</tbody></table></div>` +
             `<div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">` +
               `<span style="font-size:0.8125rem;color:var(--ac-ink-2);">Halaman ${d.page} · Menampilkan ${rows.length} dari ${nfInt.format(d.totalCount)} emiten</span>` +
@@ -62,7 +62,7 @@
             (rkState.selected
               ? `<h2 style="margin-top:0;">${esc(rkState.selected.ticker)} · Peringkat #${rkState.selected.rank}</h2>` +
                 `<p style="font-size:0.8125rem;color:var(--ac-ink-2);">${esc(rkState.selected.name)} (${esc(rkState.selected.board)})</p>` +
-                `<div class="ac-cw-plan-grid" style="margin-bottom:10px;"><div>Sektor</div><div><strong>${esc(rkState.selected.sector)}</strong></div><div>Harga</div><div><strong>Rp ${rkState.selected.close != null ? nfInt.format(rkState.selected.close) : '—'}</strong></div><div>Nilai Transaksi</div><div><strong>${rkState.selected.valueM != null ? nfDec.format(rkState.selected.valueM) + ' M' : '—'}</strong></div><div>Free Float</div><div><strong>${rkState.selected.freeFloatPct != null ? nfDec.format(rkState.selected.freeFloatPct) + '%' : '—'}</strong></div></div>` +
+                `<div class="ac-cw-plan-grid" style="margin-bottom:10px;"><div>Sektor</div><div><strong>${esc(rkState.selected.sector)}</strong></div><div>Harga</div><div><strong>Rp ${rkState.selected.close != null ? nfInt.format(rkState.selected.close) : '-'}</strong></div><div>Nilai Transaksi</div><div><strong>${rkState.selected.valueM != null ? nfDec.format(rkState.selected.valueM) + ' M' : '-'}</strong></div><div>Free Float</div><div><strong>${rkState.selected.freeFloatPct != null ? nfDec.format(rkState.selected.freeFloatPct) + '%' : '-'}</strong></div></div>` +
                 `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="rkGoChartBtn">Buka Chart ${esc(rkState.selected.ticker)}</button>`
               : '<p>Pilih baris peringkat.</p>') +
           `</aside>` +
@@ -172,16 +172,16 @@
         `</header>` +
         `<div class="ac-disclosure-bar">${esc(d.note)}</div>` +
         `<section class="ac-ledger-strip">` +
-          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Pendapatan TTM</div><div class="ac-ledger-v">${ttm.revenueTtm != null ? nfDec.format(ttm.revenueTtm) + ' M' : '—'}</div><div class="ac-ledger-note">${esc(describeTtmMethod(ttm.ttmMethod))}</div></div>` +
-          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Laba Bersih TTM</div><div class="ac-ledger-v">${ttm.netIncomeTtm != null ? nfDec.format(ttm.netIncomeTtm) + ' M' : '—'}</div><div class="ac-ledger-note">OCF TTM: ${ttm.operatingCashFlowTtm != null ? nfDec.format(ttm.operatingCashFlowTtm) + ' M' : '—'}</div></div>` +
-          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Total Ekuitas (${esc(f.fundamental_period || 'Q')})</div><div class="ac-ledger-v">${f.equity != null ? nfDec.format(f.equity) + ' M' : '—'}</div><div class="ac-ledger-note">PBV: ${f.pbv != null ? nfDec.format(f.pbv) + 'x' : '—'} · FF KSEI: ${f.free_float_pct != null ? nfDec.format(f.free_float_pct) + '%' : '—'}</div></div>` +
-          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Kebijakan Terbit</div><div class="ac-ledger-v" style="font-size:1rem;">${esc(String(f.published_at || f.updated_at || '').slice(0, 10) || '—')}</div><div class="ac-ledger-note">Batas 4-5 bulan / manual</div></div>` +
+          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Pendapatan TTM</div><div class="ac-ledger-v">${ttm.revenueTtm != null ? nfDec.format(ttm.revenueTtm) + ' M' : '-'}</div><div class="ac-ledger-note">${esc(describeTtmMethod(ttm.ttmMethod))}</div></div>` +
+          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Laba Bersih TTM</div><div class="ac-ledger-v">${ttm.netIncomeTtm != null ? nfDec.format(ttm.netIncomeTtm) + ' M' : '-'}</div><div class="ac-ledger-note">OCF TTM: ${ttm.operatingCashFlowTtm != null ? nfDec.format(ttm.operatingCashFlowTtm) + ' M' : '-'}</div></div>` +
+          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Total Ekuitas (${esc(f.fundamental_period || 'Q')})</div><div class="ac-ledger-v">${f.equity != null ? nfDec.format(f.equity) + ' M' : '-'}</div><div class="ac-ledger-note">PBV: ${f.pbv != null ? nfDec.format(f.pbv) + 'x' : '-'} · FF KSEI: ${f.free_float_pct != null ? nfDec.format(f.free_float_pct) + '%' : '-'}</div></div>` +
+          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Kebijakan Terbit</div><div class="ac-ledger-v" style="font-size:1rem;">${esc(String(f.published_at || f.updated_at || '').slice(0, 10) || '-')}</div><div class="ac-ledger-note">Batas 4-5 bulan / manual</div></div>` +
         `</section>` +
         `<section class="ac-panel" style="margin-bottom:16px;"><div class="ac-panel-head"><h2>Tren Pendapatan &amp; Laba Bersih Kuartalan (${esc(d.unitLabel)})</h2><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="finGoChartBtn">Buka Chart ${esc(f.ticker)}</button></div><div class="ac-viz-box" id="finChartBox" style="height:260px;"></div></section>` +
         `<section class="ac-panel"><div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Tabel laporan keuangan emiten"><table class="ac-data-grid is-compact"><thead><tr><th class="ac-sticky-col">Pos (${finState.tab === 'ratios' ? 'Rasio / %' : esc(d.unitLabel)})</th>${periods.map((p) => `<th class="ac-num">${esc(p)}</th>`).join('')}</tr></thead><tbody>` +
           sRows.map((row) => {
             if (row.type === 'group') return `<tr><td colspan="${periods.length + 1}" style="background:var(--ac-surface-sunken);font-weight:700;">${esc(row.label)}</td></tr>`;
-            return `<tr style="${row.type === 'total' ? 'font-weight:700;' : ''}"><td class="ac-sticky-col">${esc(row.label)}</td>${(row.values || []).map((v) => `<td class="ac-num">${v == null ? '—' : nfDec.format(Number(v))}</td>`).join('')}</tr>`;
+            return `<tr style="${row.type === 'total' ? 'font-weight:700;' : ''}"><td class="ac-sticky-col">${esc(row.label)}</td>${(row.values || []).map((v) => `<td class="ac-num">${v == null ? '-' : nfDec.format(Number(v))}</td>`).join('')}</tr>`;
           }).join('') +
         `</tbody></table></div></section>` +
       `</div>`;
@@ -302,10 +302,10 @@
                       const hb = hscBadge(x.hscStatus);
                       return `<tr data-sp-inspect="${esc(x.ticker)}" aria-selected="${x.ticker === spState.selectedTicker ? 'true' : 'false'}">` +
                         `<td class="ac-sticky-col" style="min-width:118px;"><strong>${esc(x.ticker)}</strong><div style="font-size:0.7rem;color:var(--ac-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:114px;">${esc(String(x.name || ''))}</div></td>` +
-                        `<td>${esc(x.board || '—')}<div style="font-size:0.7rem;color:var(--ac-ink-3);">${esc(x.sector || '—')}</div></td>` +
-                        `<td class="ac-num" style="white-space:nowrap;"><strong>${x.effectiveFreeFloatPct != null ? nfDec.format(x.effectiveFreeFloatPct) + '%' : '—'}</strong></td>` +
+                        `<td>${esc(x.board || '-')}<div style="font-size:0.7rem;color:var(--ac-ink-3);">${esc(x.sector || '-')}</div></td>` +
+                        `<td class="ac-num" style="white-space:nowrap;"><strong>${x.effectiveFreeFloatPct != null ? nfDec.format(x.effectiveFreeFloatPct) + '%' : '-'}</strong></td>` +
                         `<td style="white-space:nowrap;"><span class="ac-pill ${x.hasBeiOverride ? 'ac-pill-brand' : 'ac-pill-neutral'}">${esc(x.freeFloatSourceTag === 'Estimasi KSEI' ? 'Est. KSEI' : x.freeFloatSourceTag)}</span></td>` +
-                        `<td class="ac-num">${x.investorCount != null ? nfInt.format(x.investorCount) : '—'}</td>` +
+                        `<td class="ac-num">${x.investorCount != null ? nfInt.format(x.investorCount) : '-'}</td>` +
                         `<td style="white-space:nowrap;"><span class="ac-pill ${hb.cls}" title="${esc(hb.label)}">${esc(hb.shortLabel)}</span></td>` +
                         `<td style="white-space:nowrap;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" style="white-space:nowrap;" data-sp-chart="${esc(x.ticker)}">Chart</button></td>` +
                       `</tr>`;
@@ -339,8 +339,8 @@
           `</div>` +
           `<div style="padding:10px;border:1px solid var(--ac-border-hairline);border-radius:var(--r-sm);background:var(--ac-bg);">` +
             `<div style="font-size:0.72rem;font-weight:700;color:var(--ac-ink-2);">Estimasi KSEI (${esc(det.kseiEstimate?.asOf || '-')})</div>` +
-            `<div style="font-size:1.1rem;font-weight:700;margin:4px 0;">${det.kseiEstimate?.freeFloatPct != null ? nfDec.format(det.kseiEstimate.freeFloatPct) + '%' : '—'}</div>` +
-            `<div style="font-size:0.72rem;color:var(--ac-ink-3);">Pemegang KSEI: ${det.investorCount != null ? nfInt.format(det.investorCount) : '—'}</div>` +
+            `<div style="font-size:1.1rem;font-weight:700;margin:4px 0;">${det.kseiEstimate?.freeFloatPct != null ? nfDec.format(det.kseiEstimate.freeFloatPct) + '%' : '-'}</div>` +
+            `<div style="font-size:0.72rem;color:var(--ac-ink-3);">Pemegang KSEI: ${det.investorCount != null ? nfInt.format(det.investorCount) : '-'}</div>` +
           `</div>` +
         `</div>` +
         (det.kseiEstimate?.holdersAbove5Pct?.length
@@ -413,7 +413,7 @@
             if (!mktChart || mktChart.isDisposed?.()) return;
             const ink = chartInk();
             mktChart.setOption({
-              tooltip: { trigger: 'axis', formatter: (params) => { const p = params[0]; const s = topSec[p.dataIndex]; return `${s.sector}<br/>Jumlah Emiten: ${s.count}<br/>Rata2 Free Float: ${s.avgFreeFloatPct ?? '—'}%`; } },
+              tooltip: { trigger: 'axis', formatter: (params) => { const p = params[0]; const s = topSec[p.dataIndex]; return `${s.sector}<br/>Jumlah Emiten: ${s.count}<br/>Rata2 Free Float: ${s.avgFreeFloatPct ?? '-'}%`; } },
               grid: { left: 10, right: 20, top: 14, bottom: 24, containLabel: true },
               xAxis: { type: 'value', name: '% FF', nameTextStyle: { color: ink.muted }, axisLabel: { color: ink.muted, fontSize: 10 }, splitLine: { lineStyle: { color: ink.grid } } },
               yAxis: { type: 'category', inverse: true, data: topSec.map((s) => s.sector), axisLabel: { color: ink.text, fontSize: 11 } },

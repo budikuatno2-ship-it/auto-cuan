@@ -136,9 +136,9 @@
                         '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">' +
                           '<div><strong>' + esc(it.ticker) + '</strong><div style="font-size:0.75rem; color:var(--ac-ink-3);">' + esc(it.name || it.ticker) + '</div></div>' +
                           '<div style="text-align:right;"><strong class="ac-num">' + (it.lastPrice != null ? fmtRp(it.lastPrice) : 'DATA_UNAVAILABLE') + '</strong>' +
-                            '<div class="ac-num ' + (chg == null ? '' : (chg >= 0 ? 'ac-pos' : 'ac-neg')) + '" style="font-size:0.78rem;">' + (chg != null ? ((chg >= 0 ? '+' : '') + nfDec.format(chg) + '%') : '—') + '</div></div>' +
+                            '<div class="ac-num ' + (chg == null ? '' : (chg >= 0 ? 'ac-pos' : 'ac-neg')) + '" style="font-size:0.78rem;">' + (chg != null ? ((chg >= 0 ? '+' : '') + nfDec.format(chg) + '%') : '-') + '</div></div>' +
                         '</div>' +
-                        '<div style="margin:6px 0; font-size:0.8rem; color:var(--ac-ink-2);">Target: ' + (it.targetPrice != null ? fmtRp(it.targetPrice) : '—') + ' · ' + esc(it.notes || 'Tanpa catatan') + '</div>' +
+                        '<div style="margin:6px 0; font-size:0.8rem; color:var(--ac-ink-2);">Target: ' + (it.targetPrice != null ? fmtRp(it.targetPrice) : '-') + ' · ' + esc(it.notes || 'Tanpa catatan') + '</div>' +
                         '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
                           '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-wl-chart="' + esc(it.ticker) + '">Chart</button>' +
                           '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-wl-bandar="' + esc(it.ticker) + '">Bandar</button>' +
@@ -151,11 +151,11 @@
                     items.map((it) => {
                       const chg = it.changePct != null ? Number(it.changePct) : null;
                       return '<tr>' +
-                        '<td class="ac-sticky-col"><strong>' + esc(it.ticker) + '</strong><div style="font-size:0.74rem; color:var(--ac-ink-3);">' + esc(it.name || it.ticker) + ' · ' + esc(it.sector || '—') + '</div></td>' +
+                        '<td class="ac-sticky-col"><strong>' + esc(it.ticker) + '</strong><div style="font-size:0.74rem; color:var(--ac-ink-3);">' + esc(it.name || it.ticker) + ' · ' + esc(it.sector || '-') + '</div></td>' +
                         '<td class="ac-num">' + (it.lastPrice != null ? ('<strong>' + fmtRp(it.lastPrice) + '</strong><div style="font-size:0.7rem;color:var(--ac-ink-3);">' + esc(it.priceDate || 'EOD') + '</div>') : '<span class="ac-pill ac-pill-warn">DATA_UNAVAILABLE</span>') + '</td>' +
-                        '<td class="ac-num ' + (chg == null ? '' : (chg >= 0 ? 'ac-pos' : 'ac-neg')) + '">' + (chg != null ? ((chg >= 0 ? '+' : '') + nfDec.format(chg) + '%') : '—') + '</td>' +
-                        '<td class="ac-num">' + (it.targetPrice != null ? fmtRp(it.targetPrice) : '—') + '</td>' +
-                        '<td style="max-width:240px; color:var(--ac-ink-2); font-size:0.82rem;">' + esc(it.notes || '—') + '</td>' +
+                        '<td class="ac-num ' + (chg == null ? '' : (chg >= 0 ? 'ac-pos' : 'ac-neg')) + '">' + (chg != null ? ((chg >= 0 ? '+' : '') + nfDec.format(chg) + '%') : '-') + '</td>' +
+                        '<td class="ac-num">' + (it.targetPrice != null ? fmtRp(it.targetPrice) : '-') + '</td>' +
+                        '<td style="max-width:240px; color:var(--ac-ink-2); font-size:0.82rem;">' + esc(it.notes || '-') + '</td>' +
                         '<td><div style="display:flex; gap:6px; flex-wrap:wrap;">' +
                           '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-wl-chart="' + esc(it.ticker) + '">Chart</button>' +
                           '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-wl-bandar="' + esc(it.ticker) + '">Bandar</button>' +

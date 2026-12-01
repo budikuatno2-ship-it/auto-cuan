@@ -778,18 +778,20 @@
   .ac-cmd-trigger { max-width: 68px; min-width: 32px; padding: 0 6px; font-size: 0.72rem; }
   .ac-icon-btn { min-width: 30px; min-height: 34px; padding: 0 5px; font-size: 0.72rem; }
   #sessionUserBadge {
+    display: inline-block;
+    vertical-align: middle;
     max-width: 62px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    padding: 2px 6px;
+    padding: 3px 7px;
     font-size: 0.6875rem;
   }
 }
 
 @media (max-width: 360px) {
   .ac-grid-4 { grid-template-columns: 1fr; }
-  #sessionUserBadge { max-width: 52px; padding: 2px 5px; }
+  #sessionUserBadge { max-width: 54px; padding: 3px 6px; }
 }
 
 /* Focus & True Fullscreen Chart Shell Overrides (FC-05) */

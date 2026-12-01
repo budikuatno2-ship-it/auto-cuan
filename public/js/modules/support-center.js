@@ -13,7 +13,7 @@
     return 'ac-pill-neutral';
   }
   function formatTimeWib(iso) {
-    if (!iso) return '—';
+    if (!iso) return '-';
     try {
       return new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' WIB';
     } catch (_) {

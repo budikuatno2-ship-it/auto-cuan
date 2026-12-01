@@ -1,4 +1,4 @@
-/* Auto Cuan Strategy Lab UI Module — Conditional 1D SQLite Backtest Engine + 20 Validity Hazards */
+/* Auto Cuan Strategy Lab UI Module - Conditional 1D SQLite Backtest Engine + 20 Validity Hazards */
 (function (root) {
   'use strict';
 
@@ -9,12 +9,12 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function fmtRp(v) {
-    if (v == null || !Number.isFinite(Number(v))) return '—';
+    if (v == null || !Number.isFinite(Number(v))) return '-';
     const n = Math.round(Number(v));
     return (n < 0 ? '-Rp ' : 'Rp ') + nfInt.format(Math.abs(n));
   }
   function fmtPct(v) {
-    if (v == null || !Number.isFinite(Number(v))) return '—';
+    if (v == null || !Number.isFinite(Number(v))) return '-';
     const n = Number(v);
     return (n > 0 ? '+' : '') + nf2.format(n) + '%';
   }
@@ -338,12 +338,12 @@
 
         (res && res.ok && activeMetrics
           ? '<div data-testid="sl-results-panel">' +
-              (res.overfitWarning ? '<div class="ac-banner-warn" style="margin-bottom:12px;">Peringatan Validasi: <strong>' + esc(res.overfitWarning) + '</strong> — gunakan Chronological Holdout 70/30 atau Walk-Forward untuk menguji ketahanan Out-of-Sample.</div>' : '') +
+              (res.overfitWarning ? '<div class="ac-banner-warn" style="margin-bottom:12px;">Peringatan Validasi: <strong>' + esc(res.overfitWarning) + '</strong> - gunakan Chronological Holdout 70/30 atau Walk-Forward untuk menguji ketahanan Out-of-Sample.</div>' : '') +
               '<div class="ac-kpi-grid" style="margin-bottom:12px;">' +
                 '<div class="ac-kpi-card"><div class="ac-kpi-label">Return Bersih (Pasca-Biaya)</div><div class="ac-kpi-num ' + ((activeMetrics.netReturnPct || 0) >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtPct(activeMetrics.netReturnPct) + '</div><div class="ac-kpi-sub">Kotor: ' + fmtPct(activeMetrics.grossReturnPct) + ' · Biaya: ' + fmtPct(activeMetrics.costDragPct) + '</div></div>' +
                 '<div class="ac-kpi-card"><div class="ac-kpi-label">vs IHSG (Alpha)</div><div class="ac-kpi-num ' + ((activeMetrics.alphaVsBenchmarkPct || 0) >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtPct(activeMetrics.alphaVsBenchmarkPct) + '</div><div class="ac-kpi-sub">IHSG Periode Sama: ' + fmtPct(activeMetrics.benchmarkReturnPct) + '</div></div>' +
-                '<div class="ac-kpi-card"><div class="ac-kpi-label">Win Rate &amp; Wilson 95% CI</div><div class="ac-kpi-num">' + (activeMetrics.winRatePct != null ? nf2.format(activeMetrics.winRatePct) + '%' : '—') + '</div><div class="ac-kpi-sub">CI: ' + esc(activeMetrics.wilson95Ci?.label || '—') + ' · N=' + Number(activeMetrics.resolvedTradesCount || 0) + (activeMetrics.sampleTooSmall ? ' (SAMPEL KECIL <30)' : '') + '</div></div>' +
-                '<div class="ac-kpi-card"><div class="ac-kpi-label">Max Drawdown MtM</div><div class="ac-kpi-num ac-neg">-' + nf2.format(Math.abs(activeMetrics.maxDrawdownPct || 0)) + '%</div><div class="ac-kpi-sub">PF: ' + (activeMetrics.profitFactor != null ? nf2.format(activeMetrics.profitFactor) : '—') + ' · Exp: ' + (activeMetrics.expectancyR != null ? nf2.format(activeMetrics.expectancyR) + 'R' : '—') + '</div></div>' +
+                '<div class="ac-kpi-card"><div class="ac-kpi-label">Win Rate &amp; Wilson 95% CI</div><div class="ac-kpi-num">' + (activeMetrics.winRatePct != null ? nf2.format(activeMetrics.winRatePct) + '%' : '-') + '</div><div class="ac-kpi-sub">CI: ' + esc(activeMetrics.wilson95Ci?.label || '-') + ' · N=' + Number(activeMetrics.resolvedTradesCount || 0) + (activeMetrics.sampleTooSmall ? ' (SAMPEL KECIL <30)' : '') + '</div></div>' +
+                '<div class="ac-kpi-card"><div class="ac-kpi-label">Max Drawdown MtM</div><div class="ac-kpi-num ac-neg">-' + nf2.format(Math.abs(activeMetrics.maxDrawdownPct || 0)) + '%</div><div class="ac-kpi-sub">PF: ' + (activeMetrics.profitFactor != null ? nf2.format(activeMetrics.profitFactor) : '-') + ' · Exp: ' + (activeMetrics.expectancyR != null ? nf2.format(activeMetrics.expectancyR) + 'R' : '-') + '</div></div>' +
               '</div>' +
 
               '<div class="ac-tabs-row" role="tablist">' +
@@ -359,7 +359,7 @@
                     '<div style="display:grid; grid-template-columns:' + (isMob ? '1fr' : 'repeat(3,1fr)') + '; gap:8px; margin-top:10px;">' +
                       ['bull', 'sideways', 'bear'].map((rg) => {
                         const rObj = activeMetrics.regimeBreakdown?.[rg] || {};
-                        return '<div style="padding:8px 10px; border:1px solid var(--ac-border-hairline); border-radius:var(--r-sm); font-size:0.82rem;">Rezim <strong>' + esc(rg.toUpperCase()) + '</strong>: N=' + Number(rObj.tradesCount || 0) + ' · Win: ' + (rObj.winRatePct != null ? nf2.format(rObj.winRatePct) + '%' : '—') + '</div>';
+                        return '<div style="padding:8px 10px; border:1px solid var(--ac-border-hairline); border-radius:var(--r-sm); font-size:0.82rem;">Rezim <strong>' + esc(rg.toUpperCase()) + '</strong>: N=' + Number(rObj.tradesCount || 0) + ' · Win: ' + (rObj.winRatePct != null ? nf2.format(rObj.winRatePct) + '%' : '-') + '</div>';
                       }).join('') +
                     '</div>' +
                   '</section>'
@@ -370,14 +370,14 @@
                         : '<div class="ac-data-grid-wrap"><table class="ac-data-grid is-compact"><thead><tr><th>Sinyal</th><th>Masuk</th><th>Keluar</th><th class="ac-num">Lot</th><th class="ac-num">Harga Masuk</th><th class="ac-num">Harga Keluar</th><th class="ac-num">Net P&amp;L</th><th>Alasan</th></tr></thead><tbody>' +
                             activeTrades.map((t) =>
                               '<tr data-sl-trade-date="' + esc(t.entryDate || t.signalDate) + '" style="cursor:pointer;">' +
-                                '<td class="ac-num">' + esc(t.signalDate || '—') + '</td>' +
-                                '<td class="ac-num">' + esc(t.entryDate || '—') + '</td>' +
-                                '<td class="ac-num">' + esc(t.exitDate || '—') + '</td>' +
+                                '<td class="ac-num">' + esc(t.signalDate || '-') + '</td>' +
+                                '<td class="ac-num">' + esc(t.entryDate || '-') + '</td>' +
+                                '<td class="ac-num">' + esc(t.exitDate || '-') + '</td>' +
                                 '<td class="ac-num">' + Number(t.lots || 0) + '</td>' +
                                 '<td class="ac-num">' + nfInt.format(Math.round(t.entryPrice || 0)) + '</td>' +
                                 '<td class="ac-num">' + nfInt.format(Math.round(t.exitPrice || 0)) + '</td>' +
                                 '<td class="ac-num ' + ((t.netPnlIdr || 0) >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtRp(t.netPnlIdr) + '</td>' +
-                                '<td><span class="ac-pill ' + ((t.netPnlIdr || 0) >= 0 ? 'ac-pill-ok' : 'ac-pill-bad') + '">' + esc(t.exitReason || '—') + '</span></td>' +
+                                '<td><span class="ac-pill ' + ((t.netPnlIdr || 0) >= 0 ? 'ac-pill-ok' : 'ac-pill-bad') + '">' + esc(t.exitReason || '-') + '</span></td>' +
                               '</tr>'
                             ).join('') +
                           '</tbody></table></div>') +
@@ -385,7 +385,7 @@
                   : '<section class="ac-panel" style="margin-bottom:14px;"><div class="ac-panel-head"><h2>Walk-Forward Sequential Folds (Non-Overlapping OOS)</h2></div>' +
                       '<div class="ac-data-grid-wrap"><table class="ac-data-grid is-compact"><thead><tr><th>Fold</th><th>Rentang Train (IS)</th><th>Rentang Uji (OOS)</th><th class="ac-num">OOS Trade</th><th class="ac-num">OOS Win Rate</th><th class="ac-num">OOS Return</th></tr></thead><tbody>' +
                         (res.folds || []).map((f) =>
-                          '<tr><td>#' + Number(f.fold) + ' (' + esc(f.type) + ')</td><td class="ac-num">' + esc(f.trainRange) + '</td><td class="ac-num">' + esc(f.testRange) + '</td><td class="ac-num">' + Number(f.oosTrades || 0) + '</td><td class="ac-num">' + (f.oosWinRatePct != null ? nf2.format(f.oosWinRatePct) + '%' : '—') + '</td><td class="ac-num ' + ((f.oosNetReturnPct || 0) >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtPct(f.oosNetReturnPct) + '</td></tr>'
+                          '<tr><td>#' + Number(f.fold) + ' (' + esc(f.type) + ')</td><td class="ac-num">' + esc(f.trainRange) + '</td><td class="ac-num">' + esc(f.testRange) + '</td><td class="ac-num">' + Number(f.oosTrades || 0) + '</td><td class="ac-num">' + (f.oosWinRatePct != null ? nf2.format(f.oosWinRatePct) + '%' : '-') + '</td><td class="ac-num ' + ((f.oosNetReturnPct || 0) >= 0 ? 'ac-pos' : 'ac-neg') + '">' + fmtPct(f.oosNetReturnPct) + '</td></tr>'
                         ).join('') +
                       '</tbody></table></div>' +
                     '</section>') +

@@ -65,7 +65,7 @@
         '<div class="ac-split-55-45">' +
           '<section class="ac-panel"><h2>Informasi Profil Akun</h2>' +
             '<div style="display:grid; gap:10px;">' +
-              '<div>Username: <strong>' + esc(prof.username || appState.user?.username || '—') + '</strong></div>' +
+              '<div>Username: <strong>' + esc(prof.username || appState.user?.username || '-') + '</strong></div>' +
               '<div>Email Terdaftar: <strong data-testid="acc-email-display">' + esc(prof.email || 'Belum ditautkan') + '</strong></div>' +
               '<div>Status Persetujuan: <span class="ac-pill ac-pill-ok">' + esc(prof.approvalStatus || 'approved') + '</span></div>' +
               '<div>Tingkat Paket: <span class="ac-pill ac-pill-brand">' + esc(sub.tier || prof.role || 'MEMBER') + '</span> · Paket Aktif: <strong>' + esc(sub.activePlanCode || 'FREE') + '</strong></div>' +
@@ -239,7 +239,7 @@
   function renderNoteDetailCard(n, canEdit, compact) {
     const g = computeRangeBarGeometry(n);
     const edits = Array.isArray(n.edits) ? n.edits : [];
-    const expStr = n.expires_at ? String(n.expires_at).slice(0, 16).replace('T', ' ') + ' WIB' : '—';
+    const expStr = n.expires_at ? String(n.expires_at).slice(0, 16).replace('T', ' ') + ' WIB' : '-';
     return (
       '<article class="an-card" data-note-id="' + esc(n.id) + '" style="display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--ac-border-hairline);border-radius:var(--r-md);background:var(--ac-surface);">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">' +
@@ -259,7 +259,7 @@
           '<div><span style="color:var(--ac-ink-3);display:block;">Area Pantau</span><strong class="ac-num">' + nfInt.format(n.zone_lo || 0) + '–' + nfInt.format(n.zone_hi || 0) + '</strong></div>' +
           '<div><span style="color:var(--ac-ink-3);display:block;">Batas Risiko</span><strong class="ac-num ac-neg">' + nfInt.format(n.risk_limit || 0) + '</strong></div>' +
           '<div><span style="color:var(--ac-ink-3);display:block;">Target TP1 / TP2</span><strong class="ac-num ac-pos">' + nfInt.format(n.tp1 || 0) + (n.tp2 ? ' / ' + nfInt.format(n.tp2) : '') + '</strong></div>' +
-          '<div><span style="color:var(--ac-ink-3);display:block;">R:R / Harga EOD</span><strong class="ac-num">' + (n.rr_ratio ? '1:' + Number(n.rr_ratio).toFixed(2) : '—') + ' · ' + (n.current_price != null ? nfInt.format(n.current_price) : '—') + '</strong></div>' +
+          '<div><span style="color:var(--ac-ink-3);display:block;">R:R / Harga EOD</span><strong class="ac-num">' + (n.rr_ratio ? '1:' + Number(n.rr_ratio).toFixed(2) : '-') + ' · ' + (n.current_price != null ? nfInt.format(n.current_price) : '-') + '</strong></div>' +
         '</div>' +
 
         '<div class="rb" aria-label="Posisi harga terhadap batas risiko dan target">' +
@@ -275,7 +275,7 @@
           (n.result_pct != null ? '<span class="' + (Number(n.result_pct) >= 0 ? 'ac-pos' : 'ac-neg') + '"><strong>Hasil: ' + (Number(n.result_pct) >= 0 ? '+' : '') + Number(n.result_pct).toFixed(2) + '%</strong></span>' : '') +
         '</div>' +
 
-        '<p style="margin:0;font-size:0.83rem;"><strong>Alasan:</strong> ' + esc(n.reason || '—') + '</p>' +
+        '<p style="margin:0;font-size:0.83rem;"><strong>Alasan:</strong> ' + esc(n.reason || '-') + '</p>' +
         '<div style="font-size:0.8rem;color:var(--ac-ink-2);"><strong>Invalidasi:</strong> ' + esc(n.invalidation_condition || 'Penutupan di bawah batas risiko.') + '</div>' +
         (n.notes && !compact ? '<div style="font-size:0.78rem;color:var(--ac-ink-3);">Catatan: ' + esc(n.notes) + '</div>' : '') +
         (n.closed_reason ? '<div style="font-size:0.78rem;color:var(--ac-ink-2);"><strong>Penutupan:</strong> ' + esc(n.closed_reason) + '</div>' : '') +
@@ -426,7 +426,7 @@
                   '<td><strong>' + esc(n.ticker) + '</strong></td>' +
                   '<td>' + esc(n.strategy) + '</td>' +
                   '<td class="ac-num">' + nfInt.format(n.zone_lo || 0) + '–' + nfInt.format(n.zone_hi || 0) + '</td>' +
-                  '<td class="ac-num">' + (n.rr_ratio ? '1:' + Number(n.rr_ratio).toFixed(2) : '—') + '</td>' +
+                  '<td class="ac-num">' + (n.rr_ratio ? '1:' + Number(n.rr_ratio).toFixed(2) : '-') + '</td>' +
                   '<td><span class="ac-pill ' + noteStatusClass(n.status) + '">' + esc(n.status) + '</span></td>' +
                 '</tr>'
               ).join('') +
@@ -462,7 +462,7 @@
         '<div class="ac-kpi-grid" style="margin-bottom:14px;">' +
           '<div class="ac-kpi-card"><div class="ac-kpi-label">Catatan Aktif</div><div class="ac-kpi-num">' + nfInt.format((sum.activeCount || 0) + (sum.inZoneCount || 0)) + '</div><div class="ac-kpi-sub">Catatan kedaluwarsa otomatis ke Riwayat</div></div>' +
           '<div class="ac-kpi-card"><div class="ac-kpi-label">Tercapai TP / Riwayat</div><div class="ac-kpi-num">' + nfInt.format(sum.hitTargetCount || 0) + ' / ' + nfInt.format(sum.historyCount || 0) + '</div><div class="ac-kpi-sub">Total histori penutupan</div></div>' +
-          '<div class="ac-kpi-card"><div class="ac-kpi-label">Rerata Hasil Tercatat</div><div class="ac-kpi-num ' + ((avgResultPct || 0) >= 0 ? 'ac-pos' : 'ac-neg') + '">' + (avgResultPct != null ? ((avgResultPct >= 0 ? '+' : '') + avgResultPct.toFixed(2) + '%') : '—') + '</div><div class="ac-kpi-sub">Basis tengah area pantau</div></div>' +
+          '<div class="ac-kpi-card"><div class="ac-kpi-label">Rerata Hasil Tercatat</div><div class="ac-kpi-num ' + ((avgResultPct || 0) >= 0 ? 'ac-pos' : 'ac-neg') + '">' + (avgResultPct != null ? ((avgResultPct >= 0 ? '+' : '') + avgResultPct.toFixed(2) + '%') : '-') + '</div><div class="ac-kpi-sub">Basis tengah area pantau</div></div>' +
           '<div class="ac-kpi-card"><div class="ac-kpi-label">Draf &amp; Arsip</div><div class="ac-kpi-num">' + nfInt.format(sum.historyCount || 0) + ' riwayat</div><div class="ac-kpi-sub">' + (d.canEdit ? (nfInt.format(sum.draftCount || 0) + ' draf privat admin') : 'Draf disembunyikan bagi anggota') + '</div></div>' +
         '</div>' +
 
@@ -637,7 +637,7 @@
   }
 
   function fmtRp(v) {
-    if (v == null || !Number.isFinite(Number(v))) return '—';
+    if (v == null || !Number.isFinite(Number(v))) return '-';
     return 'Rp ' + nfInt.format(Math.round(Number(v)));
   }
 

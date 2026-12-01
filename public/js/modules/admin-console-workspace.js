@@ -8,7 +8,7 @@
   }
   function fmtRp(n) { return 'Rp ' + nfInt.format(Math.round(Number(n) || 0)); }
   function fmtWib(iso) {
-    if (!iso) return '—';
+    if (!iso) return '-';
     const ms = Date.parse(iso);
     if (!Number.isFinite(ms)) return String(iso);
     const wib = new Date(ms + 7 * 3600000);
@@ -127,7 +127,7 @@
         `<p style="margin:0 0 10px;font-size:0.82rem;color:var(--ac-ink-2);">${esc(q.upstreamReadOnlyNotice || '')}</p>` +
         `<div style="display:flex;gap:18px;flex-wrap:wrap;font-size:0.84rem;margin-bottom:10px;">` +
           `<div>Pemakaian Tercatat Lokal: <strong>${nfInt.format(q.usedToday || 0)}</strong> / <strong>${nfInt.format(q.dailyLimit || 0)}</strong></div>` +
-          `<div>Kedaluwarsa Paket: <strong>${esc(q.packageExpiresAt ? String(q.packageExpiresAt).slice(0, 10) : '—')}</strong></div>` +
+          `<div>Kedaluwarsa Paket: <strong>${esc(q.packageExpiresAt ? String(q.packageExpiresAt).slice(0, 10) : '-')}</strong></div>` +
           `<div>API p95: <strong>${sum.apiLatencyP95Ms != null ? sum.apiLatencyP95Ms + ' ms' : 'DATA_UNAVAILABLE'}</strong></div>` +
         `</div>` +
         `<form id="admQuotaForm">` +
@@ -371,7 +371,7 @@
           `<div class="ac-data-grid-wrap"><table class="ac-data-grid is-compact"><thead><tr><th>Job Pipeline</th><th>Jam WIB</th><th>Hari</th><th>5 Jadwal Berikutnya</th><th>Aksi</th></tr></thead><tbody>` +
             (d.jobs || []).map((j) => `<tr><td><strong>${esc(j.name)}</strong></td><td><input class="ac-input ac-num" style="width:76px;" data-job-time="${esc(j.id)}" value="${esc(j.timeWib)}"></td><td>${esc((j.days || []).join(', '))}</td><td style="font-size:0.72rem;">${(j.nextRuns || []).slice(0, 3).map(esc).join('<br>')}</td><td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-job-save="${esc(j.id)}">Simpan</button></td></tr>`).join('') +
           `</tbody></table></div>` +
-          (fc.length ? `<div style="margin-top:10px;font-size:0.8rem;color:var(--ac-ink-2);">Prakiraan Backfill Sisa: <strong>${nfInt.format(ov.backfillForecast.remainingRequests || 0)}</strong> req · Perkiraan selesai: <strong>${esc(ov.backfillForecast.finishDate || '—')}</strong></div>` : '') +
+          (fc.length ? `<div style="margin-top:10px;font-size:0.8rem;color:var(--ac-ink-2);">Prakiraan Backfill Sisa: <strong>${nfInt.format(ov.backfillForecast.remainingRequests || 0)}</strong> req · Perkiraan selesai: <strong>${esc(ov.backfillForecast.finishDate || '-')}</strong></div>` : '') +
         `</section>`;
       body.querySelectorAll('[data-job-save]').forEach((b) => b.addEventListener('click', async () => {
         const jid = b.getAttribute('data-job-save');
