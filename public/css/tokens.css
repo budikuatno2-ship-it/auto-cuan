@@ -102,10 +102,19 @@
   --z-tooltip: 140;
 
   --dur-instant: 90ms;
-  --dur-fast: 150ms;
-  --dur-norm: 200ms;
-  --dur-drawer: 240ms;
+  --dur-fast: 160ms;
+  --dur-norm: 240ms;
+  --dur-drawer: 280ms;
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ac-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ac-ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --ac-ease-spring: cubic-bezier(0.16, 1.12, 0.3, 1);
+  --ac-dur-micro: 150ms;
+  --ac-dur-comp: 240ms;
+  --ac-dur-overlay: 280ms;
+  --ac-dur-route: 280ms;
+  --ac-dur-hero: 680ms;
+  --ac-stagger-step: 58ms;
   --ac-disabled-opacity: 0.48;
 
   --ac-row-h: 40px;
@@ -188,7 +197,7 @@ body {
 .ac-topbar,
 .ac-rail,
 .ac-panel {
-  transition: background-color 160ms var(--ease-editorial), border-color 160ms var(--ease-editorial), color 160ms var(--ease-editorial);
+  transition: background-color 240ms var(--ease-editorial), border-color 240ms var(--ease-editorial), color 240ms var(--ease-editorial);
 }
 
 .ac-num {

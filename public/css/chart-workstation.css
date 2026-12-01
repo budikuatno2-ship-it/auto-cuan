@@ -134,6 +134,30 @@ body.ac-route-chart .ac-workspace {
   align-items: stretch;
   min-width: 0;
   position: relative;
+  transition: grid-template-columns 220ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ac-cw-inspector .ac-cw-card {
+  animation: acSubpanelReveal 240ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.ac-cw-inspector .ac-cw-card:nth-child(2) { animation-delay: 48ms; }
+.ac-cw-inspector .ac-cw-card:nth-child(3) { animation-delay: 96ms; }
+.ac-cw-inspector .ac-cw-card:nth-child(4) { animation-delay: 144ms; }
+@keyframes acCwEdgeSweep {
+  0% { transform: translate3d(-100%, 0, 0); opacity: 0.4; }
+  50% { opacity: 1; }
+  100% { transform: translate3d(100%, 0, 0); opacity: 0.4; }
+}
+.ac-cw-stage.is-loading::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--ac-brand), var(--ac-accent-gold), transparent);
+  animation: acCwEdgeSweep 950ms linear infinite;
+  pointer-events: none;
+  z-index: 4;
 }
 
 .ac-cw-body.is-inspector-collapsed,

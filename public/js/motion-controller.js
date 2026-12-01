@@ -104,16 +104,53 @@
     if (!containerEl) return;
     routeTransitions += 1;
     if (isPaused()) return;
-    replayClass(containerEl, 'ac-route-enter', 250);
-    const items = containerEl.querySelectorAll('.ac-kpi-card, .ac-panel, .ac-ledger-strip');
+    replayClass(containerEl, 'ac-route-enter', 320);
+    const items = containerEl.querySelectorAll('.ac-kpi-card, .ac-panel, .ac-ledger-strip, .an-card, .ac-rule-card');
     let idx = 0;
     items.forEach((node) => {
-      if (idx >= 6) return;
+      if (idx >= 10) return;
       if (node.closest('.ac-cw-chart-box')) return;
       node.style.setProperty('--ac-stagger-i', String(idx));
       node.classList.add('ac-stagger-item');
       idx += 1;
     });
+  }
+
+  let subpanelTimer = null;
+  let lastSubInteractAt = 0;
+  let wsObserved = false;
+
+  function animateSubpanel(el) {
+    if (!el || isPaused()) return;
+    if (el.closest('.ac-cw-chart-box')) return;
+    replayClass(el, 'ac-subpanel-enter', 260);
+  }
+
+  function observeWorkspaceInteractions(rootEl) {
+    if (!rootEl || wsObserved) return;
+    wsObserved = true;
+    rootEl.addEventListener('click', (ev) => {
+      const trigger = ev.target && ev.target.closest
+        ? ev.target.closest('[role="tab"], .ac-tab-btn, .ac-subtab-btn, [data-adm-tab], [data-adm-grp], [data-pf-tab], [data-ca-tab], [data-sup-view], [data-scr-horizon], [data-ai-tab], [data-cw-mode], [data-rk-pick]')
+        : null;
+      if (trigger) lastSubInteractAt = Date.now();
+    }, true);
+    if (typeof MutationObserver !== 'undefined') {
+      const obs = new MutationObserver(() => {
+        if (isPaused()) return;
+        if (Date.now() - lastSubInteractAt > 900) return;
+        if (subpanelTimer) clearTimeout(subpanelTimer);
+        subpanelTimer = setTimeout(() => {
+          subpanelTimer = 0;
+          if (rootEl.getAttribute('data-render-ready') !== 'true') return;
+          const target = rootEl.querySelector('#adminTabBody, #supViewHost, #stockAiPanelHost, .ac-split-55-45, .an-grid, .ac-tab-panel') || rootEl.firstElementChild;
+          if (target && !target.closest('.ac-cw-chart-box') && !target.querySelector('.ac-cw-chart-box')) {
+            animateSubpanel(target);
+          }
+        }, 16);
+      });
+      obs.observe(rootEl, { childList: true, subtree: true });
+    }
   }
 
   function pulseInspector(panelEl) {
@@ -157,6 +194,8 @@
     showRouteSkeleton,
     cancelRouteSkeleton,
     onRouteEnter,
+    animateSubpanel,
+    observeWorkspaceInteractions,
     pulseInspector,
     animateNumber,
     getTelemetry

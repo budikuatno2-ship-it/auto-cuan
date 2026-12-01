@@ -1132,9 +1132,12 @@
     await ensureChartVendorLoaded();
     if (!containerRef) return;
     if (deferredBelowRaf) { clearTimeout(deferredBelowRaf); deferredBelowRaf = 0; }
-    destroyCharts();
+    const stageEl = containerRef.querySelector('.ac-cw-stage');
+    if (stageEl) stageEl.classList.add('is-loading');
     const ok = await fetchMarketPayload(state.ticker, state.tf, state.mode);
+    if (stageEl) stageEl.classList.remove('is-loading');
     if (!ok || !containerRef) return;
+    destroyCharts();
     const genSnapshot = state.requestGen;
     paintShell(containerRef);
     if (belowHostRef && root.ACStockAiPanel) {

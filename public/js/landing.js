@@ -74,10 +74,42 @@
     });
   }
 
-  // Pause decorative animation offscreen / background tab + staggered reveal observer
+  // Pause decorative animation offscreen / background tab + scroll progress + subtle hero parallax
   document.addEventListener('visibilitychange', function () {
     htmlEl.classList.toggle('ac-tab-hidden', document.hidden);
   });
+
+  var scrollProgEl = document.getElementById('lpScrollProgress');
+  var heroSectionEl = document.querySelector('.lp-hero');
+  var showcaseSectionEl = document.getElementById('lpShowcase');
+  var scrollTickPending = false;
+  function updateScrollProgress() {
+    scrollTickPending = false;
+    var docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    var p = Math.max(0, Math.min(1, (window.scrollY || window.pageYOffset || 0) / docH));
+    if (scrollProgEl) scrollProgEl.style.setProperty('--lp-scroll-p', p.toFixed(4));
+    if (heroSectionEl && !htmlEl.classList.contains('ac-motion-paused')) {
+      var heroShift = Math.min(24, Math.max(0, (window.scrollY || 0) * 0.04));
+      heroSectionEl.style.setProperty('--lp-hero-px', heroShift.toFixed(1) + 'px');
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!scrollTickPending) {
+      scrollTickPending = true;
+      requestAnimationFrame(updateScrollProgress);
+    }
+  }, { passive: true });
+  updateScrollProgress();
+
+  if (window.IntersectionObserver) {
+    var ambientIo = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        entry.target.classList.toggle('is-inview', entry.isIntersecting);
+      });
+    }, { threshold: 0.02 });
+    if (heroSectionEl) ambientIo.observe(heroSectionEl);
+    if (showcaseSectionEl) ambientIo.observe(showcaseSectionEl);
+  }
 
   var revealEls = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
   if (window.IntersectionObserver && revealEls.length) {
@@ -108,6 +140,7 @@
   var pillarButtons = Array.prototype.slice.call(document.querySelectorAll('#lpPillarLedger .lp-pillar-item'));
   var pillarTagEl = document.getElementById('lpPillarDetailTag');
   var pillarTextEl = document.getElementById('lpPillarDetailText');
+  var pillarDetailBarEl = document.getElementById('lpPillarDetailBar');
   pillarButtons.forEach(function (btn) {
     btn.addEventListener('click', function () {
       var idx = Number(btn.getAttribute('data-pillar-idx') || 0);
@@ -115,6 +148,11 @@
       var info = PILLAR_EXPLANATIONS[idx] || PILLAR_EXPLANATIONS[0];
       if (pillarTagEl) pillarTagEl.textContent = info.tag;
       if (pillarTextEl) pillarTextEl.textContent = info.text;
+      if (pillarDetailBarEl) {
+        pillarDetailBarEl.classList.remove('is-pulsing');
+        void pillarDetailBarEl.offsetWidth;
+        pillarDetailBarEl.classList.add('is-pulsing');
+      }
     });
   });
 
@@ -249,7 +287,7 @@
       var badgeCls = String(status).toUpperCase().indexOf('HIST') >= 0 || String(status).toUpperCase().indexOf('ARSIP') >= 0
         ? 'lp-badge-warn' : 'lp-badge-brand';
       return (
-        '<tr data-row-idx="' + i + '"' + (isSel ? ' class="is-selected"' : '') + '>' +
+        '<tr data-row-idx="' + i + '" class="lp-row-stagger' + (isSel ? ' is-selected' : '') + '" style="--row-i:' + i + '">' +
           '<td><div class="lp-ticker-cell"><span class="lp-ticker-code">' + escapeHtml(code) + '</span><span class="lp-ticker-sub">' + escapeHtml(name) + '</span></div></td>' +
           '<td class="ac-num">' + (price > 0 ? 'Rp ' + nfInt.format(Math.round(price)) + chgHtml : '-') + '</td>' +
           '<td class="ac-num"><strong>' + escapeHtml(score) + '</strong></td>' +
@@ -307,11 +345,11 @@
       ['Partisipasi Volume 20H', volPct, p.volume_ratio != null ? nfDec.format(p.volume_ratio) + 'x rata-rata' : '-'],
       ['Perubahan Harga 1H', Math.max(8, Math.min(100, 50 + (Number(p.change_pct) || 0) * 6)), p.change_pct != null ? ((Number(p.change_pct) >= 0 ? '+' : '') + nfDec.format(p.change_pct) + '%') : '-']
     ];
-    box.innerHTML = metrics.map(function (item) {
+    box.innerHTML = metrics.map(function (item, bIdx) {
       return (
         '<div class="lp-bar-row">' +
           '<span class="lp-bar-label">' + escapeHtml(item[0]) + '</span>' +
-          '<div class="lp-bar-track"><div class="lp-bar-fill" style="width:' + Math.round(item[1]) + '%"></div></div>' +
+          '<div class="lp-bar-track"><div class="lp-bar-fill" style="width:' + Math.round(item[1]) + '%;--bar-i:' + bIdx + '"></div></div>' +
           '<span class="ac-num" style="font-weight:700; min-width:94px;">' + escapeHtml(item[2]) + '</span>' +
         '</div>'
       );
@@ -398,14 +436,14 @@
         var col = up ? 'var(--ac-pos)' : 'var(--ac-neg)';
         var yH = yAt(hi), yL = yAt(lo), yTop = yAt(Math.max(o, cl)), yBot = yAt(Math.min(o, cl));
         var h = Math.max(1.5, yBot - yTop);
-        return '<g class="lp-c-item" data-idx="' + i + '">' +
+        return '<g class="lp-c-item" data-idx="' + i + '" style="--candle-i:' + i + '">' +
           '<line x1="' + x.toFixed(1) + '" y1="' + yH.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + yL.toFixed(1) + '" stroke="' + col + '" stroke-width="1.3"/>' +
           '<rect x="' + (x - barW / 2).toFixed(1) + '" y="' + yTop.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" fill="' + col + '" rx="1"/>' +
         '</g>';
       }).join('');
 
       svg.innerHTML = gridHtml +
-        '<polyline fill="none" stroke="var(--ac-accent-gold)" stroke-width="1.8" points="' + emaPts.join(' ') + '" />' +
+        '<polyline class="lp-ema-line" fill="none" stroke="var(--ac-accent-gold)" stroke-width="1.8" points="' + emaPts.join(' ') + '" />' +
         candlesHtml;
 
       svg.querySelectorAll('.lp-c-item').forEach(function (g) {
@@ -435,7 +473,7 @@
         return;
       }
       if (countEl) countEl.textContent = sectors.length + ' kelompok BEI';
-      box.innerHTML = sectors.slice(0, 7).map(function (s) {
+      box.innerHTML = sectors.slice(0, 7).map(function (s, sIdx) {
         var name = s.group_name || s.sector || s.name || s.group_code || '-';
         var chg = s.avg_change_pct != null ? Number(s.avg_change_pct) : null;
         var clamped = Math.max(8, Math.min(100, Math.round(50 + (chg || 0) * 8)));
@@ -444,7 +482,7 @@
         return (
           '<div class="lp-bar-row">' +
             '<span class="lp-bar-label">' + escapeHtml(name + topBadge) + '</span>' +
-            '<div class="lp-bar-track"><div class="lp-bar-fill" style="width:' + clamped + '%"></div></div>' +
+            '<div class="lp-bar-track"><div class="lp-bar-fill" style="width:' + clamped + '%;--bar-i:' + sIdx + '"></div></div>' +
             '<span class="ac-num ' + (chg >= 0 ? 'ac-pos' : 'ac-neg') + '" style="font-weight:700;">' + escapeHtml(ret) + '</span>' +
           '</div>'
         );
@@ -554,6 +592,12 @@
       var lbl = document.getElementById('calcScenarioLabel');
       if (lbl) lbl.textContent = 'Skenario Aktif: ' + (btn.getAttribute('data-preset-ticker') || 'BEI');
       recalcSizing();
+      var outCard = document.getElementById('lpCalcOutputCard');
+      if (outCard && !htmlEl.classList.contains('ac-motion-paused')) {
+        outCard.classList.remove('is-recalced');
+        void outCard.offsetWidth;
+        outCard.classList.add('is-recalced');
+      }
     });
   });
 

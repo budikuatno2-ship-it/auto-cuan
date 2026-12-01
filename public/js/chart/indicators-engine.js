@@ -80,7 +80,10 @@
     out[firstIdx] = prev;
     const mult = 2 / (p + 1);
     for (let i = firstIdx + 1; i < values.length; i++) {
-      if (!isNum(values[i])) return out;
+      if (!isNum(values[i])) {
+        out[i] = null;
+        continue;
+      }
       prev = (values[i] - prev) * mult + prev;
       out[i] = prev;
     }
@@ -112,17 +115,32 @@
     const p = Math.max(1, Math.floor(Number(period) || 14));
     const out = new Array(closes.length).fill(null);
     if (!Array.isArray(closes) || closes.length < p + 1) return out;
+    let firstSeedIdx = -1;
+    for (let i = p; i < closes.length; i++) {
+      let ok = true;
+      for (let j = i - p; j <= i; j++) {
+        if (!isNum(closes[j])) { ok = false; break; }
+      }
+      if (ok) { firstSeedIdx = i; break; }
+    }
+    if (firstSeedIdx < 0) return out;
     let gains = 0, losses = 0;
-    for (let i = 1; i <= p; i++) {
+    for (let i = firstSeedIdx - p + 1; i <= firstSeedIdx; i++) {
       const d = closes[i] - closes[i - 1];
       if (d > 0) gains += d; else if (d < 0) losses += -d;
     }
     let avgG = gains / p;
     let avgL = losses / p;
     const calc = (g, l) => (g === 0 && l === 0) ? 50 : l === 0 ? 100 : g === 0 ? 0 : 100 - 100 / (1 + g / l);
-    out[p] = calc(avgG, avgL);
-    for (let i = p + 1; i < closes.length; i++) {
-      const d = closes[i] - closes[i - 1];
+    out[firstSeedIdx] = calc(avgG, avgL);
+    let prevValidClose = closes[firstSeedIdx];
+    for (let i = firstSeedIdx + 1; i < closes.length; i++) {
+      if (!isNum(closes[i])) {
+        out[i] = null;
+        continue;
+      }
+      const d = closes[i] - prevValidClose;
+      prevValidClose = closes[i];
       avgG = (avgG * (p - 1) + (d > 0 ? d : 0)) / p;
       avgL = (avgL * (p - 1) + (d < 0 ? -d : 0)) / p;
       out[i] = calc(avgG, avgL);
@@ -178,17 +196,35 @@
     const n = candles.length;
     const out = new Array(n).fill(null);
     if (n < p + 1) return out;
-    const tr = new Array(n).fill(0);
-    tr[0] = candles[0].high - candles[0].low;
-    for (let i = 1; i < n; i++) {
-      const pc = candles[i - 1].close;
-      tr[i] = Math.max(candles[i].high - candles[i].low, Math.abs(candles[i].high - pc), Math.abs(candles[i].low - pc));
+    const tr = new Array(n).fill(null);
+    for (let i = 0; i < n; i++) {
+      const c = candles[i];
+      if (!c || !isNum(c.high) || !isNum(c.low) || !isNum(c.close)) continue;
+      if (i === 0 || !isNum(candles[i - 1]?.close)) {
+        tr[i] = c.high - c.low;
+      } else {
+        const pc = candles[i - 1].close;
+        tr[i] = Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc));
+      }
     }
+    let seedIdx = -1;
+    for (let i = p; i < n; i++) {
+      let ok = true;
+      for (let j = i - p + 1; j <= i; j++) {
+        if (!isNum(tr[j])) { ok = false; break; }
+      }
+      if (ok) { seedIdx = i; break; }
+    }
+    if (seedIdx < 0) return out;
     let prev = 0;
-    for (let i = 1; i <= p; i++) prev += tr[i];
+    for (let i = seedIdx - p + 1; i <= seedIdx; i++) prev += tr[i];
     prev /= p;
-    out[p] = prev;
-    for (let i = p + 1; i < n; i++) {
+    out[seedIdx] = prev;
+    for (let i = seedIdx + 1; i < n; i++) {
+      if (!isNum(tr[i])) {
+        out[i] = null;
+        continue;
+      }
       prev = (prev * (p - 1) + tr[i]) / p;
       out[i] = prev;
     }
@@ -462,6 +498,10 @@
     const cumArr = new Array(n).fill(0);
     for (let i = 0; i < n; i++) {
       const c = candles[i];
+      if (!c || !isNum(c.high) || !isNum(c.low) || !isNum(c.close)) {
+        cumArr[i] = cumLiq;
+        continue;
+      }
       const v = isNum(c.volume) ? c.volume : 0;
       const span = c.high - c.low;
       const mfMult = span > 0 ? ((c.close - c.low) - (c.high - c.close)) / span : 0;
@@ -469,18 +509,24 @@
       cumArr[i] = cumLiq;
     }
     for (let i = 0; i < n; i++) {
+      if (!isNum(candles[i]?.close)) { out[i] = null; continue; }
       const s = Math.max(0, i - p + 1);
-      const cnt = i - s + 1;
-      let pSum = 0, pMin = Infinity, pMax = -Infinity, cSum = 0, cMin = Infinity, cMax = -Infinity;
+      let pSum = 0, pCnt = 0, pMin = Infinity, pMax = -Infinity, cSum = 0, cMin = Infinity, cMax = -Infinity;
       for (let j = s; j <= i; j++) {
-        pSum += candles[j].close;
-        if (candles[j].low < pMin) pMin = candles[j].low;
-        if (candles[j].high > pMax) pMax = candles[j].high;
+        const cj = candles[j];
+        if (cj && isNum(cj.close) && isNum(cj.low) && isNum(cj.high)) {
+          pSum += cj.close;
+          pCnt++;
+          if (cj.low < pMin) pMin = cj.low;
+          if (cj.high > pMax) pMax = cj.high;
+        }
         cSum += cumArr[j];
         if (cumArr[j] < cMin) cMin = cumArr[j];
         if (cumArr[j] > cMax) cMax = cumArr[j];
       }
-      const pAvg = pSum / cnt;
+      if (!pCnt) { out[i] = null; continue; }
+      const cnt = i - s + 1;
+      const pAvg = pSum / pCnt;
       const cAvg = cSum / cnt;
       const halfPR = Math.max((pMax - pMin) / 2, pAvg * 0.02);
       const cHalfR = (cMax - cMin) / 2;
@@ -589,17 +635,17 @@
       ma100: want('ma100') ? sma(closes, paramOf('ma100', 'period', 100)) : emptyArr(),
       ma200: want('ma200') ? sma(closes, paramOf('ma200', 'period', 200)) : emptyArr(),
       bollinger: want('bollinger') ? bollinger(closes, paramOf('bollinger', 'period', 20), paramOf('bollinger', 'mult', 2)) : { upper: emptyArr(), mid: emptyArr(), lower: emptyArr() },
-      supertrend: want('supertrend') ? supertrend(bars, paramOf('supertrend', 'period', 10), paramOf('supertrend', 'mult', 3)) : { line: emptyArr(), dir: emptyArr() },
+      supertrend: want('supertrend') ? supertrend(bars, paramOf('supertrend', 'period', 10), paramOf('supertrend', 'mult', 3)) : { line: emptyArr(), trend: emptyArr() },
       volume_bars: hasPosVol ? vols : emptyArr(),
       vol_avg20: hasPosVol ? sma(vols, paramOf('vol_avg20', 'period', 20)) : emptyArr(),
       vol_profile: vpvrRes,
       rsi14: rsi(closes, paramOf('rsi14', 'period', 14)),
-      macd: want('macd') ? macd(closes, paramOf('macd', 'fast', 12), paramOf('macd', 'slow', 26), paramOf('macd', 'signal', 9)) : { line: emptyArr(), signal: emptyArr(), hist: emptyArr() },
+      macd: want('macd') ? macd(closes, paramOf('macd', 'fast', 12), paramOf('macd', 'slow', 26), paramOf('macd', 'signal', 9)) : { macd: emptyArr(), signal: emptyArr(), histogram: emptyArr() },
       obv: (hasPosVol && want('obv')) ? obv(bars) : emptyArr(),
       stochastic: want('stochastic') ? stochastic(bars, paramOf('stochastic', 'period', 14), paramOf('stochastic', 'kSmooth', 3), paramOf('stochastic', 'dSmooth', 3)) : { k: emptyArr(), d: emptyArr() },
       stoch_rsi: want('stoch_rsi') ? stochRsi(closes, paramOf('stoch_rsi', 'period', 14), paramOf('stoch_rsi', 'stochPeriod', 14), paramOf('stoch_rsi', 'kSmooth', 3), paramOf('stoch_rsi', 'dSmooth', 3)) : { k: emptyArr(), d: emptyArr() },
       atr14: atr(bars, paramOf('atr14', 'period', 14)),
-      adx14: want('adx14') ? adx(bars, paramOf('adx14', 'period', 14)) : emptyArr(),
+      adx14: want('adx14') ? adx(bars, paramOf('adx14', 'period', 14)) : { adx: emptyArr(), plusDi: emptyArr(), minusDi: emptyArr() },
       vwap_intraday: vwapRes,
       rvol_rolling: (hasPosVol && want('rvol_rolling')) ? rvolRolling(bars, paramOf('rvol_rolling', 'period', 20)) : emptyArr(),
       rvol_tod: todRes,
@@ -644,6 +690,7 @@
     bandarIntensity,
     bandarRotation,
     bandarLpm,
+    rollingVwapProxy,
     computeVpvr,
     computeAll
   };

@@ -879,5 +879,6 @@
   "test/v7-phase5a-residual.test.js",
   "test/v7-phase5b-e2e.test.js",
   "test/v7-phase5c-security.test.js",
-  "test/v7-phase5d-ui-qa.test.js"
+  "test/v7-phase5d-ui-qa.test.js",
+  "test/v7-phase6-r6f-verification.test.js"
 ]

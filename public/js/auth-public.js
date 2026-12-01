@@ -314,12 +314,13 @@
 
   function sanitizeSafeNextUrl(raw) {
     const val = String(raw || '').trim();
-    if (!val || !val.startsWith('/') || val.startsWith('//') || val.startsWith('/\\') || /[\r\n\0\\]/.test(val)) {
+    if (!val || !val.startsWith('/') || val.startsWith('//') || val.startsWith('/\\') || /[\r\n\0\\@]/.test(val) || /:\/\/|%0d|%0a|%5c/i.test(val)) {
       return '/app';
     }
-    const allowedPrefix = /^\/(?:app|chart|dashboard|screener|custom-screener|watchlist|portfolio|portofolio|portfolio-command-center|portfolio-planner|bandarmologi|broksum|broker-summary|sinyal-intelijen|broker-hunter|insider|sektor|sektor-hot|ranking|financial|struktur-pasar|market-structure|track-record|trackrecord|kelola-keuangan|money-management|catatan-admin|catatan|pusat-akun|langganan|bantuan|pattern-radar|pattern|review|admin-console|admin)(?:\.html)?(?:[?#\/]|$)/i;
+    const allowedPrefix = /^\/(?:app|chart|analisis-saham|analisis|dashboard|screener|custom-screener|watchlist|portfolio|portofolio|portfolio-command-center|portfolio-planner|bandarmologi|broksum|broker-summary|sinyal-intelijen|broker-hunter|insider|sektor|sektor-hot|ranking|financial|struktur-pasar|market-structure|track-record|trackrecord|kelola-keuangan|money-management|catatan-admin|catatan|pusat-akun|langganan|bantuan|pattern-radar|pattern|review|admin-console|admin)(?:\.html)?(?:[?#\/]|$)/i;
     return allowedPrefix.test(val) ? val : '/app';
   }
+  window.__AC_SANITIZE_NEXT_URL__ = sanitizeSafeNextUrl;
 
   window.addEventListener('resize', () => {
     const activeBtn = document.querySelector('[data-auth-tab][aria-selected="true"]');

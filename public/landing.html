@@ -43,6 +43,7 @@
         </button>
       </div>
     </nav>
+    <div class="lp-scroll-progress" id="lpScrollProgress" aria-hidden="true"></div>
   </header>
 
   <div class="lp-drawer" id="lpMobileDrawer" hidden aria-modal="true" role="dialog" aria-label="Menu navigasi seluler">
@@ -59,23 +60,30 @@
 
   <main id="lpMain">
     <div class="lp-container">
-      <section class="lp-hero" aria-labelledby="heroHeading">
+      <section class="lp-hero is-inview" aria-labelledby="heroHeading">
+        <svg class="lp-hero-ambient" viewBox="0 0 960 440" preserveAspectRatio="none" aria-hidden="true">
+          <path class="lp-hero-path lp-hero-path-jade" d="M 12 396 C 145 360, 210 388, 340 294 C 455 212, 570 258, 705 152 C 795 82, 875 110, 948 34" fill="none" />
+          <path class="lp-hero-path lp-hero-path-gold" d="M 12 418 L 285 418 M 305 418 L 948 418" fill="none" />
+          <circle class="lp-hero-node" cx="340" cy="294" r="4" />
+          <circle class="lp-hero-node" cx="705" cy="152" r="4.5" />
+          <circle class="lp-hero-node" cx="948" cy="34" r="5" />
+        </svg>
         <div class="lp-hero-copy">
-          <div class="lp-kicker-row">
+          <div class="lp-kicker-row lp-hero-seq lp-seq-1">
             <span class="lp-kicker-dot" aria-hidden="true"></span>
             <span class="lp-kicker-text">MEJA RISET SAHAM BEI · EOD TERKALIBRASI</span>
           </div>
 
-          <h1 class="lp-hero-h1" id="heroHeading">
-            Membaca struktur pasar BEI dengan <span class="lp-underline-batik">delapan pilar</span>, bukan tebakan.
+          <h1 class="lp-hero-h1 lp-hero-seq lp-seq-2" id="heroHeading">
+            Membaca struktur pasar BEI dengan <span style="white-space:nowrap"><span class="lp-underline-batik">delapan pilar</span>,</span> bukan tebakan.
           </h1>
 
-          <p class="lp-hero-lead">
+          <p class="lp-hero-lead lp-hero-seq lp-seq-3">
             Screener tiga horizon, chart multi-timeframe dengan rencana trading, pembacaan arus asing dan bandarmologi, hingga kalkulator lot pasca-biaya BEI dalam satu meja kerja yang jernih.
           </p>
 
-          <div class="lp-hero-ctas">
-            <a class="lp-btn lp-btn-primary" href="/daftar">
+          <div class="lp-hero-ctas lp-hero-seq lp-seq-4">
+            <a class="lp-btn lp-btn-primary lp-cta-sheen" href="/daftar">
               <span>Daftar &amp; Verifikasi Akun</span>
               <i data-ac-icon="chevron-right" data-size="16"></i>
             </a>
@@ -83,7 +91,7 @@
             <a class="lp-btn lp-btn-subtle" href="#kalkulator-risiko">Hitung Lot BEI</a>
           </div>
 
-          <div class="lp-hero-facts" aria-label="Fakta keterbaruan data">
+          <div class="lp-hero-facts lp-hero-seq lp-seq-5" aria-label="Fakta keterbaruan data">
             <div class="lp-fact-item">
               <span class="lp-fact-label">Tanggal EOD</span>
               <strong id="lpEodDateVal">Memuat...</strong>
@@ -103,7 +111,8 @@
           </p>
         </div>
 
-        <div class="lp-desk" id="lpShowcase" aria-label="Pratinjau Meja Riset Auto Cuan">
+        <div class="lp-desk lp-hero-desk is-inview" id="lpShowcase" aria-label="Pratinjau Meja Riset Auto Cuan">
+          <div class="lp-desk-ambient-sweep" aria-hidden="true"></div>
           <div class="lp-desk-head">
             <div class="lp-tabs" role="tablist" aria-label="Mode Meja Riset">
               <div class="lp-tab-indicator" id="lpTabIndicator" aria-hidden="true"></div>
@@ -193,7 +202,7 @@
       </section>
 
       <!-- Section 2: 8 Pilar Editorial Index Ledger (Interaktif) -->
-      <section class="lp-section lp-reveal" id="pilar-riset" data-reveal>
+      <section class="lp-section lp-reveal" id="pilar-riset" data-reveal="stagger-grid">
         <div class="lp-sec-head">
           <div>
             <span class="lp-sec-kicker">METODOLOGI 8 PILAR</span>
@@ -265,7 +274,7 @@
       </section>
 
       <!-- Section 3: Kalkulator Posisi & Risiko BEI -->
-      <section class="lp-section lp-reveal" id="kalkulator-risiko" data-reveal>
+      <section class="lp-section lp-reveal" id="kalkulator-risiko" data-reveal="split-desk">
         <div class="lp-sec-head">
           <div>
             <span class="lp-sec-kicker">MANAJEMEN RISIKO PASCA-BIAYA</span>
@@ -322,7 +331,7 @@
             </div>
           </form>
 
-          <div class="lp-card" aria-live="polite">
+          <div class="lp-card" id="lpCalcOutputCard" aria-live="polite">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
               <div>
                 <div style="font-size:var(--ac-fs-xs); font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ac-ink-3);">Hasil Kalibrasi Ukuran Posisi</div>
@@ -365,7 +374,7 @@
       </section>
 
       <!-- Section 4: Alur Penggunaan -->
-      <section class="lp-section lp-reveal" data-reveal>
+      <section class="lp-section lp-reveal" id="alur-penggunaan" data-reveal="timeline-steps">
         <div class="lp-sec-head">
           <div>
             <span class="lp-sec-kicker">ALUR AKSES RESMI</span>
@@ -374,7 +383,15 @@
           <p>Setiap akun diverifikasi melalui Telegram resmi dan Gmail aktif demi keamanan data portofolio serta kunci AI pribadi Anda.</p>
         </div>
 
-        <div class="lp-steps-row">
+        <div class="lp-steps-wrap">
+          <svg class="lp-steps-connector" viewBox="0 0 900 18" preserveAspectRatio="none" aria-hidden="true">
+            <line class="lp-steps-line-bg" x1="20" y1="9" x2="880" y2="9" />
+            <line class="lp-steps-line-draw" x1="20" y1="9" x2="880" y2="9" pathLength="1" />
+            <circle class="lp-steps-dot" cx="20" cy="9" r="4" />
+            <circle class="lp-steps-dot" cx="450" cy="9" r="4" />
+            <circle class="lp-steps-dot" cx="880" cy="9" r="4" />
+          </svg>
+          <div class="lp-steps-row">
           <article class="lp-step">
             <div class="lp-step-idx">01 / PENDAFTARAN</div>
             <h3>Buat akun &amp; terima kode Telegram</h3>
@@ -390,6 +407,7 @@
             <h3>Riset, rencanakan, dan catat</h3>
             <p>Akses Screener 8 Pilar, Chart Workstation 32 indikator, Bandarmologi, serta jurnal evaluasi trading Anda.</p>
           </article>
+        </div>
         </div>
       </section>
     </div>
@@ -415,6 +433,7 @@
   <script src="/vendor/tabbable.umd.min.js"></script>
   <script src="/vendor/focus-trap.umd.min.js"></script>
   <script src="/js/icons.js"></script>
+  <script src="/js/motion-controller.js"></script>
   <script src="/js/sizing-engine.js"></script>
   <script src="/js/landing.js"></script>
 </body>

@@ -3,7 +3,7 @@
 @keyframes auPageEnter {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 16px, 0);
   }
   to {
     opacity: 1;
@@ -14,7 +14,7 @@
 @keyframes auPanelEnter {
   from {
     opacity: 0;
-    transform: translate3d(var(--au-slide-x, 10px), 4px, 0);
+    transform: translate3d(var(--au-slide-x, 16px), 6px, 0);
   }
   to {
     opacity: 1;
@@ -122,8 +122,8 @@
   align-items: center;
   justify-content: center;
   padding: clamp(20px, 4vw, 44px) var(--s-4);
-  animation: auPageEnter 220ms var(--ease-editorial) both;
-  transition: opacity 120ms var(--ease-editorial), transform 120ms var(--ease-editorial);
+  animation: auPageEnter 340ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  transition: opacity 180ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 180ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .au-page.is-navigating .au-main {

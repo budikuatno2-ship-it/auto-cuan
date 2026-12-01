@@ -1,16 +1,17 @@
-/* Auto Cuan Motion System (GPU-composited opacity & transform only, Trawangan clarity + Reduced Motion safe). */
+/* Auto Cuan Motion System (GPU-composited opacity & transform only, Batik Tulis Choreography + Reduced Motion safe). */
 :root {
   --ac-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ac-ease-std: cubic-bezier(0.2, 0, 0, 1);
-  --ac-dur-fast: 130ms;
-  --ac-dur-med: 210ms;
-  --ac-dur-enter: 230ms;
+  --ac-ease-spring: cubic-bezier(0.16, 1.12, 0.3, 1);
+  --ac-dur-fast: 155ms;
+  --ac-dur-med: 240ms;
+  --ac-dur-enter: 280ms;
 }
 
 @keyframes acRouteReveal {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
@@ -18,10 +19,32 @@
   }
 }
 
+@keyframes acSubpanelReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes acFeedbackPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 @keyframes acModalEnter {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.985);
+    transform: translate3d(0, 14px, 0) scale(0.975);
   }
   to {
     opacity: 1;
@@ -32,7 +55,7 @@
 @keyframes acDrawerSlide {
   from {
     opacity: 0;
-    transform: translate3d(18px, 0, 0);
+    transform: translate3d(26px, 0, 0);
   }
   to {
     opacity: 1;
@@ -43,7 +66,7 @@
 @keyframes acPopoverEnter {
   from {
     opacity: 0;
-    transform: translate3d(0, -4px, 0) scale(0.985);
+    transform: translate3d(0, -6px, 0) scale(0.975);
   }
   to {
     opacity: 1;
@@ -54,7 +77,7 @@
 @keyframes acSheetSlideUp {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
+    transform: translate3d(0, 18px, 0);
   }
   to {
     opacity: 1;
@@ -70,20 +93,30 @@
 .ac-popover:not([hidden]),
 .ac-cw-universe-pop:not([hidden]),
 .ac-cw-ind-modal:not([hidden]) {
-  animation: acPopoverEnter 170ms var(--ac-ease-out) both;
+  animation: acPopoverEnter 210ms var(--ac-ease-spring) both;
 }
 
 .ac-mobile-drawer:not([hidden]) {
-  animation: acSheetSlideUp 200ms var(--ac-ease-out) both;
+  animation: acSheetSlideUp 240ms var(--ac-ease-out) both;
 }
 
 .ac-backdrop:not([hidden]) .ac-dialog {
-  animation: acModalEnter var(--ac-dur-med) var(--ac-ease-out) both;
+  animation: acModalEnter var(--ac-dur-med) var(--ac-ease-spring) both;
 }
 
 .ac-route-enter {
   animation: acRouteReveal var(--ac-dur-enter) var(--ac-ease-out) both;
   will-change: opacity, transform;
+}
+
+.ac-subpanel-enter {
+  animation: acSubpanelReveal var(--ac-dur-med) var(--ac-ease-out) both;
+}
+
+.ac-banner-warn,
+.ac-disclosure-bar,
+.ac-ca-chart-banner {
+  animation: acFeedbackPop 220ms var(--ac-ease-out) both;
 }
 
 .ac-panel {
@@ -265,7 +298,7 @@ canvas {
 @keyframes acStaggerSlide {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
@@ -274,8 +307,17 @@ canvas {
 }
 
 .ac-stagger-item {
-  animation: acStaggerSlide 210ms var(--ac-ease-out) both;
-  animation-delay: calc(min(var(--ac-stagger-i, 0), 6) * 24ms);
+  animation: acStaggerSlide 260ms var(--ac-ease-out) both;
+  animation-delay: calc(min(var(--ac-stagger-i, 0), 10) * var(--ac-stagger-step, 54ms));
+}
+
+.ac-kpi-card {
+  transition: transform 180ms var(--ac-ease-out), border-color 180ms var(--ac-ease-out), box-shadow 180ms var(--ac-ease-out);
+}
+.ac-kpi-card:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--ac-border-strong);
+  box-shadow: var(--shadow-1);
 }
 
 @keyframes acSkeletonPulse {
@@ -316,6 +358,10 @@ canvas {
 
 html.ac-motion-paused .ac-topbar-batik-rule,
 html.ac-motion-paused .ac-route-enter,
+html.ac-motion-paused .ac-subpanel-enter,
+html.ac-motion-paused .ac-banner-warn,
+html.ac-motion-paused .ac-disclosure-bar,
+html.ac-motion-paused .ac-ca-chart-banner,
 html.ac-motion-paused .ac-stagger-item,
 html.ac-motion-paused .ac-skeleton-bar,
 html.ac-tab-hidden .ac-skeleton-bar {

@@ -179,6 +179,20 @@ body.ac-pub-body {
   padding-bottom: 24px;
   border-bottom: 2px solid var(--ac-ink);
   margin-bottom: 28px;
+  animation: acRouteReveal 360ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.ac-pub-card, .ac-pub-meta-cell {
+  transition: transform 200ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1)), border-color 180ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 200ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ac-pub-card.ac-pub-revealed {
+  animation: acStaggerSlide 320ms var(--ac-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) calc(min(var(--pub-i, 0), 8) * 52ms) both;
+}
+.ac-pub-toc a {
+  transition: background-color 160ms var(--ac-ease-out), color 160ms var(--ac-ease-out), transform 140ms var(--ac-ease-out);
+}
+.ac-pub-toc a.is-active {
+  transform: translate3d(3px, 0, 0);
 }
 
 .ac-pub-kicker {
@@ -635,7 +649,7 @@ body.ac-pub-body {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .ac-pub-batik-rule { animation: none !important; }
+  .ac-pub-batik-rule, .ac-pub-hero, .ac-pub-card.ac-pub-revealed { animation: none !important; }
   .ac-pub-spin { animation-duration: 0.01ms !important; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }

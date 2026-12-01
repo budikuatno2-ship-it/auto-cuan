@@ -8,6 +8,26 @@
     window.ACTheme.bindToggle(themeBtn);
   }
 
+  // Staggered card/section entrance on public editorial pages (zero scroll-hijack)
+  var pubCards = Array.prototype.slice.call(document.querySelectorAll('.ac-pub-card, .ac-pub-doc-sec, .ac-pub-section'));
+  if (pubCards.length) {
+    if (window.IntersectionObserver) {
+      var pubIo = new IntersectionObserver(function (entries) {
+        var batchIdx = 0;
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.style.setProperty('--pub-i', String(batchIdx++));
+            entry.target.classList.add('ac-pub-revealed');
+            pubIo.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.06 });
+      pubCards.forEach(function (c) { pubIo.observe(c); });
+    } else {
+      pubCards.forEach(function (c, i) { c.style.setProperty('--pub-i', String(i)); c.classList.add('ac-pub-revealed'); });
+    }
+  }
+
   // Sticky TOC scroll-spy and smooth focus jump
   var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.ac-pub-toc a[href^="#"]'));
   if (tocLinks.length) {

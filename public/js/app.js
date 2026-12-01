@@ -783,6 +783,7 @@
     }
 
     syncRoleVisibility();
+    root.ACMotion?.observeWorkspaceInteractions?.(viewEl);
     await renderCurrentRoute();
   }
 
