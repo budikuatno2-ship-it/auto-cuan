@@ -187,6 +187,7 @@
     const fr = d.freshness || {};
     const top5 = state.top5 || {};
     const picks = top5.picks || [];
+    const displayTop5 = picks.length ? picks : (Array.isArray(top5.archivePreview) ? top5.archivePreview : []);
     const histRows = (state.history && state.history.rows) || [];
     const notesList = (state.notes && state.notes.notes) || [];
     const sectors = d.sectors || [];
@@ -259,7 +260,7 @@
           '</div>' +
         '</div>' +
         (isBlockedTop5
-          ? '<div class="ac-disclosure-bar" style="background:var(--ac-warn-soft); color:var(--ac-warn);"><strong>Publikasi Top 5 Tertahan (' + esc((top5.blockReasons || []).join(', ') || 'BLOCKED') + '):</strong> Kandidat di bawah merupakan pratinjau snapshot arsip ' + esc(top5.tradeDate || '-') + ' (top5_locked: false) dan tidak berstatus sinyal aktif eksekusi.</div>'
+          ? '<div class="ac-disclosure-bar" style="background:var(--ac-warn-soft); color:var(--ac-warn);"><strong>Publikasi Top 5 Tertahan (' + esc((top5.blockReasons || []).join(', ') || 'BLOCKED') + '):</strong> Kandidat di bawah merupakan pratinjau snapshot arsip ' + esc(top5.tradeDate || '-') + ' dan tidak berstatus sinyal aktif eksekusi.</div>'
           : '') +
         (isRedacted
           ? '<div class="ac-disclosure-bar"><strong>Mode Akun Free:</strong> Kode emiten &amp; horizon ditampilkan terbatas. Detail harga Entry, Stop Loss, Target Profit, dan R:R terbuka pada paket PRO/VIP/Admin.</div>'
@@ -268,20 +269,21 @@
           '<table class="ac-data-grid">' +
             '<thead><tr><th>Emiten</th><th>Horizon</th><th>Status</th><th class="ac-num">Harga</th><th class="ac-num">Area Beli</th><th class="ac-num">SL</th><th class="ac-num">TP1</th><th class="ac-num">R:R</th><th>Aksi</th></tr></thead>' +
             '<tbody>' +
-              (picks.length
-                ? picks.map((p) =>
-                    '<tr data-open-chart="' + esc(p.ticker) + '">' +
+              (displayTop5.length
+                ? displayTop5.map((p) => {
+                    const isArch = Boolean(p.isArchivePreview || !picks.length);
+                    return '<tr data-open-chart="' + esc(p.ticker) + '">' +
                       '<td><strong>' + esc(p.ticker) + '</strong><div style="font-size:0.72rem; color:var(--ac-ink-3);">' + esc(String(p.companyName || '').slice(0, 22)) + '</div></td>' +
                       '<td><span class="ac-pill ac-pill-neutral">' + esc(p.horizon) + '</span></td>' +
-                      '<td><span class="ac-pill ' + (p.canonicalPlan?.actionable ? 'ac-pill-ok' : 'ac-pill-warn') + '">' + esc(p.canonicalPlan?.actionabilityState || p.readiness || '-') + '</span></td>' +
+                      '<td><span class="ac-pill ' + (!isArch && p.canonicalPlan?.actionable ? 'ac-pill-ok' : 'ac-pill-warn') + '">' + esc(isArch ? 'ARSIP' : (p.canonicalPlan?.actionabilityState || p.readiness || '-')) + '</span></td>' +
                       '<td class="ac-num">' + fmtRp(p.lastPrice) + '</td>' +
                       '<td class="ac-num">' + (p.planRedactedForTier ? 'PRO+' : (fmtRp(p.entry_low) + ' - ' + fmtRp(p.entry_high))) + '</td>' +
                       '<td class="ac-num ac-neg">' + (p.planRedactedForTier ? 'PRO+' : fmtRp(p.sl)) + '</td>' +
                       '<td class="ac-num ac-pos">' + (p.planRedactedForTier ? 'PRO+' : fmtRp(p.tp1)) + '</td>' +
                       '<td class="ac-num">' + (p.planRedactedForTier ? 'PRO+' : (p.rr != null ? '1:' + nfDec.format(p.rr) : '-')) + '</td>' +
                       '<td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-dash-chart="' + esc(p.ticker) + '">Chart</button></td>' +
-                    '</tr>'
-                  ).join('')
+                    '</tr>';
+                  }).join('')
                 : '<tr><td colspan="9">Belum ada kandidat Top 5 terverifikasi pada horizon ini.</td></tr>') +
             '</tbody>' +
           '</table>' +

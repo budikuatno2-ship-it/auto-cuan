@@ -876,5 +876,6 @@
   "test/v6-unified-fix6-7-wib-schedule.test.js",
   "test/v7-4ra-foundation.test.js",
   "test/v7-4rc-modules.test.js",
-  "test/v7-phase5a-residual.test.js"
+  "test/v7-phase5a-residual.test.js",
+  "test/v7-phase5b-e2e.test.js"
 ]

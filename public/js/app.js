@@ -268,7 +268,7 @@
       '<div>Candle Harian DB: <strong>' + escapeHtml(eodDate) + '</strong></div>' +
       '<div>Snapshot Screener 3H: <strong>' + escapeHtml(snapDate) + '</strong></div>' +
       '<div>Status Server: <strong>' + escapeHtml(svcStatus) + '</strong> (P95 API: ' + escapeHtml(p95) + ')</div>' +
-      '<div>Grafik Intraday MTF Publik: Ditunda sampai izin lisensi sumber data resmi terpenuhi.</div>';
+      '<div>Grafik Intraday MTF Chart: Uji coba terbatas (Yahoo Chart v8); distribusi publik berbayar menunggu izin lisensi resmi.</div>';
   }
   function toggleTelemetry(force) {
     if (!telPop || !telBtn) return;

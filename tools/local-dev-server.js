@@ -450,8 +450,7 @@ const ROUTE_REWRITES = {
   // selection stays the SPA's own contract (`?ticker=` / `?tab=` / `?page=`).
   '/broksum': '/analisis-saham.html',
   '/broker-summary': '/analisis-saham.html',
-  '/bandarmologi': '/analisis-saham.html',
-  '/chart': '/index.html'
+  '/bandarmologi': '/analisis-saham.html'
 };
 
 // Default query params merged in at rewrite time for the short paths above.
@@ -460,8 +459,7 @@ const ROUTE_REWRITES = {
 const ROUTE_DEFAULT_QUERY = {
   '/broksum': { tab: 'bandarmologi' },
   '/broker-summary': { tab: 'bandarmologi' },
-  '/bandarmologi': { tab: 'bandarmologi' },
-  '/chart': { page: 'chart' }
+  '/bandarmologi': { tab: 'bandarmologi' }
 };
 
 async function parseBody(req, maxBytes = 2 * 1024 * 1024) {
@@ -1950,7 +1948,7 @@ const server = http.createServer(async (req, res) => {
     '/portfolio', '/portofolio', '/portfolio-command-center', '/portfolio-planner',
     '/kelola-keuangan', '/money-management', '/pattern', '/pattern-radar', '/review',
     '/analisis', '/analisis-saham', '/admin', '/admin-console', '/admin.html',
-    '/admin-console.html', '/analisis-saham.html', '/chart', '/broksum', '/broker-summary', '/bandarmologi'
+    '/admin-console.html', '/analisis-saham.html', '/broksum', '/broker-summary', '/bandarmologi'
   ]);
   if (SPA_SHELL_ROUTES.has(pathname)) pathname = '/index.html';
   if (await servePublic(req,res,pathname)) return;
