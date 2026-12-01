@@ -3,339 +3,393 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Auto Cuan adalah platform analisis saham Bursa Efek Indonesia dengan screener tiga horizon, data kepemilikan, dan kalkulator lot berbasis fraksi BEI.">
-  <title>Auto Cuan: Analisis Saham Bursa Efek Indonesia dan Disiplin Risiko</title>
+  <meta name="theme-color" content="#F4F3EE">
+  <title>Auto Cuan: Meja Riset Saham BEI Terukur</title>
   <link rel="stylesheet" href="/fonts/ac-fonts.css">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/motion.css">
   <link rel="stylesheet" href="/css/landing.css">
+  <script src="/theme-boot.js"></script>
 </head>
 <body class="lp-page">
-  <a class="ac-skip-link" href="#mainContent">Lewati ke konten utama</a>
+  <a class="ac-skip-link" href="#lpMain">Lewati ke konten utama</a>
 
   <header class="lp-nav-wrap">
-    <nav class="lp-nav" aria-label="Navigasi Utama">
-      <a class="lp-brand" href="/" aria-label="Beranda Auto Cuan">
+    <div class="lp-batik-rule" aria-hidden="true"></div>
+    <nav class="lp-nav" aria-label="Navigasi utama">
+      <a class="lp-brand" href="/" aria-label="Auto Cuan Beranda">
         <span class="lp-brand-mark" aria-hidden="true"><i data-ac-icon="logo" data-size="18"></i></span>
         <span>Auto Cuan</span>
       </a>
 
       <ul class="lp-nav-links">
-        <li><a href="#screenerDesk">Screener</a></li>
-        <li><a href="#pilarAnalisis">8 Pilar</a></li>
-        <li><a href="#kalkulatorLot">Kalkulator Lot</a></li>
-        <li><a href="#caraMulai">Panduan</a></li>
+        <li><a href="#lpShowcase">Meja Riset</a></li>
+        <li><a href="#pilar-riset">8 Pilar</a></li>
+        <li><a href="#kalkulator-risiko">Kalkulator Lot</a></li>
+        <li><a href="/methodology.html">Metodologi</a></li>
       </ul>
 
       <div class="lp-nav-actions">
-        <button type="button" class="lp-btn lp-btn-ghost lp-btn-icon" id="lpThemeBtn" aria-label="Ganti ke tema gelap">
+        <button type="button" class="lp-btn lp-btn-ghost lp-btn-icon" id="lpMotionToggle" aria-label="Jeda animasi dekoratif" aria-pressed="false" title="Jeda atau lanjutkan animasi">
+          <i data-ac-icon="activity" data-size="16"></i>
+        </button>
+        <button type="button" class="lp-btn lp-btn-ghost lp-btn-icon" id="lpThemeBtn" aria-label="Ganti tema">
           <i data-ac-icon="moon" data-size="16"></i>
         </button>
         <a class="lp-btn lp-btn-ghost lp-nav-login-desktop" href="/masuk">Masuk</a>
-        <a class="lp-btn lp-btn-primary" href="/daftar">Daftar<span class="lp-hide-sm"> Gratis</span></a>
-        <button type="button" class="lp-btn lp-btn-ghost lp-btn-icon lp-hamburger" id="lpMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="lpMobileDrawer">
+        <a class="lp-btn lp-btn-primary lp-nav-login-desktop" href="/daftar">Daftar Akun</a>
+        <button type="button" class="lp-btn lp-btn-ghost lp-btn-icon lp-hamburger" id="lpHamburger" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="lpMobileDrawer">
           <i data-ac-icon="menu" data-size="18"></i>
         </button>
       </div>
     </nav>
   </header>
 
-  <div class="lp-drawer" id="lpMobileDrawer" hidden>
-    <a href="#screenerDesk">Screener Tiga Horizon</a>
-    <a href="#pilarAnalisis">8 Pilar Analisis BEI</a>
-    <a href="#kalkulatorLot">Kalkulator Lot dan Risiko</a>
-    <a href="/bantuan-publik">Bantuan Akses Publik</a>
-    <a href="/masuk">Masuk ke Akun</a>
-    <a href="/daftar">Daftar dengan Gmail</a>
+  <div class="lp-drawer" id="lpMobileDrawer" hidden aria-modal="true" role="dialog" aria-label="Menu navigasi seluler">
+    <a href="#lpShowcase">Meja Riset Interaktif</a>
+    <a href="#pilar-riset">8 Pilar Analisis BEI</a>
+    <a href="#kalkulator-risiko">Kalkulator Posisi &amp; Risiko</a>
+    <a href="/methodology.html">Metodologi &amp; Transparansi</a>
+    <a href="/bantuan-publik">Pusat Bantuan Publik</a>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
+      <a class="lp-btn lp-btn-ghost" style="justify-content:center;" href="/masuk">Masuk</a>
+      <a class="lp-btn lp-btn-primary" style="justify-content:center;" href="/daftar">Daftar</a>
+    </div>
   </div>
 
-  <main id="mainContent">
+  <main id="lpMain">
     <div class="lp-container">
-      <section class="lp-hero" aria-labelledby="heroTitle">
-        <div>
-          <h1 class="lp-hero-h1" id="heroTitle">Analisis saham Indonesia berbasis data terukur dan batas risiko yang jelas.</h1>
-          <p class="lp-hero-lead">Auto Cuan merangkum pergerakan harga, volume, aliran dana asing, akumulasi bandar, dan struktur transaksi 963 emiten Bursa Efek Indonesia dalam satu ruang kerja tenang.</p>
+      <section class="lp-hero" aria-labelledby="heroHeading">
+        <div class="lp-hero-copy">
+          <div class="lp-kicker-row">
+            <span class="lp-kicker-dot" aria-hidden="true"></span>
+            <span class="lp-kicker-text">MEJA RISET SAHAM BEI · EOD TERKALIBRASI</span>
+          </div>
+
+          <h1 class="lp-hero-h1" id="heroHeading">
+            Membaca struktur pasar BEI dengan <span class="lp-underline-batik">delapan pilar</span>, bukan tebakan.
+          </h1>
+
+          <p class="lp-hero-lead">
+            Screener tiga horizon, chart multi-timeframe dengan rencana trading, pembacaan arus asing dan bandarmologi, hingga kalkulator lot pasca-biaya BEI dalam satu meja kerja yang jernih.
+          </p>
 
           <div class="lp-hero-ctas">
-            <a class="lp-btn lp-btn-primary" href="/daftar">Daftar dengan Gmail</a>
-            <a class="lp-btn lp-btn-ghost" href="/masuk">Masuk ke Workspace</a>
+            <a class="lp-btn lp-btn-primary" href="/daftar">
+              <span>Daftar &amp; Verifikasi Akun</span>
+              <i data-ac-icon="chevron-right" data-size="16"></i>
+            </a>
+            <a class="lp-btn lp-btn-ghost" href="/masuk">Masuk Workspace</a>
+            <a class="lp-btn lp-btn-subtle" href="#kalkulator-risiko">Hitung Lot BEI</a>
           </div>
 
-          <div class="lp-hero-facts">
-            <span>Cakupan: <strong>963 Emiten BEI</strong></span>
-            <span>Aturan Harga: <strong>Fraksi Tick Resmi &amp; Papan FCA</strong></span>
-            <span>Catatan: <strong>Bukan ajakan beli atau jual</strong></span>
+          <div class="lp-hero-facts" aria-label="Fakta keterbaruan data">
+            <div class="lp-fact-item">
+              <span class="lp-fact-label">Tanggal EOD</span>
+              <strong id="lpEodDateVal">Memuat...</strong>
+            </div>
+            <div class="lp-fact-item">
+              <span class="lp-fact-label">Semesta BEI</span>
+              <strong id="lpUniverseCountVal">- emiten</strong>
+            </div>
+            <div class="lp-fact-item">
+              <span class="lp-fact-label">Status Publikasi</span>
+              <strong id="lpDataFreshnessVal">Memeriksa...</strong>
+            </div>
           </div>
+
+          <p class="lp-hero-disclaimer" id="lpDeskNote">
+            Alat bantu riset pribadi berbasis data historis BEI. Bukan rekomendasi transaksi atau pialang otomatis.
+          </p>
         </div>
 
-        <aside class="lp-desk" id="screenerDesk" aria-label="Papan Bukti Data Pasar">
+        <div class="lp-desk" id="lpShowcase" aria-label="Pratinjau Meja Riset Auto Cuan">
           <div class="lp-desk-head">
-            <div class="lp-tabs" role="tablist" aria-label="Tampilan Bukti Data">
-              <button type="button" class="lp-tab" role="tab" id="tabScreener" aria-selected="true" aria-controls="panelScreener" data-desk-tab="screener">Screener 3 Horizon</button>
-              <button type="button" class="lp-tab" role="tab" id="tabChart" aria-selected="false" aria-controls="panelChart" data-desk-tab="chart">Chart Konteks</button>
-              <button type="button" class="lp-tab" role="tab" id="tabSector" aria-selected="false" aria-controls="panelSector" data-desk-tab="sector">Napas Sektor</button>
+            <div class="lp-tabs" role="tablist" aria-label="Mode Meja Riset">
+              <div class="lp-tab-indicator" id="lpTabIndicator" aria-hidden="true"></div>
+              <button type="button" class="lp-tab" role="tab" id="tabBtnScreener" aria-selected="true" data-desk-tab="screener">Screener</button>
+              <button type="button" class="lp-tab" role="tab" id="tabBtnChart" aria-selected="false" data-desk-tab="chart">Chart Konteks</button>
+              <button type="button" class="lp-tab" role="tab" id="tabBtnSector" aria-selected="false" data-desk-tab="sector">Napas Sektor</button>
+              <button type="button" class="lp-tab" role="tab" id="tabBtnPillar" aria-selected="false" data-desk-tab="pillar">Skor 8 Pilar</button>
             </div>
-            <span class="lp-badge lp-badge-neutral" id="deskAsOfPill">Memuat data EOD...</span>
+            <span class="lp-desk-badge" id="lpDeskContextTag">Data EOD BEI</span>
           </div>
 
-          <div id="panelScreener" role="tabpanel" aria-labelledby="tabScreener">
+          <!-- Panel 1: Screener 3 Horizon -->
+          <div id="deskPanelScreener" role="tabpanel" aria-labelledby="tabBtnScreener">
             <div class="lp-horizon-bar">
-              <div class="lp-pill-group" role="group" aria-label="Pilih Horizon Analisis">
-                <button type="button" class="lp-pill" aria-pressed="true" data-horizon="potensi_besok">Potensi Besok (1-5H)</button>
+              <div class="lp-pill-group" role="group" aria-label="Pilih horizon screener">
+                <button type="button" class="lp-pill" aria-pressed="true" data-horizon="swing">Swing (7-30H)</button>
                 <button type="button" class="lp-pill" aria-pressed="false" data-horizon="short_swing">Short Swing (3-10H)</button>
-                <button type="button" class="lp-pill" aria-pressed="false" data-horizon="swing">Swing (7-30H)</button>
+                <button type="button" class="lp-pill" aria-pressed="false" data-horizon="potensi_besok">Potensi Besok</button>
               </div>
+              <span class="lp-horizon-hint" id="lpHorizonSummary">Klik baris emiten untuk muat cepat ke kalkulator atau chart</span>
             </div>
 
-            <div class="lp-desk-disclosure" id="deskComponentDates">
-              <span>Memeriksa status sesi dan tanggal snapshot EOD resmi...</span>
-            </div>
-
-            <div class="lp-table-wrap" tabindex="0" role="region" aria-label="Tabel kandidat Screener 3 Horizon">
-              <table class="lp-table">
+            <div class="lp-table-wrap">
+              <table class="lp-table" aria-label="Sampel hasil screener EOD">
                 <thead>
                   <tr>
-                    <th scope="col">Emiten</th>
-                    <th scope="col" class="ac-num">Terakhir</th>
-                    <th scope="col" class="ac-num">Rencana Beli</th>
-                    <th scope="col" class="ac-num">Stop / TP1</th>
-                    <th scope="col" class="ac-num">R:R &amp; Status</th>
-                    <th scope="col">Aksi</th>
+                    <th>Emiten</th>
+                    <th class="ac-num">Harga (Rp)</th>
+                    <th class="ac-num">Skor</th>
+                    <th class="ac-num lp-hide-sm">Vol 20H</th>
+                    <th class="ac-num">RSI 14</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
-                <tbody id="lpLedgerBody">
-                  <tr><td colspan="6">Memuat daftar kandidat BEI...</td></tr>
+                <tbody id="lpScreenerBody">
+                  <tr><td colspan="6" style="padding:24px; text-align:center; color:var(--ac-ink-3);">Memuat data screener dari server lokal...</td></tr>
                 </tbody>
               </table>
             </div>
-
-            <div class="lp-desk-foot">
-              <span id="deskFootNote">Data bersumber langsung dari snapshot EOD BEI resmi tanpa fabrikasi.</span>
-              <span>Harga penutupan akhir hari (EOD), bukan kuotasi real-time.</span>
-            </div>
           </div>
 
-          <div id="panelChart" role="tabpanel" aria-labelledby="tabChart" hidden>
+          <!-- Panel 2: Chart Konteks SVG Interaktif -->
+          <div id="deskPanelChart" role="tabpanel" aria-labelledby="tabBtnChart" hidden>
+            <div class="lp-horizon-bar">
+              <div class="lp-pill-group" id="lpChartTickerPills" role="group" aria-label="Pilih emiten pratinjau chart">
+                <button type="button" class="lp-pill" aria-pressed="true" data-chart-ticker="BBCA">BBCA</button>
+                <button type="button" class="lp-pill" aria-pressed="false" data-chart-ticker="BMRI">BMRI</button>
+                <button type="button" class="lp-pill" aria-pressed="false" data-chart-ticker="BBRI">BBRI</button>
+                <button type="button" class="lp-pill" aria-pressed="false" data-chart-ticker="TLKM">TLKM</button>
+              </div>
+              <span class="lp-horizon-hint" id="lpChartHoverReadout">Arahkan kursor ke candle untuk rincian OHLC</span>
+            </div>
             <div class="lp-chart-box">
               <div class="lp-chart-meta">
-                <div>
-                  <strong id="lpChartTitle">BBCA (36 Sesi Terakhir)</strong>
-                  <div class="lp-ticker-sub" id="lpChartAsOf">Memuat sesi perdagangan...</div>
-                </div>
-                <div class="ac-num" id="lpChartStats">-</div>
+                <div><strong id="lpChartTitle">BBCA · Bank Central Asia Tbk</strong> <span class="lp-badge lp-badge-brand" id="lpChartCloseBadge">-</span></div>
+                <div style="color:var(--ac-ink-3); font-family:var(--ac-font-mono);" id="lpChartDateRange">-</div>
               </div>
-              <div id="lpChartSvgHost"></div>
-              <div class="lp-ticker-sub" style="margin-top:8px;">Grafik candlestick harian penutupan bursa BEI resmi, dilengkapi garis acuan MA20 bila tersedia pada data historis.</div>
+              <svg class="lp-svg-chart" id="lpChartSvg" viewBox="0 0 640 248" role="img" aria-label="Grafik candlestick dan EMA20"></svg>
             </div>
           </div>
 
-          <div id="panelSector" role="tabpanel" aria-labelledby="tabSector" hidden>
-            <div class="lp-table-wrap" tabindex="0" role="region" aria-label="Tabel kelompok dan sektor bursa">
-              <table class="lp-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Kelompok / Sektor</th>
-                    <th scope="col">Emiten Utama</th>
-                    <th scope="col" class="ac-num">Rerata Harian</th>
-                    <th scope="col" class="ac-num">Rasio Volume</th>
-                  </tr>
-                </thead>
-                <tbody id="lpSectorBody">
-                  <tr><td colspan="4">Memuat data pergerakan sektor...</td></tr>
-                </tbody>
-              </table>
+          <!-- Panel 3: Napas Sektor -->
+          <div id="deskPanelSector" role="tabpanel" aria-labelledby="tabBtnSector" hidden>
+            <div class="lp-horizon-bar">
+              <span class="lp-horizon-hint">Peringkat kekuatan sektor BEI berdasarkan rasio emiten menguat</span>
+              <span class="lp-badge lp-badge-neutral" id="lpSectorBreadthCount">- sektor</span>
             </div>
-            <div class="lp-desk-foot">
-              <span id="lpBreadthSummary">Menghitung ringkasan papan dan sebaran sektor...</span>
-              <span id="lpSectorDateNote">Sumber data penutupan EOD BEI.</span>
+            <div class="lp-sector-list" id="lpSectorList">
+              <div style="padding:20px; text-align:center; color:var(--ac-ink-3);">Memuat peta sektor...</div>
             </div>
           </div>
-        </aside>
+
+          <!-- Panel 4: Skor 8 Pilar -->
+          <div id="deskPanelPillar" role="tabpanel" aria-labelledby="tabBtnPillar" hidden>
+            <div class="lp-horizon-bar">
+              <span class="lp-horizon-hint" id="lpPillarDeskTitle">Rincian 8 Pilar Emiten Terpilih</span>
+              <button type="button" class="lp-pill" id="lpPillarSyncCalcBtn">Gunakan di Kalkulator</button>
+            </div>
+            <div class="lp-pillar-bars" id="lpPillarBars"></div>
+          </div>
+
+          <div class="lp-desk-foot">
+            <span id="lpDeskFooterLeft">Sumber: Snapshot EOD terverifikasi</span>
+            <a href="/analisis-saham" style="color:var(--ac-brand); font-weight:700; text-decoration:none;">Buka Chart Workstation Penuh</a>
+          </div>
+        </div>
       </section>
 
-      <section class="lp-section" id="pilarAnalisis" aria-labelledby="pilarHeading">
+      <!-- Section 2: 8 Pilar Editorial Index Ledger (Interaktif) -->
+      <section class="lp-section lp-reveal" id="pilar-riset" data-reveal>
         <div class="lp-sec-head">
           <div>
-            <h2 id="pilarHeading">Delapan pilar pembacaan saham BEI</h2>
+            <span class="lp-sec-kicker">METODOLOGI 8 PILAR</span>
+            <h2>Satu skor merangkum teknikal, aliran dana, dan batas risiko.</h2>
           </div>
-          <p>Setiap emiten dibaca dari sisi likuiditas, teknikal, arus asing, bandarmologi, dan kesehatan laporan keuangan sebelum masuk ke rencana transaksi.</p>
+          <p>Klik salah satu pilar di bawah untuk memahami cara komponen tersebut membaca struktur emiten dan bobot validasinya sebelum masuk radar.</p>
         </div>
 
-        <div class="lp-pillar-ledger">
-          <article class="lp-pillar-item">
-            <div class="lp-pillar-tag">Teknikal</div>
-            <h3>Tren Harga &amp; Struktur</h3>
-            <p>Membaca posisi harga terhadap garis tren utama, support, resistance, dan volatilitas harian.</p>
-          </article>
-          <article class="lp-pillar-item">
-            <div class="lp-pillar-tag">Likuiditas</div>
-            <h3>Volume &amp; Rasio ADTV</h3>
-            <p>Menyaring saham berdasar nilai transaksi nyata agar lot mudah keluar masuk tanpa selip ekstrem.</p>
-          </article>
-          <article class="lp-pillar-item">
-            <div class="lp-pillar-tag">Arus Modal</div>
-            <h3>Akumulasi Bandar</h3>
-            <p>Mengukur konsentrasi broker pembeli bersih untuk membedakan akumulasi terarah dari distribusi.</p>
-          </article>
-          <article class="lp-pillar-item">
-            <div class="lp-pillar-tag">Asing</div>
+        <div class="lp-pillar-ledger" id="lpPillarLedger" role="list" aria-label="Delapan pilar analisis Auto Cuan">
+          <button type="button" class="lp-pillar-item is-active" role="listitem" data-pillar-idx="0">
+            <div class="lp-pillar-tag">01 · Tren &amp; Struktur</div>
+            <h3>Keselarasan EMA</h3>
+            <p>Memastikan harga berada di atas struktur rata-rata bergerak utama tanpa ekstensi berlebihan.</p>
+          </button>
+          <button type="button" class="lp-pillar-item" role="listitem" data-pillar-idx="1">
+            <div class="lp-pillar-tag">02 · Momentum</div>
+            <h3>RSI &amp; Tarikan Harga</h3>
+            <p>Menilai apakah dorongan naik ditopang kekuatan sehat atau sudah jenuh beli jangka pendek.</p>
+          </button>
+          <button type="button" class="lp-pillar-item" role="listitem" data-pillar-idx="2">
+            <div class="lp-pillar-tag">03 · Volume &amp; Akumulasi</div>
+            <h3>Lonjakan Partisipasi</h3>
+            <p>Mengukur rasio volume relatif terhadap rata-rata 20 hari agar sinyal tidak terjebak saham tipis.</p>
+          </button>
+          <button type="button" class="lp-pillar-item" role="listitem" data-pillar-idx="3">
+            <div class="lp-pillar-tag">04 · Bandarmologi</div>
+            <h3>Jejak Broker Utama</h3>
+            <p>Membaca konsentrasi beli bersih broker top untuk mendeteksi akumulasi atau distribusi terselubung.</p>
+          </button>
+          <button type="button" class="lp-pillar-item" role="listitem" data-pillar-idx="4">
+            <div class="lp-pillar-tag">05 · Arus Asing</div>
             <h3>Net Foreign Flow</h3>
-            <p>Mencatat konsistensi beli bersih investor asing pada saham berkapitalisasi besar dan menengah.</p>
-          </article>
-          <article class="lp-pillar-item">
-            <div class="lp-pillar-tag">Kepemilikan</div>
-            <h3>Data KSEI &amp; Insider</h3>
-            <p>Memantau perubahan porsi pemegang saham utama dan porsi kepemilikan publik di papan KSEI.</p>
-          </article>
-          <article class="lp-pillar-item">
-            <div class="lp-pillar-tag">Fundamental</div>
-            <h3>Kinerja 8 Kuartal</h3>
-            <p>Ringkasan pendapatan, laba bersih, PBV, BVPS, dan rasio utang dalam satuan miliar hingga triliun rupiah.</p>
-          </article>
-          <article class="lp-pillar-item">
-            <div class="lp-pillar-tag">Konteks</div>
-            <h3>Sektor &amp; Konglomerasi</h3>
-            <p>Mengelompokkan rotasi antar grup besar dan sektor agar analisis selaras dengan tema pasar aktif.</p>
-          </article>
-          <article class="lp-pillar-item">
-            <div class="lp-pillar-tag">Disiplin</div>
-            <h3>Fraksi Tick &amp; Papan FCA</h3>
-            <p>Menyesuaikan batas masuk dan Stop Loss terhadap fraksi harga resmi BEI dari harga Rp 1 ke atas.</p>
-          </article>
+            <p>Melacak arus modal investor asing secara konsisten pada saham berkapitalisasi besar dan menengah.</p>
+          </button>
+          <button type="button" class="lp-pillar-item" role="listitem" data-pillar-idx="5">
+            <div class="lp-pillar-tag">06 · Fundamental</div>
+            <h3>Kesehatan Neraca</h3>
+            <p>Menyaring margin laba, pertumbuhan pendapatan, dan rasio utang agar tidak sekadar spekulasi harga.</p>
+          </button>
+          <button type="button" class="lp-pillar-item" role="listitem" data-pillar-idx="6">
+            <div class="lp-pillar-tag">07 · Likuiditas BEI</div>
+            <h3>ADTV &amp; Papan</h3>
+            <p>Memfilter nilai transaksi harian minimum dan status FCA demi eksekusi masuk-keluar yang wajar.</p>
+          </button>
+          <button type="button" class="lp-pillar-item" role="listitem" data-pillar-idx="7">
+            <div class="lp-pillar-tag">08 · Risiko &amp; R:R</div>
+            <h3>Batas Invalidasi</h3>
+            <p>Menghitung jarak aman ke Stop Loss berdasar fraksi tick BEI dan rasio imbal hasil bersih.</p>
+          </button>
         </div>
 
-        <div class="lp-pillar-mobile" aria-label="Daftar Ringkas 8 Pilar">
-          <details class="lp-pillar-details" open>
-            <summary>Teknikal, Likuiditas &amp; Fraksi BEI <i data-ac-icon="chevron-down" data-size="16"></i></summary>
-            <p>Membaca struktur harga, nilai transaksi ADTV, serta penyesuaian fraksi tick reguler dan papan FCA dari Rp 1.</p>
-          </details>
-          <details class="lp-pillar-details">
-            <summary>Akumulasi Bandar, Asing &amp; KSEI <i data-ac-icon="chevron-down" data-size="16"></i></summary>
-            <p>Menggabungkan konsentrasi broker, arus beli bersih investor asing, dan perubahan kepemilikan KSEI.</p>
-          </details>
-          <details class="lp-pillar-details">
-            <summary>Fundamental 8 Kuartal &amp; Rotasi Sektor <i data-ac-icon="chevron-down" data-size="16"></i></summary>
-            <p>Menilai tren laba kuartalan, valuasi PBV/BVPS, dan kekuatan sektor terhadap indeks komposit.</p>
-          </details>
+        <div class="lp-pillar-detail-bar" id="lpPillarDetailBar" aria-live="polite">
+          <div class="lp-pillar-detail-kicker" id="lpPillarDetailTag">01 · TREN &amp; STRUKTUR</div>
+          <div class="lp-pillar-detail-text" id="lpPillarDetailText">
+            Pilar Tren memeriksa posisi harga terhadap EMA20, EMA50, dan EMA200 serta kemiringan tren agar trader tidak melawan arus penurunan utama.
+          </div>
+        </div>
+
+        <div class="lp-pillar-mobile" id="lpPillarMobile">
+          <details class="lp-pillar-details" open><summary>01. Tren &amp; Struktur EMA</summary><p>Memastikan harga berada di atas struktur rata-rata bergerak utama tanpa ekstensi berlebihan.</p></details>
+          <details class="lp-pillar-details"><summary>02. Momentum RSI</summary><p>Menilai apakah dorongan naik ditopang kekuatan sehat atau sudah jenuh beli jangka pendek.</p></details>
+          <details class="lp-pillar-details"><summary>03. Volume &amp; Akumulasi</summary><p>Mengukur rasio volume relatif terhadap rata-rata 20 hari agar sinyal tidak terjebak saham tipis.</p></details>
+          <details class="lp-pillar-details"><summary>04. Bandarmologi Broker</summary><p>Membaca konsentrasi beli bersih broker top untuk mendeteksi akumulasi atau distribusi terselubung.</p></details>
+          <details class="lp-pillar-details"><summary>05. Arus Asing (Foreign Flow)</summary><p>Melacak arus modal investor asing secara konsisten pada emiten berlikuiditas memadai.</p></details>
+          <details class="lp-pillar-details"><summary>06. Fundamental Emiten</summary><p>Menyaring margin laba, pertumbuhan pendapatan, dan rasio utang agar tidak sekadar spekulasi harga.</p></details>
+          <details class="lp-pillar-details"><summary>07. Likuiditas ADTV &amp; Papan</summary><p>Memfilter nilai transaksi harian minimum dan status FCA demi kelayakan eksekusi order.</p></details>
+          <details class="lp-pillar-details"><summary>08. Risiko &amp; Tick Sizing BEI</summary><p>Menghitung jarak aman ke Stop Loss berdasar fraksi tick BEI dan rasio imbal hasil bersih.</p></details>
         </div>
       </section>
 
-      <section class="lp-section" id="kalkulatorLot" aria-labelledby="calcHeading">
+      <!-- Section 3: Kalkulator Posisi & Risiko BEI -->
+      <section class="lp-section lp-reveal" id="kalkulator-risiko" data-reveal>
         <div class="lp-sec-head">
           <div>
-            <h2 id="calcHeading">Kalkulator posisi lot dan batas risiko</h2>
+            <span class="lp-sec-kicker">MANAJEMEN RISIKO PASCA-BIAYA</span>
+            <h2>Ukur jumlah lot BEI sebelum order dikirim ke sekuritas.</h2>
           </div>
-          <p>Hitung ukuran lot maksimal berdasar fraksi tick BEI, perkiraan selip harga, biaya broker, batas modal tunai, dan likuiditas harian.</p>
+          <p>Perhitungan memperhitungkan fraksi tick BEI (termasuk papan FCA Rp 1), estimasi slippage eksekusi, serta komisi beli dan jual.</p>
         </div>
 
         <div class="lp-calc-grid">
-          <form class="lp-card" id="lpSizingForm" novalidate>
+          <form class="lp-card" id="lpCalcForm" novalidate>
+            <div class="lp-calc-presets">
+              <span style="font-size:var(--ac-fs-xs); font-weight:700; color:var(--ac-ink-3); text-transform:uppercase; letter-spacing:0.05em;">Skenario cepat:</span>
+              <button type="button" class="lp-pill lp-preset-btn" data-preset-entry="9800" data-preset-sl="9450" data-preset-tp="10650" data-preset-ticker="BBCA">BBCA (Rp 9.800)</button>
+              <button type="button" class="lp-pill lp-preset-btn" data-preset-entry="4620" data-preset-sl="4400" data-preset-tp="5100" data-preset-ticker="BBRI">BBRI (Rp 4.620)</button>
+              <button type="button" class="lp-pill lp-preset-btn" data-preset-entry="145" data-preset-sl="136" data-preset-tp="168" data-preset-ticker="Saham < Rp 200">Saham Tick Rp 1</button>
+            </div>
+
             <div class="lp-form-grid">
               <div class="lp-field">
-                <label for="calcTicker">Kode Saham</label>
-                <input class="lp-input" id="calcTicker" type="text" value="KLBF" maxlength="8">
+                <label for="calcModal">Modal Ekuitas (Rp)</label>
+                <input class="lp-input ac-num" style="text-align:left" id="calcModal" type="number" min="100000" step="500000" value="50000000">
+              </div>
+              <div class="lp-field">
+                <label for="calcRiskPct">Risiko / Trade (%)</label>
+                <input class="lp-input ac-num" style="text-align:left" id="calcRiskPct" type="number" min="0.1" max="10" step="0.1" value="1">
+              </div>
+              <div class="lp-field">
+                <label for="calcEntry">Harga Beli / Entry (Rp)</label>
+                <input class="lp-input ac-num" style="text-align:left" id="calcEntry" type="number" min="1" step="1" value="9800">
+              </div>
+              <div class="lp-field">
+                <label for="calcSl">Batas Stop Loss (Rp)</label>
+                <input class="lp-input ac-num" style="text-align:left" id="calcSl" type="number" min="1" step="1" value="9450">
+              </div>
+              <div class="lp-field">
+                <label for="calcTp">Target Profit (Rp)</label>
+                <input class="lp-input ac-num" style="text-align:left" id="calcTp" type="number" min="1" step="1" value="10650">
               </div>
               <div class="lp-field">
                 <label for="calcBoard">Papan Perdagangan</label>
                 <select class="lp-select" id="calcBoard">
-                  <option value="regular">Reguler (Tick BEI)</option>
-                  <option value="fca">FCA (Tick Rp 1)</option>
+                  <option value="regular">Reguler (Fraksi Tick BEI)</option>
+                  <option value="fca">Pemantauan Khusus / FCA (Tick Rp 1)</option>
                 </select>
               </div>
               <div class="lp-field">
-                <label for="calcModal">Total Modal (Rp)</label>
-                <input class="lp-input ac-num" id="calcModal" type="number" value="50000000" min="100000" step="500000">
+                <label for="calcBuyFee">Fee Beli Sekuritas (%)</label>
+                <input class="lp-input ac-num" style="text-align:left" id="calcBuyFee" type="number" min="0" max="2" step="0.01" value="0.15">
               </div>
               <div class="lp-field">
-                <label for="calcRiskPct">Batas Risiko per Transaksi (%)</label>
-                <input class="lp-input ac-num" id="calcRiskPct" type="number" value="1.5" min="0.1" max="10" step="0.1">
-              </div>
-              <div class="lp-field">
-                <label for="calcEntry">Harga Rencana Beli (Rp)</label>
-                <input class="lp-input ac-num" id="calcEntry" type="number" value="715" min="1" step="1">
-              </div>
-              <div class="lp-field">
-                <label for="calcSl">Harga Stop Loss (Rp)</label>
-                <input class="lp-input ac-num" id="calcSl" type="number" value="630" min="1" step="1">
-              </div>
-              <div class="lp-field">
-                <label for="calcTp">Target Harga TP1 (Rp)</label>
-                <input class="lp-input ac-num" id="calcTp" type="number" value="885" min="1" step="1">
-              </div>
-              <div class="lp-field">
-                <label for="calcBuyFee">Biaya Beli / Jual (%)</label>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                  <input class="lp-input ac-num" id="calcBuyFee" type="number" value="0.15" min="0" step="0.01" aria-label="Biaya beli persen">
-                  <input class="lp-input ac-num" id="calcSellFee" type="number" value="0.25" min="0" step="0.01" aria-label="Biaya jual persen">
-                </div>
+                <label for="calcSellFee">Fee Jual Sekuritas (%)</label>
+                <input class="lp-input ac-num" style="text-align:left" id="calcSellFee" type="number" min="0" max="2" step="0.01" value="0.25">
               </div>
             </div>
           </form>
 
           <div class="lp-card" aria-live="polite">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+              <div>
+                <div style="font-size:var(--ac-fs-xs); font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ac-ink-3);">Hasil Kalibrasi Ukuran Posisi</div>
+                <strong id="calcScenarioLabel" style="font-size:var(--ac-fs-md); color:var(--ac-ink);">Skenario Aktif: BBCA</strong>
+              </div>
+              <span class="lp-badge lp-badge-brand" id="calcConstraintBadge">Budget Risiko</span>
+            </div>
+
             <div class="lp-kpi-grid">
               <div class="lp-kpi-cell lp-kpi-cell-primary">
-                <div class="lp-kpi-label">Saran Ukuran Posisi</div>
-                <div class="lp-kpi-val ac-num" id="resLots">-</div>
+                <div class="lp-kpi-label">Rekomendasi Lot</div>
+                <div class="lp-kpi-val ac-num" id="calcOutLots">-</div>
               </div>
               <div class="lp-kpi-cell">
-                <div class="lp-kpi-label">Perkiraan Nilai Beli</div>
-                <div class="lp-kpi-val ac-num" id="resBuyVal">-</div>
+                <div class="lp-kpi-label">Estimasi Nilai Beli</div>
+                <div class="lp-kpi-val ac-num" id="calcOutValue">-</div>
               </div>
               <div class="lp-kpi-cell">
-                <div class="lp-kpi-label">Estimasi Risiko Stop Loss</div>
-                <div class="lp-kpi-val ac-num" id="resRiskIdr">-</div>
+                <div class="lp-kpi-label">Risiko Maksimum (SL)</div>
+                <div class="lp-kpi-val ac-num ac-neg" id="calcOutRiskIdr">-</div>
               </div>
               <div class="lp-kpi-cell">
                 <div class="lp-kpi-label">Rasio R:R Bersih</div>
-                <div class="lp-kpi-val ac-num" id="resRrNet">-</div>
+                <div class="lp-kpi-val ac-num" id="calcOutRr">-</div>
               </div>
             </div>
 
-            <div class="lp-breakdown" id="resBreakdown">
-              <div class="lp-breakdown-row"><span>Batas Pengendali Utama</span><strong id="resConstraint">-</strong></div>
-              <div class="lp-breakdown-row"><span>Harga Eksekusi Beli (Setelah Selip 1 Tick)</span><strong id="resExecBuy">-</strong></div>
-              <div class="lp-breakdown-row"><span>Harga Eksekusi Jual SL (Setelah Selip 1 Tick)</span><strong id="resExecSl">-</strong></div>
-              <div class="lp-breakdown-row"><span>Anggaran Risiko Nominal</span><strong id="resRiskBudget">-</strong></div>
+            <div class="lp-breakdown">
+              <div class="lp-breakdown-row"><span>Eksekusi beli (+1 tick slippage &amp; fee)</span><strong id="calcOutExecEntry">-</strong></div>
+              <div class="lp-breakdown-row"><span>Eksekusi SL (-1 tick slippage &amp; fee)</span><strong id="calcOutExecSl">-</strong></div>
+              <div class="lp-breakdown-row"><span>Risiko bersih per lembar saham</span><strong id="calcOutRiskShare">-</strong></div>
+              <div class="lp-breakdown-row"><span>Anggaran risiko nominal (<span id="calcOutRiskPctLabel">1%</span>)</span><strong id="calcOutBudget">-</strong></div>
             </div>
 
-            <div class="lp-caveat" id="resCaveat">
-              Perkiraan kerugian dihitung dengan asumsi likuiditas normal. Pembukaan turun melewati Stop Loss (gap-down), antrean ARB, atau status suspensi bursa dapat menyebabkan kerugian aktual melebihi perkiraan awal.
+            <div class="lp-caveat" id="calcCaveatBox">
+              Perkiraan risiko berlaku saat likuiditas pasar normal. Gap turun saat pembukaan atau antrean ARB dapat melebihi batas kerugian awal.
             </div>
           </div>
         </div>
       </section>
 
-      <section class="lp-section" id="caraMulai" aria-labelledby="startHeading">
+      <!-- Section 4: Alur Penggunaan -->
+      <section class="lp-section lp-reveal" data-reveal>
         <div class="lp-sec-head">
           <div>
-            <h2 id="startHeading">Alur akses akun dan bantuan</h2>
+            <span class="lp-sec-kicker">ALUR AKSES RESMI</span>
+            <h2>Mulai analisis dalam tiga langkah terverifikasi.</h2>
           </div>
-          <p>Pendaftaran memakai Gmail aktif dengan verifikasi Telegram agar data portofolio, daftar pantau, dan status aktivasi akun tetap terlindungi.</p>
+          <p>Setiap akun diverifikasi melalui Telegram resmi dan Gmail aktif demi keamanan data portofolio serta kunci AI pribadi Anda.</p>
         </div>
 
         <div class="lp-steps-row">
-          <div class="lp-step">
-            <div class="lp-step-idx">LANGKAH 1</div>
-            <h3>Buat akun dengan Gmail</h3>
-            <p>Isi pendaftaran singkat di halaman daftar untuk menerima kode verifikasi unik berlaku 15 menit.</p>
-          </div>
-          <div class="lp-step">
-            <div class="lp-step-idx">LANGKAH 2</div>
-            <h3>Tautkan bot verifikasi</h3>
-            <p>Kirim kode ke bot Telegram verifikasi resmi dan tunggu konfirmasi aktif dari admin.</p>
-          </div>
-          <div class="lp-step">
-            <div class="lp-step-idx">LANGKAH 3</div>
-            <h3>Masuk ke workspace</h3>
-            <p>Gunakan akun terverifikasi untuk mengakses Dashboard, Screener, Chart, Watchlist, serta alat analisis BEI lainnya.</p>
-          </div>
-        </div>
-
-        <div class="lp-hero-ctas" style="margin-top:24px; margin-bottom:0;">
-          <a class="lp-btn lp-btn-primary" href="/daftar">Mulai Pendaftaran</a>
-          <a class="lp-btn lp-btn-ghost" href="/masuk">Sudah Punya Akun? Masuk</a>
-          <a class="lp-btn lp-btn-subtle" href="/bantuan-publik">Panduan Verifikasi Akun</a>
+          <article class="lp-step">
+            <div class="lp-step-idx">01 / PENDAFTARAN</div>
+            <h3>Buat akun &amp; terima kode Telegram</h3>
+            <p>Daftarkan username unik dan alamat Gmail aktif pada halaman Daftar untuk mendapatkan kode verifikasi sekali pakai.</p>
+          </article>
+          <article class="lp-step">
+            <div class="lp-step-idx">02 / AKTIVASI</div>
+            <h3>Tautkan bot resmi Auto Cuan</h3>
+            <p>Kirim kode ke bot verifikasi resmi agar akun disetujui dan siap digunakan di desktop maupun seluler.</p>
+          </article>
+          <article class="lp-step">
+            <div class="lp-step-idx">03 / WORKSPACE</div>
+            <h3>Riset, rencanakan, dan catat</h3>
+            <p>Akses Screener 8 Pilar, Chart Workstation 32 indikator, Bandarmologi, serta jurnal evaluasi trading Anda.</p>
+          </article>
         </div>
       </section>
     </div>
@@ -344,18 +398,22 @@
   <footer class="lp-footer">
     <div class="lp-footer-inner">
       <div>
-        <strong>Auto Cuan</strong> · Ruang Analisis Pasar Modal Indonesia. Data historis harian penutupan BEI. Pembaruan grafik intraday berjenjang menunggu kepatuhan lisensi penyedia data resmi.
+        <strong style="color:var(--ac-ink);">Auto Cuan</strong>
+        <span> · Alat Riset dan Perencanaan Saham BEI. Bukan penasihat investasi berizin dan tidak mengeksekusi transaksi.</span>
       </div>
       <div class="lp-footer-links">
+        <a href="/ketentuan.html">Ketentuan &amp; Risiko</a>
+        <a href="/methodology.html">Metodologi</a>
+        <a href="/trust.html">Trust Center</a>
+        <a href="/bantuan-publik">Pusat Bantuan</a>
         <a href="/masuk">Masuk</a>
         <a href="/daftar">Daftar</a>
-        <a href="/reset-password">Reset Password</a>
-        <a href="/ketentuan">Ketentuan</a>
-        <a href="/bantuan-publik">Bantuan Publik</a>
       </div>
     </div>
   </footer>
 
+  <script src="/vendor/tabbable.umd.min.js"></script>
+  <script src="/vendor/focus-trap.umd.min.js"></script>
   <script src="/js/icons.js"></script>
   <script src="/js/sizing-engine.js"></script>
   <script src="/js/landing.js"></script>

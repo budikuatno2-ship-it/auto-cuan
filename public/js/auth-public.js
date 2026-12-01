@@ -488,12 +488,37 @@
     }, 1000);
   }
 
-  // Register submit -> real POST /api/register-user
+  // Register submit -> real POST /api/register-user (plus non-secret draft preservation across /ketentuan.html navigation)
   const regForm = document.getElementById('registerForm');
   const regPanel = document.getElementById('registerApprovalPanel');
   const regSubmitBtn = document.getElementById('regSubmitBtn');
+  const REG_DRAFT_KEY = 'ac_reg_draft_v1';
 
   if (regForm) {
+    const regUserEl = document.getElementById('regUsername');
+    const regMailEl = document.getElementById('regEmail');
+    const regTermsEl = document.getElementById('regTerms');
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(REG_DRAFT_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        if (regUserEl && !regUserEl.value && saved.u) regUserEl.value = String(saved.u);
+        if (regMailEl && !regMailEl.value && saved.e) regMailEl.value = String(saved.e);
+        if (regTermsEl && typeof saved.t === 'boolean') regTermsEl.checked = saved.t;
+      }
+    } catch (_) {}
+    const saveDraft = () => {
+      try {
+        sessionStorage.setItem(REG_DRAFT_KEY, JSON.stringify({
+          u: (regUserEl?.value || '').trim(),
+          e: (regMailEl?.value || '').trim(),
+          t: Boolean(regTermsEl?.checked)
+        }));
+      } catch (_) {}
+    };
+    regUserEl?.addEventListener('input', saveDraft);
+    regMailEl?.addEventListener('input', saveDraft);
+    regTermsEl?.addEventListener('change', saveDraft);
+
     regForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       clearAlert();
@@ -556,6 +581,7 @@
             if (regPanel) regPanel.hidden = false;
           });
           setButtonLoading(regSubmitBtn, false);
+          try { sessionStorage.removeItem(REG_DRAFT_KEY); } catch (_) {}
           startTtlClock(ttlSecs);
         } else {
           showAlert('error', data.error || 'Pendaftaran gagal divalidasi.', false);
