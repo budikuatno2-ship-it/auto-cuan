@@ -808,7 +808,9 @@
       ui.voucherCode = (container.querySelector('#coVoucher')?.value || '').trim().toUpperCase();
       ui.simOutcome = container.querySelector('#coOutcome')?.value || 'pending';
       ui.paymentTermsAccepted = Boolean(container.querySelector('#coTermsAccept')?.checked);
-      const idemKey = 'co-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6);
+      const idemKey = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+        ? crypto.randomUUID()
+        : ('00000000-0000-4000-8000-' + Date.now().toString(16).padStart(12, '0').slice(-12));
       const resCo = await fetch('/api/workspace/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

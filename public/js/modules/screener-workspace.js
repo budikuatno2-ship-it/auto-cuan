@@ -252,11 +252,19 @@
                 '</div>' +
                 '<div style="border-top:1px solid var(--ac-border-hairline);padding-top:8px;margin-bottom:10px;">' +
                   '<div style="font-size:0.75rem;font-weight:700;margin-bottom:6px;">8 Pilar Evaluasi</div>' +
-                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:0.74rem;">' +
-                    (d.pillars || []).map((pName, idx) => {
-                      const val = sel.pillars && typeof sel.pillars === 'object' ? Object.values(sel.pillars)[idx] : null;
-                      return '<div style="display:flex;justify-content:space-between;background:var(--ac-bg);padding:4px 6px;border-radius:4px;"><span>' + esc(pName.split(' ')[0]) + '</span><strong>' + (val != null ? esc(String(val)) : '-') + '</strong></div>';
-                    }).join('') +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.74rem;" data-testid="screener-pillars-grid">' +
+                    ((Array.isArray(sel.pillarsDetailed) && sel.pillarsDetailed.length)
+                      ? sel.pillarsDetailed.map((p) =>
+                          '<div style="display:flex;flex-direction:column;gap:2px;background:var(--ac-bg);padding:6px 8px;border-radius:4px;" title="' + esc(p.summary || p.name || '') + '">' +
+                            '<div style="display:flex;justify-content:space-between;gap:6px;"><span>' + esc(p.shortName || p.name || '-') + '</span><strong>' + esc(p.valueText != null ? p.valueText : '-') + '</strong></div>' +
+                            (p.summary ? '<div style="font-size:0.68rem;color:var(--ac-ink-3);">' + esc(p.summary) + '</div>' : '') +
+                          '</div>'
+                        ).join('')
+                      : (d.pillars || []).map((pName, idx) => {
+                          const rawVal = sel.pillars && typeof sel.pillars === 'object' ? Object.values(sel.pillars)[idx] : null;
+                          const safeVal = (rawVal == null) ? '-' : (typeof rawVal === 'object' ? (rawVal.score != null ? (String(rawVal.score) + '/100') : (rawVal.signal || rawVal.pct || '-')) : String(rawVal));
+                          return '<div style="display:flex;justify-content:space-between;background:var(--ac-bg);padding:4px 6px;border-radius:4px;"><span>' + esc(String(pName).split(' ')[0]) + '</span><strong>' + esc(safeVal) + '</strong></div>';
+                        }).join('')) +
                   '</div>' +
                 '</div>' +
                 '<p style="font-size:0.74rem;color:var(--ac-ink-3);margin:0 0 10px;">' + esc(sel.canonicalPlan?.disclaimer || '') + '</p>' +

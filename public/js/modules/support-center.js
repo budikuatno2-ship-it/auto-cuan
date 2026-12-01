@@ -395,6 +395,18 @@
                   '</select>' +
                   '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="tgSaveTriggerBtn">Simpan Aturan</button>' +
                 '</div>' +
+                ((tgData.events || []).length
+                  ? '<div style="margin-top:8px;display:flex;flex-direction:column;gap:4px;max-height:140px;overflow:auto;">' +
+                      (tgData.events || []).slice(0, 6).map((ev) =>
+                        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:0.74rem;padding:4px 6px;background:var(--ac-bg);border-radius:4px;">' +
+                          '<span><code>' + esc(ev.ticketCode || '-') + '</code> · ' + esc(ev.recipientType || '') + ' · <span class="ac-pill ac-pill-info">' + esc(ev.deliveryStatus || 'QUEUED_ISOLATED') + '</span></span>' +
+                          (['DELIVERY_FAILED', 'QUEUED_ISOLATED'].includes(ev.deliveryStatus)
+                            ? '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-tg-retry="' + esc(ev.eventId) + '">Kirim Ulang</button>'
+                            : '') +
+                        '</div>'
+                      ).join('') +
+                    '</div>'
+                  : '') +
               '</div>'
             : '<p>Pilih tiket untuk meninjau &amp; membalas.</p>') +
         '</section>' +
@@ -429,6 +441,14 @@
       });
       renderAdminSupportInbox(container, state);
     });
+    container.querySelectorAll('[data-tg-retry]').forEach((b) => b.addEventListener('click', async () => {
+      await fetch('/api/workspace/admin-support/telegram/retry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventId: b.getAttribute('data-tg-retry') })
+      });
+      renderAdminSupportInbox(container, state);
+    }));
   }
 
   async function renderAdminAiManager(container, state) {
@@ -454,11 +474,13 @@
             '<div class="ac-field"><label for="aiCfgBaseUrl">Base URL (HTTPS + Anti-SSRF)</label><input class="ac-input" id="aiCfgBaseUrl" value="' + esc(cfg.baseUrl || '') + '"></div>' +
             '<div class="ac-field"><label for="aiCfgApiKey">API Key Baru (Write-Only · Saat ini: ' + esc(cfg.apiKeyHint || 'Kosong') + ')</label><input class="ac-input" id="aiCfgApiKey" type="password" placeholder="Masukkan kunci baru..."></div>' +
             '<div class="ac-field"><label for="aiCfgModelSel">Model ID</label><select class="ac-input" id="aiCfgModelSel">' + (cfg.availableModels || ['gemini-2.5-flash']).map((m) => '<option' + (cfg.modelId === m ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select></div>' +
+            '<div class="ac-field"><label for="aiCfgManualModel">Override Model Manual (Opsional)</label><input class="ac-input" id="aiCfgManualModel" value="' + esc(cfg.manualModelOverride || '') + '" placeholder="Mis. gemini-2.5-pro"></div>' +
             '<div class="ac-field"><label for="aiCfgRate">Rate Limit / User / Jam</label><input class="ac-input ac-num" id="aiCfgRate" type="number" value="' + Number(cfg.rateLimitPerHour || 20) + '"></div>' +
             '<div class="ac-field"><label for="aiCfgDaily">Anggaran Harian (USD)</label><input class="ac-input ac-num" id="aiCfgDaily" type="number" step="0.5" value="' + Number(cfg.dailyBudgetUsd || 2) + '"></div>' +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">' +
             '<button type="submit" class="ac-btn ac-btn-primary ac-btn-sm">Simpan Konfigurasi</button>' +
+            '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="aiCfgDiscoverBtn">Muat Daftar Model</button>' +
             '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="aiCfgTestBtn">Uji Validasi SSRF &amp; Kredensial (0 Biaya)</button>' +
             '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="aiCfgDelKeyBtn">Hapus API Key</button>' +
           '</div>' +
@@ -479,6 +501,7 @@
           baseUrl: container.querySelector('#aiCfgBaseUrl').value,
           apiKey: container.querySelector('#aiCfgApiKey').value,
           modelId: container.querySelector('#aiCfgModelSel').value,
+          manualModelOverride: container.querySelector('#aiCfgManualModel')?.value || '',
           rateLimitPerHour: Number(container.querySelector('#aiCfgRate').value || 20),
           dailyBudgetUsd: Number(container.querySelector('#aiCfgDaily').value || 2)
         })
@@ -487,10 +510,16 @@
       if (resSave.ok) { await renderAdminAiManager(container, state); }
       else showSt(false, dSave.message || 'Gagal menyimpan.');
     });
+    container.querySelector('#aiCfgDiscoverBtn')?.addEventListener('click', async () => {
+      const rm = await fetch('/api/workspace/admin-support/ai/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const dm = await rm.json().catch(() => ({}));
+      if (rm.ok) { await renderAdminAiManager(container, state); }
+      else showSt(false, dm.message || 'Gagal memuat daftar model.');
+    });
     container.querySelector('#aiCfgTestBtn')?.addEventListener('click', async () => {
-      const rt = await fetch('/api/workspace/admin-support/ai/test', { method: 'POST' });
+      const rt = await fetch('/api/workspace/admin-support/ai/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ liveHandshake: false }) });
       const dt = await rt.json().catch(() => ({}));
-      showSt(rt.ok, dt.message || 'Gagal validasi.');
+      showSt(rt.ok, (dt.verificationState ? '[' + dt.verificationState + '] ' : '') + (dt.message || 'Gagal validasi.'));
     });
     container.querySelector('#aiCfgDelKeyBtn')?.addEventListener('click', async () => {
       await fetch('/api/workspace/admin-support/ai/key', { method: 'DELETE' });
