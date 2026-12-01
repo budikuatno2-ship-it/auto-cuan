@@ -588,5 +588,8 @@
     if (footLeftEl && snapshotData && snapshotData.trade_date) {
       footLeftEl.textContent = 'Tanggal Sinyal: ' + String(snapshotData.trade_date).slice(0, 10) + ' · ' + statusText;
     }
+    if (!sectorLoaded) {
+      setTimeout(function () { if (!sectorLoaded) loadSectors(); }, 280);
+    }
   });
 })();

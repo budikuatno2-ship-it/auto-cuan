@@ -875,6 +875,7 @@ html.ac-motion-paused .lp-reveal {
   .lp-hero-facts { grid-template-columns: 1fr; }
   .lp-form-grid { grid-template-columns: 1fr; }
   .lp-tab-indicator { display: none; }
+  .lp-tab { font-size: 0.78rem; padding: 0 8px; min-height: 34px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

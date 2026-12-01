@@ -22,6 +22,7 @@
   --ac-brand-hover: #095240;
   --ac-brand-soft: #E5F1ED;
   --ac-on-brand: #FFFFFF;
+  --ac-accent-gold: #B58225;
 
   --ac-pos: #0D6B4B;
   --ac-pos-soft: #E7F3EE;
@@ -82,6 +83,7 @@
   --r-sm: 6px;
   --r-md: 8px;
   --r-lg: 10px;
+  --r-xl: 14px;
   --r-full: 9999px;
 
   --shadow-0: none;
@@ -130,6 +132,7 @@
   --ac-brand-hover: #5AD7AE;
   --ac-brand-soft: #14362C;
   --ac-on-brand: #0B1210;
+  --ac-accent-gold: #E0B556;
 
   --ac-pos: #3FD19C;
   --ac-pos-soft: #133529;
