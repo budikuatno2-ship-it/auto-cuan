@@ -101,9 +101,11 @@ test('4R-A removes simulator buttons and non-existent Phase 3R prototype endpoin
   assert.doesNotMatch(appJs, /\/api\/fixtures\//);
 });
 
-test('4R-A route rewrites serve new shells while preserving legacy routes and /register?token=', () => {
+test('4R-A & CP-R1 route rewrites serve V7 shells across all public & legacy workspace routes without legacy fallbacks', () => {
   const srv = read('tools/local-dev-server.js');
+  const vercel = JSON.parse(read('vercel.json'));
   assert.match(srv, /'\/':\s*'\/landing\.html'/);
+  assert.match(srv, /'\/index\.html':\s*'\/landing\.html'/);
   assert.match(srv, /'\/masuk':\s*'\/auth\.html'/);
   assert.match(srv, /'\/login':\s*'\/auth\.html'/);
   assert.match(srv, /'\/daftar':\s*'\/auth\.html'/);
@@ -112,8 +114,18 @@ test('4R-A route rewrites serve new shells while preserving legacy routes and /r
   assert.match(srv, /'\/app':\s*'\/app\.html'/);
   assert.match(srv, /pathname === '\/register'/);
   assert.match(srv, /has\('token'\)/);
-  assert.match(srv, /'\/dashboard':\s*'\/index\.html'/);
-  assert.match(srv, /'\/screener':\s*'\/index\.html'/);
+  for (const wsRoute of ['/dashboard', '/screener', '/watchlist', '/portofolio', '/analisis-saham', '/bandarmologi', '/pattern-radar', '/admin', '/admin-console']) {
+    assert.ok(new RegExp(`'${wsRoute}':\\s*'\\/app\\.html'`).test(srv), 'local-dev-server must map ' + wsRoute + ' -> /app.html');
+    const vr = (vercel.rewrites || []).find((r) => r.source === wsRoute);
+    assert.equal(vr && vr.destination, '/app.html', 'vercel.json must map ' + wsRoute + ' -> /app.html');
+  }
+  assert.equal((vercel.rewrites || []).find((r) => r.source === '/')?.destination, '/landing.html');
+  assert.doesNotMatch(srv, /fs\.readFileSync\([^)]*'index\.html'/);
+
+  const authJs = read('public/js/auth-public.js');
+  assert.match(authJs, /function sanitizeSafeNextUrl/);
+  assert.match(read('public/js/landing.js'), /navigateProtectedFromLanding/);
+  assert.match(read('public/js/app.js'), /PATH_ROUTE_MAP/);
 });
 
 test('4R-A self-hosted vendors exclude AGPL-3.0 pinets and load expected UMD libraries', () => {

@@ -307,9 +307,18 @@
     if (syncUrl && window.history?.replaceState) {
       const mapPath = name === 'daftar' ? '/daftar' : (name === 'reset' ? '/reset-password' : '/masuk');
       if (['/masuk', '/login', '/daftar', '/register', '/reset-password'].includes(window.location.pathname)) {
-        try { window.history.replaceState(null, '', mapPath); } catch (_) {}
+        try { window.history.replaceState(null, '', mapPath + (window.location.search || '')); } catch (_) {}
       }
     }
+  }
+
+  function sanitizeSafeNextUrl(raw) {
+    const val = String(raw || '').trim();
+    if (!val || !val.startsWith('/') || val.startsWith('//') || val.startsWith('/\\') || /[\r\n\0\\]/.test(val)) {
+      return '/app';
+    }
+    const allowedPrefix = /^\/(?:app|chart|dashboard|screener|custom-screener|watchlist|portfolio|portofolio|portfolio-command-center|portfolio-planner|bandarmologi|broksum|broker-summary|sinyal-intelijen|broker-hunter|insider|sektor|sektor-hot|ranking|financial|struktur-pasar|market-structure|track-record|trackrecord|kelola-keuangan|money-management|catatan-admin|catatan|pusat-akun|langganan|bantuan|pattern-radar|pattern|review|admin-console|admin)(?:\.html)?(?:[?#\/]|$)/i;
+    return allowedPrefix.test(val) ? val : '/app';
   }
 
   window.addEventListener('resize', () => {
@@ -329,6 +338,8 @@
 
   const urlParams = new URLSearchParams(window.location.search || '');
   const resetTokenFromUrl = (urlParams.get('reset_token') || urlParams.get('token') || '').trim();
+  const nextUrlParam = urlParams.get('next');
+  const statusParam = urlParams.get('status');
   const resetReqForm = document.getElementById('resetRequestForm');
   const resetCompForm = document.getElementById('resetCompleteForm');
 
@@ -355,6 +366,21 @@
       toggleResetStep(true, false);
     }
   } else activateTab('masuk', false, false);
+
+  if (statusParam === 'pending' && activeTabName === 'masuk') {
+    showAlert('warn', 'Akun Anda menunggu verifikasi Telegram atau persetujuan admin. Masuk di bawah ini untuk melihat status dan kode verifikasi.', false, true);
+  } else if (nextUrlParam && (activeTabName === 'masuk' || activeTabName === 'daftar')) {
+    fetch('/api/reset-password', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'session-status' })
+    }).then((r) => r.json().catch(() => ({})).then((d) => ({ ok: r.ok, data: d }))).then((res) => {
+      if (res.ok && res.data && res.data.success === true && res.data.isApproved !== false && res.data.approval_status !== 'pending') {
+        window.location.href = sanitizeSafeNextUrl(nextUrlParam);
+      }
+    }).catch(() => {});
+  }
 
   document.getElementById('switchToResetTokenBtn')?.addEventListener('click', () => {
     clearAlert();
@@ -460,7 +486,7 @@
           localStorage.setItem('autocuan_login_time', String(Date.now()));
         } catch (_) {}
         showAlert('ok', 'Berhasil masuk sebagai ' + (data.username || identifier) + '. Mengalihkan ke workspace...');
-        setTimeout(() => { window.location.href = '/app'; }, 220);
+        setTimeout(() => { window.location.href = sanitizeSafeNextUrl(nextUrlParam); }, 220);
       } catch (e) {
         showAlert('error', e.name === 'AbortError' ? 'Permintaan melebihi batas 10 detik. Silakan ulangi.' : 'Kendala koneksi saat menghubungi server.');
       } finally {

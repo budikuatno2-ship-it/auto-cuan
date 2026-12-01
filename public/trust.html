@@ -21,15 +21,21 @@
   <header class="ac-pub-topbar">
     <div class="ac-pub-batik-rule" aria-hidden="true"></div>
     <div class="ac-pub-nav">
-      <a class="ac-pub-brand" href="/" aria-label="Beranda Auto Cuan">
-        <span class="ac-pub-mark" aria-hidden="true"><i data-ac-icon="logo" data-size="17"></i></span>
-        <span>Auto Cuan</span>
-      </a>
+      <div class="ac-pub-nav-left">
+        <a class="ac-pub-btn ac-pub-back-btn" id="pubBackLandingLink" href="/">
+          <i data-ac-icon="arrow-left" data-size="15"></i>
+          <span>Kembali ke Beranda</span>
+        </a>
+        <a class="ac-pub-brand" href="/" aria-label="Beranda Auto Cuan">
+          <span class="ac-pub-mark" aria-hidden="true"><i data-ac-icon="logo" data-size="17"></i></span>
+          <span>Auto Cuan</span>
+        </a>
+      </div>
       <nav class="ac-pub-nav-links" aria-label="Bagian Trust Center">
-        <a href="#operating-boundaries">Boundaries</a>
-        <a href="#data-freshness">Freshness</a>
-        <a href="#engineering-controls">Controls</a>
-        <a href="#responsible-disclosure">Disclosure</a>
+        <a href="#operating-boundaries">Batasan</a>
+        <a href="#data-freshness">Keterbaruan</a>
+        <a href="#engineering-controls">Keamanan</a>
+        <a href="#responsible-disclosure">Pelaporan</a>
       </nav>
       <div class="ac-pub-actions">
         <button class="ac-pub-btn ac-pub-btn-icon" id="themeToggleBtn" type="button" aria-label="Ganti ke tema gelap"></button>
@@ -56,10 +62,10 @@
       <aside aria-label="Navigasi Trust Center">
         <nav class="ac-pub-toc">
           <div class="ac-pub-toc-title">Daftar Bagian</div>
-          <a class="is-active" aria-current="true" href="#operating-boundaries">01. Operating Boundaries</a>
-          <a href="#data-freshness">02. Data &amp; Freshness</a>
-          <a href="#engineering-controls">03. Engineering Controls</a>
-          <a href="#responsible-disclosure">04. Responsible Disclosure</a>
+          <a class="is-active" aria-current="true" href="#operating-boundaries">01. Batasan Operasional</a>
+          <a href="#data-freshness">02. Data &amp; Keterbaruan</a>
+          <a href="#engineering-controls">03. Perlindungan Sistem</a>
+          <a href="#responsible-disclosure">04. Pelaporan Keamanan</a>
         </nav>
       </aside>
 
@@ -96,34 +102,36 @@
 
         <section class="ac-pub-panel" id="engineering-controls">
           <div class="ac-pub-panel-head">
-            <h2>Kontrol delivery dibuat terlihat dan dapat diuji.</h2>
-            <span class="ac-pub-chip">03 / Engineering Controls</span>
+            <h2>Kontrol keamanan diterapkan di seluruh alur aplikasi.</h2>
+            <span class="ac-pub-chip">03 / Perlindungan Sistem</span>
           </div>
           <div class="ac-pub-table-wrap">
-            <table class="ac-pub-table" aria-label="Engineering control registry">
-              <thead><tr><th>Kontrol</th><th>Tujuan</th><th>Bukti Path</th><th>Status</th></tr></thead>
+            <table class="ac-pub-table" aria-label="Kontrol Keamanan Auto Cuan">
+              <thead><tr><th>Kontrol</th><th>Fungsi Perlindungan</th><th>Cakupan</th><th>Status</th></tr></thead>
               <tbody>
-                <tr><td><strong>Protected delivery</strong></td><td>Menahan perubahan production sampai jalur review/checks terpenuhi.</td><td>Branch protection &amp; PR checks</td><td><span class="ac-pub-chip">Aktif</span></td></tr>
-                <tr><td><strong>CodeQL &amp; Static Analysis</strong></td><td>Pemindaian statis untuk source JavaScript pada jalur aplikasi.</td><td>GitHub Actions · CodeQL</td><td><span class="ac-pub-chip">Aktif</span></td></tr>
-                <tr><td><strong>Security &amp; RBAC Gate</strong></td><td>Menjaga batas sesi, otorisasi peran, serta anti-XSS/CSWSH.</td><td>Security regression suite</td><td><span class="ac-pub-chip">Aktif</span></td></tr>
-                <tr><td><strong>Responsible disclosure</strong></td><td>Menyediakan jalur laporan kerentanan yang terstruktur.</td><td><code>/.well-known/security.txt</code></td><td><span class="ac-pub-chip">Aktif</span></td></tr>
+                <tr><td><strong>Sesi Terenkripsi</strong></td><td>Memisahkan akses pengguna terautentikasi dan tamu dengan verifikasi sisi server.</td><td>Login, Workspace, Admin</td><td><span class="ac-pub-chip">Aktif</span></td></tr>
+                <tr><td><strong>Kontrol Akses Peran (RBAC)</strong></td><td>Membatasi fitur administrasi serta batas akses setiap tingkat akun.</td><td>Semua API &amp; Rute Kerja</td><td><span class="ac-pub-chip">Aktif</span></td></tr>
+                <tr><td><strong>Enkripsi Kredensial AI (BYOK)</strong></td><td>Menyimpan kunci AI pribadi secara terenkripsi dan tidak pernah mengembalikannya dalam respons API.</td><td>Pusat Akun &amp; Asisten AI</td><td><span class="ac-pub-chip">Aktif</span></td></tr>
+                <tr><td><strong>Validasi Input &amp; Anti-XSS</strong></td><td>Menyaring masukan formulir, tautan keluar, serta integritas origin permintaan pengguna.</td><td>Seluruh Permukaan Web</td><td><span class="ac-pub-chip">Aktif</span></td></tr>
               </tbody>
             </table>
           </div>
           <div class="ac-pub-callout" style="margin-top:14px">
-            <strong>Penting:</strong> status kontrol di atas menjelaskan mekanisme engineering internal, bukan pernyataan sertifikasi regulator atau jaminan bebas kerentanan.
+            <strong>Penting:</strong> kontrol di atas merupakan mekanisme keamanan internal aplikasi dan bukan pernyataan sertifikasi eksternal maupun jaminan bebas gangguan.
           </div>
         </section>
 
         <section class="ac-pub-panel" id="responsible-disclosure">
           <div class="ac-pub-panel-head">
-            <h2>Jalur laporan temuan keamanan.</h2>
-            <span class="ac-pub-chip ac-pub-chip-info">04 / Disclosure</span>
+            <h2>Pelaporan masalah keamanan.</h2>
+            <span class="ac-pub-chip ac-pub-chip-info">04 / Pelaporan Resmi</span>
           </div>
-          <p style="margin:0 0 14px;color:var(--ac-ink-2);font-size:var(--ac-fs-sm)">Gunakan jalur Security repository atau metadata <code>/.well-known/security.txt</code> untuk melaporkan kerentanan tanpa mengekspos kredensial atau detail eksploit di ruang publik.</p>
+          <p style="margin:0 0 14px;color:var(--ac-ink-2);font-size:var(--ac-fs-base);line-height:1.6">
+            Apabila menemukan masalah keamanan pada Auto Cuan, silakan menyampaikan laporan melalui Pusat Bantuan. Jangan menyertakan kata sandi, API key, atau informasi sensitif dalam laporan.
+          </p>
           <div style="display:flex;flex-wrap:wrap;gap:10px">
-            <a class="ac-pub-btn ac-pub-btn-primary" href="https://github.com/budikuatno2-ship-it/auto-cuan/security" rel="noopener noreferrer">Buka Repository Security</a>
-            <a class="ac-pub-btn" href="/.well-known/security.txt">Lihat security.txt</a>
+            <a class="ac-pub-btn ac-pub-btn-primary" href="/bantuan-publik">Buka Pusat Bantuan Publik</a>
+            <a class="ac-pub-btn" href="/ketentuan.html">Baca Ketentuan Layanan</a>
           </div>
         </section>
       </div>
@@ -137,7 +145,7 @@
         <a href="/">Beranda</a>
         <a href="/ketentuan.html">Ketentuan</a>
         <a href="/methodology.html">Metodologi</a>
-        <a href="/.well-known/security.txt">security.txt</a>
+        <a href="/bantuan-publik">Bantuan Publik</a>
       </div>
     </div>
   </footer>

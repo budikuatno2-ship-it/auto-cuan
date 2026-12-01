@@ -352,9 +352,9 @@ const patternRewrite = (vercel.rewrites || []).find(function (row) { return row.
 const portfolioRewrite = (vercel.rewrites || []).find(function (row) { return row.source === '/portfolio-planner'; });
 const portfolioFixHeader = (vercel.headers || []).find(function (row) { return row.source === '/portfolio-runtime-fix.js'; });
 const securityHeader = (vercel.headers || []).find(function (row) { return row.source === '/security-admin-runtime.js'; });
-assertOk(dashboardRewrite && dashboardRewrite.destination === '/index.html', '/dashboard must rewrite directly to /index.html.');
-assertOk(patternRewrite && patternRewrite.destination === '/index.html', '/pattern must rewrite directly to /index.html.');
-assertOk(portfolioRewrite && portfolioRewrite.destination === '/portfolio-command-center-v2.html', '/portfolio-planner must open Command Center v2.');
+assertOk(dashboardRewrite && dashboardRewrite.destination === '/app.html', '/dashboard must rewrite to V7 /app.html.');
+assertOk(patternRewrite && patternRewrite.destination === '/app.html', '/pattern must rewrite to V7 /app.html.');
+assertOk(portfolioRewrite && portfolioRewrite.destination === '/app.html', '/portfolio-planner must rewrite to V7 /app.html.');
 assertOk(portfolioFixHeader, 'Portfolio runtime repair lost its no-store header.');
 assertOk(securityHeader, 'Security Center runtime lost its no-store header.');
 assertOk(!JSON.stringify(vercel).includes('dashboard-loader'), 'vercel.json references dashboard-loader again.');

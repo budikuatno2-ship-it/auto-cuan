@@ -92,19 +92,77 @@
     }
   }
 
+  const PATH_ROUTE_MAP = {
+    '/app': 'dashboard',
+    '/app.html': 'dashboard',
+    '/dashboard': 'dashboard',
+    '/screener': 'screener',
+    '/custom-screener': 'screener',
+    '/chart': 'analisis-saham',
+    '/analisis': 'analisis-saham',
+    '/analisis-saham': 'analisis-saham',
+    '/analisis-saham.html': 'analisis-saham',
+    '/broksum': 'bandarmologi',
+    '/broker-summary': 'bandarmologi',
+    '/bandarmologi': 'bandarmologi',
+    '/sinyal-intelijen': 'sinyal-intelijen',
+    '/broker-hunter': 'broker-hunter',
+    '/insider': 'insider',
+    '/sektor': 'sektor-hot',
+    '/sektor-hot': 'sektor-hot',
+    '/catatan': 'catatan-admin',
+    '/catatan-admin': 'catatan-admin',
+    '/ranking': 'ranking',
+    '/financial': 'financial',
+    '/struktur-pasar': 'struktur-pasar',
+    '/market-structure': 'struktur-pasar',
+    '/watchlist': 'watchlist',
+    '/portfolio': 'portfolio',
+    '/portofolio': 'portfolio',
+    '/portfolio-command-center': 'portfolio',
+    '/portfolio-planner': 'portfolio',
+    '/trackrecord': 'track-record',
+    '/track-record': 'track-record',
+    '/kelola-keuangan': 'kelola-keuangan',
+    '/money-management': 'kelola-keuangan',
+    '/pusat-akun': 'pusat-akun',
+    '/langganan': 'langganan',
+    '/bantuan': 'bantuan',
+    '/pattern': 'pattern-radar',
+    '/pattern-radar': 'pattern-radar',
+    '/review': 'dashboard',
+    '/admin': 'admin-console',
+    '/admin.html': 'admin-console',
+    '/admin-console': 'admin-console',
+    '/admin-console.html': 'admin-console'
+  };
+
   function parseRouteFromLocation() {
     const qs = new URLSearchParams(window.location.search || '');
     const qTicker = qs.get('ticker');
     if (qTicker) setTicker(qTicker);
-    if (window.location.pathname === '/bantuan') return 'bantuan';
-    if (window.location.pathname === '/chart') return 'analisis-saham';
+    const qTf = qs.get('tf');
+    if (qTf && ['5m', '15m', '30m', '1H', '1D', '1W'].includes(qTf)) state.initialTf = qTf;
     const rawHash = (window.location.hash || '').replace(/^#/, '').trim();
-    if (!rawHash) return 'dashboard';
     if (rawHash === 'custom-screener') {
       state.routeOpts = { tab: 'custom' };
       return 'screener';
     }
-    return MENU_META.some((m) => m.id === rawHash) ? rawHash : 'dashboard';
+    const aliasedHash = PATH_ROUTE_MAP['/' + rawHash];
+    if (aliasedHash) return aliasedHash;
+    if (rawHash && MENU_META.some((m) => m.id === rawHash)) return rawHash;
+
+    const pn = String(window.location.pathname || '/app').replace(/\/+$/, '') || '/app';
+    const qTab = (qs.get('tab') || '').toLowerCase();
+    if (pn === '/custom-screener' || qTab === 'custom') {
+      state.routeOpts = { tab: 'custom' };
+      return 'screener';
+    }
+    if (qTab === 'broker-hunter') return 'broker-hunter';
+    if (qTab === 'intel') return 'sinyal-intelijen';
+    if (qTab === 'bandarmologi') return 'bandarmologi';
+    if (qTab === 'market-structure' || qTab === 'struktur-pasar') return 'struktur-pasar';
+    return PATH_ROUTE_MAP[pn] || 'dashboard';
   }
 
   const shellEl = document.getElementById('acShell');
@@ -178,7 +236,10 @@
   function navigate(routeId, opts) {
     const o = opts || {};
     const prevRoute = state.route;
-    const nextRoute = routeId || 'dashboard';
+    const rawRoute = String(routeId || 'dashboard').replace(/^#/, '').trim();
+    const mapped = PATH_ROUTE_MAP['/' + rawRoute];
+    const nextRoute = mapped || (rawRoute === 'custom-screener' ? 'screener' : rawRoute) || 'dashboard';
+    if (rawRoute === 'custom-screener') o.tab = 'custom';
     if (o.ticker) setTicker(o.ticker);
     if (nextRoute === 'bantuan') {
       if (o.sourceRoute) state.lastRouteForBug = o.sourceRoute;
@@ -428,15 +489,15 @@
           '<p class="ac-page-sub">Ringkasan akun, status kesegaran EOD BEI, dan akses cepat ke fitur operasional Auto Cuan.</p>' +
         '</div>' +
         '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
-          '<a class="ac-btn ac-btn-primary ac-btn-sm" href="/dashboard">Buka Dashboard Operasional</a>' +
-          '<a class="ac-btn ac-btn-ghost ac-btn-sm" href="/screener">Buka Screener Lengkap</a>' +
+          '<a class="ac-btn ac-btn-primary ac-btn-sm" href="/app#dashboard">Buka Dashboard Operasional</a>' +
+          '<a class="ac-btn ac-btn-ghost ac-btn-sm" href="/app#screener">Buka Screener Lengkap</a>' +
         '</div>' +
       '</div>' +
       '<div class="ac-grid-4 ac-ledger-band">' +
         '<div class="ac-kpi-card"><div class="ac-kpi-label">Akun Aktif</div><div class="ac-kpi-num" style="font-size:1rem;">' + escapeHtml(state.user?.username || '-') + '</div><div class="ac-kpi-note">Peran: ' + escapeHtml(state.role) + '</div></div>' +
         '<div class="ac-kpi-card"><div class="ac-kpi-label">Candle Harian DB</div><div class="ac-kpi-num" style="font-size:1rem;">' + escapeHtml(eodDate) + '</div><div class="ac-kpi-note">Basis OHLCV BEI</div></div>' +
         '<div class="ac-kpi-card"><div class="ac-kpi-label">Snapshot 3 Horizon</div><div class="ac-kpi-num" style="font-size:1rem;">' + escapeHtml(snapDate) + '</div><div class="ac-kpi-note">' + (isSkewed ? 'Tertunda di belakang candle DB' : 'Selaras EOD') + '</div></div>' +
-        '<div class="ac-kpi-card"><div class="ac-kpi-label">Emiten Fokus Aktif</div><div class="ac-kpi-num" style="font-size:1rem;">' + escapeHtml(state.ticker) + '</div><div class="ac-kpi-note"><a href="/analisis-saham?ticker=' + encodeURIComponent(state.ticker) + '" style="color:var(--ac-brand);font-weight:700;">Buka Chart ' + escapeHtml(state.ticker) + '</a></div></div>' +
+        '<div class="ac-kpi-card"><div class="ac-kpi-label">Emiten Fokus Aktif</div><div class="ac-kpi-num" style="font-size:1rem;">' + escapeHtml(state.ticker) + '</div><div class="ac-kpi-note"><a href="/app?ticker=' + encodeURIComponent(state.ticker) + '#analisis-saham" style="color:var(--ac-brand);font-weight:700;">Buka Chart ' + escapeHtml(state.ticker) + '</a></div></div>' +
       '</div>' +
       '<div class="ac-grid-2-asym">' +
         '<section class="ac-panel">' +
@@ -451,10 +512,10 @@
           '<div class="ac-panel-head"><h2>Akses Fitur Produksi</h2><span class="ac-pill ac-pill-brand">Aktif</span></div>' +
           '<p style="color:var(--ac-ink-2); margin-top:0;">Pilih modul untuk membuka antarmuka operasional lengkap yang terhubung ke basis data produksi:</p>' +
           '<div style="display:flex; flex-direction:column; gap:8px;">' +
-            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/screener"><span>Screener 3 Mode</span><span>Buka</span></a>' +
-            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/analisis-saham?ticker=' + encodeURIComponent(state.ticker) + '"><span>Chart &amp; Analisis ' + escapeHtml(state.ticker) + '</span><span>Buka</span></a>' +
-            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/sektor"><span>Sektor &amp; Bandarmologi</span><span>Buka</span></a>' +
-            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/watchlist"><span>Watchlist &amp; Portfolio</span><span>Buka</span></a>' +
+            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/app#screener"><span>Screener 3 Mode</span><span>Buka</span></a>' +
+            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/app?ticker=' + encodeURIComponent(state.ticker) + '#analisis-saham"><span>Chart &amp; Analisis ' + escapeHtml(state.ticker) + '</span><span>Buka</span></a>' +
+            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/app#sektor-hot"><span>Sektor &amp; Bandarmologi</span><span>Buka</span></a>' +
+            '<a class="ac-btn ac-btn-ghost" style="justify-content:space-between;" href="/app#watchlist"><span>Watchlist &amp; Portfolio</span><span>Buka</span></a>' +
           '</div>' +
         '</section>' +
       '</div>'
@@ -481,7 +542,7 @@
           '<div class="ac-panel-head"><h2>Status Langganan</h2><span class="ac-pill ac-pill-neutral">' + escapeHtml(sub?.access_level || state.role) + '</span></div>' +
           '<p style="color:var(--ac-ink-2); margin-top:0;">Status entitlement: <strong>' + escapeHtml(sub?.status || 'Aktif / Free') + '</strong>' + (sub?.lifetime ? ' (LIFETIME)' : '') + '</p>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
-            '<a class="ac-btn ac-btn-primary ac-btn-sm" href="/dashboard">Kelola di Dashboard Operasional</a>' +
+            '<a class="ac-btn ac-btn-primary ac-btn-sm" href="/app#langganan">Kelola Langganan</a>' +
             '<a class="ac-btn ac-btn-ghost ac-btn-sm" href="/reset-password">Ubah / Reset Sandi</a>' +
           '</div>' +
         '</section>' +
@@ -540,13 +601,16 @@
 
     if (!state.authenticated) {
       root.ACMotion?.cancelRouteSkeleton?.();
+      const rawNext = (window.location.pathname || '/app') + (window.location.search || '') + (window.location.hash || '');
+      const nextParam = '?next=' + encodeURIComponent(rawNext);
       viewEl.innerHTML =
         '<section class="ac-panel" style="max-width:620px; margin:24px auto;">' +
           '<h1>Masuk ke Workspace Diperlukan</h1>' +
-          '<p style="color:var(--ac-ink-2);">Sesi pengguna belum aktif. Masuk dengan akun terdaftar untuk mengakses workspace Auto Cuan.</p>' +
+          '<p style="color:var(--ac-ink-2);">Sesi pengguna belum aktif atau belum disetujui admin. Masuk atau daftar akun terdaftar untuk mengakses fitur privat Auto Cuan.</p>' +
           '<div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">' +
             '<a class="ac-btn ac-btn-ghost" href="/" id="unauthBackLandingBtn"><i data-ac-icon="arrow-left" data-size="16"></i><span>Kembali ke Beranda</span></a>' +
-            '<a class="ac-btn ac-btn-primary" href="/masuk">Masuk ke Akun</a>' +
+            '<a class="ac-btn ac-btn-primary" href="/masuk' + nextParam + '">Masuk ke Akun</a>' +
+            '<a class="ac-btn ac-btn-ghost" href="/daftar' + nextParam + '">Daftar Akun</a>' +
             '<a class="ac-btn ac-btn-ghost" href="/bantuan-publik">Bantuan Publik</a>' +
           '</div>' +
         '</section>';
@@ -586,13 +650,16 @@
         const pendingPattern = state.pendingPatternFocus || null;
         const pendingTrade = state.pendingTradeFocus || null;
         const pendingCatatan = state.pendingCatatanFocus || null;
+        const initialTf = state.initialTf || null;
         state.pendingPatternFocus = null;
         state.pendingTradeFocus = null;
         state.pendingCatatanFocus = null;
+        state.initialTf = null;
         await root.ACChartWorkstation.mount(viewEl, {
           user: state.user,
           role: state.role,
           ticker: state.ticker,
+          initialTf,
           horizon: state.routeOpts?.horizon || null,
           pendingPatternFocus: pendingPattern,
           pendingTradeFocus: pendingTrade,

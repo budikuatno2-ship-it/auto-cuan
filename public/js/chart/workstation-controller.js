@@ -1158,7 +1158,11 @@
     document.body.classList.toggle('ac-cw-fullscreen', isFs);
     document.body.classList.toggle('ac-cw-fullscreen-fallback', isFs && state.fullscreenBackend === 'viewport_fallback');
     document.body.classList.toggle('ac-cw-focus-mode', isFocus);
-    if (shell) shell.classList.toggle('is-fullscreen', isFs);
+    if (shell) {
+      shell.classList.toggle('is-fullscreen', isFs);
+      shell.setAttribute('data-view-mode', state.viewMode);
+      shell.setAttribute('data-fs-backend', state.fullscreenBackend || 'none');
+    }
     if (bodyEl) bodyEl.classList.toggle('is-focus-mode', isFocus);
     if (inspEl) {
       inspEl.classList.toggle('is-fs-drawer', isFs && state.fsPlanDrawerOpen);
@@ -1583,6 +1587,12 @@
       if (appState?.user?.id) state.userId = appState.user.id;
       if (appState?.role) state.userRole = appState.role;
       if (appState?.ticker) state.ticker = appState.ticker;
+      loadPreferences();
+      if (appState?.initialTf && root.ACTimeframeUtils) {
+        const normTf = root.ACTimeframeUtils.normalizeTimeframe(appState.initialTf);
+        if (normTf) state.tf = normTf;
+        appState.initialTf = null;
+      }
       if (appState?.pendingPatternFocus && appState.pendingPatternFocus.ticker === state.ticker) {
         state.patternFocus = { ...appState.pendingPatternFocus };
         state.tf = root.ACTimeframeUtils?.normalizeTimeframe(state.patternFocus.timeframe || '1D') || '1D';
@@ -1598,14 +1608,14 @@
         state.tradeFocus = null;
       }
       if (appState?.pendingCatatanFocus && appState.pendingCatatanFocus.ticker === state.ticker) {
-        state.catatanFocus = { ...appState.pendingCatatanFocus };
+        const pf = appState.pendingCatatanFocus;
+        state.catatanFocus = { ...(pf.note && typeof pf.note === 'object' ? pf.note : {}), ...pf };
         state.showCatatanLines = true;
         state.tf = state.catatanFocus.strategy === 'DayTrade' ? '1D' : state.tf;
         appState.pendingCatatanFocus = null;
       } else {
         state.catatanFocus = null;
       }
-      loadPreferences();
 
       if (!fullscreenHandler) {
         fullscreenHandler = () => {

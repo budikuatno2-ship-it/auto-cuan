@@ -1,24 +1,21 @@
 ﻿'use strict';
 
 /**
- * Auto-Cuan Local Development Server Entry Point
+ * Auto Cuan Local Development Server Entry Point
  * Used by npm run dev ("node --watch server.js")
  *
- * FASE V4-F03: Penyatuan Single-Shell SPA (Basmi Dual-Render /admin-console & /analisis-saham)
- * Seluruh rute aplikasi selalu disajikan melalui public/index.html (Workstation Shell).
+ * V7 Route Unification: Rute publik menuju landing.html / auth.html;
+ * seluruh rute workspace menuju public/app.html (Auto Cuan V7 Shell).
  */
 const quotaManager = require('./lib/quota-manager');
 const server = require('./tools/local-dev-server.js');
 
-/**
- * Daftar kanonikal seluruh rute aplikasi yang disajikan ke Workstation Shell SPA.
- * Rute standalone (admin.html, cockpit usang) dibasmi total dari HTTP delivery.
- */
 const SPA_SHELL_ROUTES = [
-  '/',
-  '/index.html',
+  '/app',
+  '/chart',
   '/dashboard',
   '/screener',
+  '/custom-screener',
   '/watchlist',
   '/sektor',
   '/sektor-hot',
@@ -44,10 +41,15 @@ const SPA_SHELL_ROUTES = [
   '/admin.html',
   '/admin-console.html',
   '/analisis-saham.html',
-  '/chart',
   '/broksum',
   '/broker-summary',
   '/bandarmologi',
+  '/sinyal-intelijen',
+  '/broker-hunter',
+  '/insider',
+  '/pusat-akun',
+  '/langganan',
+  '/bantuan',
   '/track-record',
   '/trackrecord'
 ];

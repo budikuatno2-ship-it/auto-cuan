@@ -558,6 +558,43 @@
   });
 
   // Boot Landing Live Data
+  function navigateProtectedFromLanding(routeHash, tickerCode) {
+    var tk = tickerCode ? String(tickerCode).toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+    var targetUrl = '/app' + (tk ? ('?ticker=' + encodeURIComponent(tk)) : '') + '#' + String(routeHash || 'analisis-saham');
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+    fetch('/api/reset-password', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'session-status' }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
+    }).then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (res.ok && res.data && res.data.success === true) {
+        if (res.data.isApproved === false || res.data.approval_status === 'pending') {
+          window.location.href = '/masuk?status=pending&next=' + encodeURIComponent(targetUrl);
+        } else {
+          window.location.href = targetUrl;
+        }
+      } else {
+        window.location.href = '/masuk?next=' + encodeURIComponent(targetUrl);
+      }
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      window.location.href = '/masuk?next=' + encodeURIComponent(targetUrl);
+    });
+  }
+
+  document.getElementById('lpOpenFullChartBtn')?.addEventListener('click', function (ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
+    var pickTicker = activeChartTicker || (selectedPick && (selectedPick.ticker || selectedPick.symbol)) || 'BBCA';
+    navigateProtectedFromLanding('analisis-saham', pickTicker);
+  });
+
   recalcSizing();
   Promise.all([
     fetchJson('/api/landing-snapshot'),

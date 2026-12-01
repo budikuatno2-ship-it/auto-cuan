@@ -101,7 +101,7 @@ test('Standalone Analisis Saham: Routing and caching config in vercel.json and r
   const rewrites = Array.isArray(vercelConfig.rewrites) ? vercelConfig.rewrites : [];
   const rewrite = rewrites.find(r => r.source === '/analisis-saham');
   assert.ok(rewrite, 'Rewrite for /analisis-saham exists');
-  assert.equal(rewrite.destination, '/analisis-saham.html');
+  assert.equal(rewrite.destination, '/app.html');
 
   // Header security and caching rules
   const headers = Array.isArray(vercelConfig.headers) ? vercelConfig.headers : [];

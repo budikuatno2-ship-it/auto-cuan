@@ -404,53 +404,58 @@ const serveData = createStaticResponder({ rootDir: DATA_DIR, mimeTypes: MIME_TYP
 const ROUTE_REWRITES = {
   '/': '/landing.html',
   '/landing': '/landing.html',
+  '/index.html': '/landing.html',
   '/masuk': '/auth.html',
   '/login': '/auth.html',
   '/daftar': '/auth.html',
   '/reset-password': '/auth.html',
   '/bantuan-publik': '/public-support.html',
-  '/app': '/app.html',
-  '/chart': '/app.html',
-  '/dashboard': '/index.html',
-  '/screener': '/index.html',
-  '/watchlist': '/index.html',
-  '/sektor': '/index.html',
-  '/sektor-hot': '/index.html',
-  '/trackrecord': '/index.html',
-  '/track-record': '/index.html',
-  '/catatan': '/index.html',
-  '/catatan-admin': '/index.html',
-  '/ranking': '/index.html',
-  '/financial': '/index.html',
-  '/struktur-pasar': '/index.html',
-  '/market-structure': '/index.html',
-  '/portfolio': '/index.html',
-  '/portofolio': '/index.html',
-  '/pattern': '/index.html',
-  '/pattern-radar': '/pattern-radar.html',
-  '/review': '/index.html',
-  '/analisis-saham': '/index.html',
-  '/analisis': '/index.html',
-  // FASE 9 & V4-F03: transitional workspace compatibility for legacy operational routes
-  '/portfolio-command-center': '/index.html',
-  '/portfolio-planner': '/index.html',
-  '/kelola-keuangan': '/index.html',
-  '/money-management': '/index.html',
   '/ketentuan': '/ketentuan.html',
-  '/admin-console': '/index.html',
-  '/admin': '/index.html',
-  '/admin.html': '/index.html',
-  '/admin-console.html': '/index.html',
-  '/analisis-saham.html': '/index.html',
+  '/methodology': '/methodology.html',
+  '/trust': '/trust.html',
   '/maintenance': '/maintenance.html',
   '/pemeliharaan': '/maintenance.html',
-  // FASE 2: broker-summary ("broksum") and chart viewers. Both are real views of
-  // pages that already resolve their initial state from the query string, so
-  // these short paths only need to map to the right page + default tab. The tab
-  // selection stays the SPA's own contract (`?ticker=` / `?tab=` / `?page=`).
-  '/broksum': '/analisis-saham.html',
-  '/broker-summary': '/analisis-saham.html',
-  '/bandarmologi': '/analisis-saham.html'
+  '/app': '/app.html',
+  '/chart': '/app.html',
+  '/dashboard': '/app.html',
+  '/screener': '/app.html',
+  '/custom-screener': '/app.html',
+  '/watchlist': '/app.html',
+  '/sektor': '/app.html',
+  '/sektor-hot': '/app.html',
+  '/trackrecord': '/app.html',
+  '/track-record': '/app.html',
+  '/catatan': '/app.html',
+  '/catatan-admin': '/app.html',
+  '/ranking': '/app.html',
+  '/financial': '/app.html',
+  '/struktur-pasar': '/app.html',
+  '/market-structure': '/app.html',
+  '/portfolio': '/app.html',
+  '/portofolio': '/app.html',
+  '/portfolio-command-center': '/app.html',
+  '/portfolio-planner': '/app.html',
+  '/kelola-keuangan': '/app.html',
+  '/money-management': '/app.html',
+  '/pattern': '/app.html',
+  '/pattern-radar': '/app.html',
+  '/review': '/app.html',
+  '/analisis-saham': '/app.html',
+  '/analisis': '/app.html',
+  '/analisis-saham.html': '/app.html',
+  '/broksum': '/app.html',
+  '/broker-summary': '/app.html',
+  '/bandarmologi': '/app.html',
+  '/sinyal-intelijen': '/app.html',
+  '/broker-hunter': '/app.html',
+  '/insider': '/app.html',
+  '/pusat-akun': '/app.html',
+  '/langganan': '/app.html',
+  '/bantuan': '/app.html',
+  '/admin-console': '/app.html',
+  '/admin': '/app.html',
+  '/admin.html': '/app.html',
+  '/admin-console.html': '/app.html'
 };
 
 // Default query params merged in at rewrite time for the short paths above.
@@ -861,11 +866,11 @@ const server = http.createServer(async (req, res) => {
   if (pathname.startsWith('/preview/')) {
     const rawSub = pathname.slice('/preview/'.length).replace(/\/$/, '');
 
-    // SPIKE 6D: Dedicated Chart POC Stress-Test Route
+    // SPIKE 6D: Dedicated Chart POC redirects cleanly to canonical V7 Chart Workstation
     if (rawSub === 'chart-poc') {
-      res.statusCode = 200;
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.end(getChartPocHtml());
+      res.statusCode = 302;
+      res.setHeader('Location', '/app#analisis-saham');
+      return res.end();
     }
 
     const moduleName = PREVIEW_MODULE_MAP[rawSub];
@@ -874,20 +879,17 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       return res.end(`
         <!DOCTYPE html>
-        <html>
-        <head><title>Preview Not Found - Auto-Cuan</title></head>
-        <body style="font-family:sans-serif;background:#090d14;color:#f0f4fc;padding:40px;">
+        <html lang="id">
+        <head><meta charset="utf-8"><title>Preview Tidak Ditemukan - Auto Cuan</title></head>
+        <body style="font-family:sans-serif;background:#F4F3EE;color:#171D1B;padding:40px;">
           <h2>Preview Modul '${rawSub}' Tidak Ditemukan</h2>
-          <p>Silakan pilih salah satu dari 8 modul preview berikut:</p>
+          <p>Silakan pilih salah satu modul V7:</p>
           <ol>
-            <li><a style="color:#10b981;" href="/preview/landing">/preview/landing</a> (Landing Page Publik)</li>
-            <li><a style="color:#10b981;" href="/preview/dashboard">/preview/dashboard</a> (Dashboard Utama)</li>
-            <li><a style="color:#10b981;" href="/preview/analisis-saham">/preview/analisis-saham</a> (Analisis Saham - 7 Sub-tab)</li>
-            <li><a style="color:#10b981;" href="/preview/sektor-hot">/preview/sektor-hot</a> (Sektor Hot)</li>
-            <li><a style="color:#10b981;" href="/preview/screener">/preview/screener</a> (Screener 3-in-1)</li>
-            <li><a style="color:#10b981;" href="/preview/watchlist">/preview/watchlist</a> (Watchlist Spreadsheet)</li>
-            <li><a style="color:#10b981;" href="/preview/track-record">/preview/track-record</a> (Track Record Sinyal)</li>
-            <li><a style="color:#10b981;" href="/preview/portofolio">/preview/portofolio</a> (Portofolio - 7 Sub-tab)</li>
+            <li><a href="/">/ (Landing V7)</a></li>
+            <li><a href="/preview/landing">/preview/landing (Landing Preview)</a></li>
+            <li><a href="/preview/dashboard">/preview/dashboard (Dashboard V7)</a></li>
+            <li><a href="/preview/analisis-saham">/preview/analisis-saham (Chart Workstation V7)</a></li>
+            <li><a href="/preview/screener">/preview/screener (Screener V7)</a></li>
           </ol>
         </body>
         </html>
@@ -895,13 +897,25 @@ const server = http.createServer(async (req, res) => {
     }
 
     const hideBar = req.headers['x-autocuan-hide-preview-bar'] === '1' || parsedUrl.searchParams.get('nobar') === '1';
-    const indexPath = path.join(PUBLIC_DIR, 'index.html');
-    let html = fs.readFileSync(indexPath, 'utf8');
-    const injection = getPreviewInjectionHtml(moduleName, { hideBar });
+    if (moduleName === 'landing') {
+      const landingPath = path.join(PUBLIC_DIR, 'landing.html');
+      const html = fs.readFileSync(landingPath, 'utf8');
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.end(html);
+    }
+
+    const v7Hash = moduleName === 'portofolio' ? 'portfolio' : moduleName;
+    const appPath = path.join(PUBLIC_DIR, 'app.html');
+    let html = fs.readFileSync(appPath, 'utf8');
+    const injection = getPreviewInjectionHtml(moduleName, { hideBar }) +
+      `\n<script>(function(){try{var h='#${v7Hash}';if(!location.hash||location.hash==='#'){location.replace(h);}}catch(_){}})();</script>`;
     html = html.replace('</head>', injection + '\n</head>');
 
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
     return res.end(html);
   }
 
@@ -1922,6 +1936,15 @@ const server = http.createServer(async (req, res) => {
   // attempt — answers 404 so the existence of protected files is never
   // revealed. Premium data stays reachable through authenticated API
   // endpoints, never through /data/.
+  if (pathname === '/.well-known/security.txt') {
+    const secFp = path.join(PUBLIC_DIR, '.well-known', 'security.txt');
+    if (fs.existsSync(secFp)) {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(secFp));
+    }
+  }
   if (pathname === '/cache/ctrlk-search-index.json') {
     const cacheFp = path.join(DATA_DIR, 'cache', 'ctrlk-search-index.json');
     res.statusCode = 200;
@@ -1941,16 +1964,18 @@ const server = http.createServer(async (req, res) => {
     if (await serveData(req,res,pathname.slice('/data'.length),{noStore:true,extensionFallback:false})) return;
   }
   if (pathname === '/maintenance' || pathname === '/pemeliharaan') pathname = '/maintenance.html';
-  // V4-F03: Penyatuan Single-Shell SPA - Seluruh rute aplikasi disajikan via public/index.html
+  // Penyatuan Single-Shell V7: Seluruh rute aplikasi disajikan via public/app.html
   const SPA_SHELL_ROUTES = new Set([
-    '/index.html', '/dashboard', '/screener', '/watchlist', '/sektor', '/sektor-hot',
+    '/dashboard', '/screener', '/custom-screener', '/watchlist', '/sektor', '/sektor-hot',
     '/catatan', '/catatan-admin', '/ranking', '/financial', '/struktur-pasar', '/market-structure',
     '/portfolio', '/portofolio', '/portfolio-command-center', '/portfolio-planner',
     '/kelola-keuangan', '/money-management', '/pattern', '/pattern-radar', '/review',
     '/analisis', '/analisis-saham', '/admin', '/admin-console', '/admin.html',
-    '/admin-console.html', '/analisis-saham.html', '/broksum', '/broker-summary', '/bandarmologi'
+    '/admin-console.html', '/analisis-saham.html', '/broksum', '/broker-summary',
+    '/bandarmologi', '/sinyal-intelijen', '/broker-hunter', '/insider', '/pusat-akun',
+    '/langganan', '/bantuan', '/trackrecord', '/track-record', '/app', '/chart'
   ]);
-  if (SPA_SHELL_ROUTES.has(pathname)) pathname = '/index.html';
+  if (SPA_SHELL_ROUTES.has(pathname)) pathname = '/app.html';
   if (await servePublic(req,res,pathname)) return;
   if (await servePublic(req,res,'/404.html',{status:404,noStore:true})) return;
   res.statusCode=404;res.setHeader('Cache-Control','no-store');res.end(req.method==='HEAD'?undefined:'404 Not Found');
@@ -1975,18 +2000,17 @@ server.listen(PORT, HOST, () => {
     }, 50).unref();
   }
   console.log('=================================================');
-  console.log(' AUTO-CUAN LOCAL DEVELOPMENT SERVER IS RUNNING');
-  console.log(' URL: http://' + HOST + ':' + PORT);
-  console.log('-------------------------------------------------');
-  console.log(' ZERO-AUTH MOCK PREVIEW ROUTES:');
-  console.log(' 1. Landing:          http://' + HOST + ':' + PORT + '/preview/landing');
-  console.log(' 2. Dashboard:        http://' + HOST + ':' + PORT + '/preview/dashboard');
-  console.log(' 3. Analisis Saham:   http://' + HOST + ':' + PORT + '/preview/analisis-saham');
-  console.log(' 4. Sektor Hot:       http://' + HOST + ':' + PORT + '/preview/sektor-hot');
-  console.log(' 5. Screener:         http://' + HOST + ':' + PORT + '/preview/screener');
-  console.log(' 6. Watchlist:        http://' + HOST + ':' + PORT + '/preview/watchlist');
-  console.log(' 7. Track Record:     http://' + HOST + ':' + PORT + '/preview/track-record');
-  console.log(' 8. Portofolio:       http://' + HOST + ':' + PORT + '/preview/portofolio');
+  console.log(' AUTO CUAN V7 DEVELOPMENT SERVER IS RUNNING');
+  console.log(' 1. Landing V7:       http://' + HOST + ':' + PORT + '/');
+  console.log(' 2. Workspace V7:     http://' + HOST + ':' + PORT + '/app');
+  console.log(' 3. Chart V7:         http://' + HOST + ':' + PORT + '/app#analisis-saham');
+  console.log(' 4. Masuk / Daftar:   http://' + HOST + ':' + PORT + '/masuk');
+  if (PREVIEW_MOCKS_ENABLED) {
+    console.log('-------------------------------------------------');
+    console.log(' DEV-ONLY PREVIEW ALIASES (DISABLED IN PROD):');
+    console.log(' - Preview Landing:   http://' + HOST + ':' + PORT + '/preview/landing');
+    console.log(' - Preview Dashboard: http://' + HOST + ':' + PORT + '/preview/dashboard');
+  }
   console.log('=================================================');
 });
 
