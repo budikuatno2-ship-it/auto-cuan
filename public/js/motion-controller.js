@@ -62,10 +62,23 @@
     }, durationMs || 260);
   }
 
+  let skeletonObserver = null;
+
   function showRouteSkeleton(containerEl, routeTitle) {
     cancelRouteSkeleton();
     if (!containerEl || isPaused()) return;
+    if (typeof MutationObserver !== 'undefined') {
+      skeletonObserver = new MutationObserver(() => {
+        cancelRouteSkeleton();
+      });
+      skeletonObserver.observe(containerEl, { childList: true });
+    }
     skeletonTimer = setTimeout(() => {
+      if (skeletonObserver) {
+        skeletonObserver.disconnect();
+        skeletonObserver = null;
+      }
+      skeletonTimer = null;
       if (!containerEl || containerEl.getAttribute('data-render-ready') === 'true') return;
       containerEl.innerHTML =
         '<div class="ac-skeleton-wrap" aria-busy="true" aria-label="Memuat ' + String(routeTitle || 'halaman') + '">' +
@@ -76,6 +89,10 @@
   }
 
   function cancelRouteSkeleton() {
+    if (skeletonObserver) {
+      skeletonObserver.disconnect();
+      skeletonObserver = null;
+    }
     if (skeletonTimer) {
       clearTimeout(skeletonTimer);
       skeletonTimer = null;

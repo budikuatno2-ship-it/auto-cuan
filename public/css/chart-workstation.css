@@ -164,6 +164,14 @@ body.ac-route-chart .ac-workspace {
   align-items: center;
   justify-content: center;
   padding: 0;
+  transition: background-color 140ms var(--ease-editorial), border-color 140ms var(--ease-editorial), color 140ms var(--ease-editorial), transform 90ms ease;
+}
+.ac-cw-toolbtn:hover {
+  background: var(--ac-surface-hover);
+  border-color: var(--ac-border-strong);
+}
+.ac-cw-toolbtn:active {
+  transform: scale(0.95);
 }
 
 .ac-cw-toolbtn[aria-pressed="true"],
@@ -171,6 +179,7 @@ body.ac-route-chart .ac-workspace {
   background: var(--ac-brand);
   color: var(--ac-on-brand);
   border-color: var(--ac-brand);
+  box-shadow: var(--shadow-1);
 }
 
 .ac-cw-toolbtn svg {

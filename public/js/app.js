@@ -557,6 +557,7 @@
     }
 
     const metaPre = MENU_META.find((m) => m.id === state.route);
+    viewEl.innerHTML = '';
     root.ACMotion?.showRouteSkeleton?.(viewEl, metaPre?.title || 'Workspace');
 
     const meta = MENU_META.find((m) => m.id === state.route) || MENU_META[0];

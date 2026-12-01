@@ -7,7 +7,7 @@
   const PRESET_MODES = [
     { id: 'simpel', label: 'Simpel', tfDefault: '1D', layers: ['sr_levels', 'ema20', 'ma50', 'volume_bars', 'vol_avg20'], patterns: ['sr_auto'] },
     { id: 'scalping', label: 'Scalping', tfDefault: '15m', layers: ['sr_levels', 'ema9', 'ema21', 'bollinger', 'vwap_intraday', 'volume_bars', 'vol_avg20', 'rsi14', 'stoch_rsi'], patterns: ['candlestick', 'sr_auto'] },
-    { id: 'swing', label: 'Swing', tfDefault: '1D', layers: ['sr_levels', 'trading_plan', 'ema20', 'ma50', 'ma200', 'volume_bars', 'vol_avg20', 'rsi14', 'macd'], patterns: ['sr_auto', 'smc_bos_choch_fvg_ob', 'classical_patterns', 'candlestick'] },
+    { id: 'swing', label: 'Swing', tfDefault: '1D', layers: ['sr_levels', 'trading_plan', 'ema20', 'ma50', 'ma200', 'volume_bars', 'vol_avg20', 'rsi14'], patterns: ['sr_auto', 'smc_bos_choch_fvg_ob', 'classical_patterns', 'candlestick'] },
     { id: 'investor', label: 'Investor', tfDefault: '1W', layers: ['sr_levels', 'ma50', 'ma100', 'ma200', 'volume_bars', 'bandar_foreign', 'obv'], patterns: ['sr_auto', 'trendline_gap'] },
     { id: 'pro', label: 'Pro', tfDefault: '1H', layers: ['sr_levels', 'trading_plan', 'ema20', 'ma50', 'bollinger', 'supertrend', 'vol_profile', 'volume_bars', 'vol_avg20', 'rsi14', 'macd', 'atr14', 'adx14', 'rvol_rolling', 'bandar_lpm'], patterns: ['sr_auto', 'smc_bos_choch_fvg_ob', 'fibonacci_auto', 'divergence', 'abcd_harmonic'] }
   ];
@@ -53,7 +53,7 @@
     magnetEnabled: true,
     drawLocked: false,
     drawHidden: false,
-    activeLayers: new Set(['sr_levels', 'trading_plan', 'ema20', 'ma50', 'ma200', 'volume_bars', 'vol_avg20', 'rsi14', 'macd']),
+    activeLayers: new Set(['sr_levels', 'trading_plan', 'ema20', 'ma50', 'ma200', 'volume_bars', 'vol_avg20', 'rsi14']),
     hiddenLayers: new Set(),
     favorites: new Set(['ema20', 'ma50', 'rsi14', 'macd']),
     paramOverrides: {},
@@ -515,16 +515,21 @@
       cs.createPriceLine({ price: effectivePlan.stopLoss, color: '#B4233C', lineWidth: 2, title: 'SL' });
     }
 
-    // Markers cleanly bounded to <=3 non-overlapping recent markers & filtered by activePatterns (BR-12)
+    // Markers cleanly bounded to <=2 non-overlapping recent markers & filtered by activePatterns (BR-12)
     const markers = [];
+    const usedMarkerTimes = new Set();
     if (state.activePatterns.has('candlestick')) {
-      for (const p of pat.candlestick.slice(-2)) {
+      for (const p of pat.candlestick.slice(-1)) {
+        usedMarkerTimes.add(String(p.time));
         markers.push({ time: p.time, position: p.direction === 'bearish' ? 'aboveBar' : 'belowBar', color: p.direction === 'bearish' ? pal.down : pal.up, shape: p.direction === 'bearish' ? 'arrowDown' : 'arrowUp', text: p.name });
       }
     }
-    if (state.activePatterns.has('smc_bos_choch_fvg_ob') && markers.length < 3) {
-      for (const s of pat.smc.structure.slice(-1)) {
+    if (state.activePatterns.has('smc_bos_choch_fvg_ob') && markers.length < 2) {
+      for (const s of pat.smc.structure.slice(-2).reverse()) {
+        if (usedMarkerTimes.has(String(s.time))) continue;
+        usedMarkerTimes.add(String(s.time));
         markers.push({ time: s.time, position: s.direction === 'bearish' ? 'aboveBar' : 'belowBar', color: '#0284C7', shape: 'circle', text: s.name.replace(' Bullish', '+').replace(' Bearish', '-') });
+        if (markers.length >= 2) break;
       }
     }
     if (markers.length && LightweightCharts.createSeriesMarkers) {
@@ -544,19 +549,19 @@
       if (pId === 'volume' && isVisible('volume_bars') && ind.isVolumeAvailable) {
         const vp = nextPane++;
         activePanesRendered.push({ id: 'volume', paneIdx: vp });
-        const vs = chart.addSeries(LightweightCharts.HistogramSeries, { priceFormat: { type: 'volume' }, title: 'Vol' }, vp);
+        const vs = chart.addSeries(LightweightCharts.HistogramSeries, { priceFormat: { type: 'volume' }, title: 'Vol', lastValueVisible: false }, vp);
         vs.setData(candles.map((c) => c.volume != null ? { time: c.time, value: c.volume, color: c.close >= c.open ? 'rgba(13,107,75,0.45)' : 'rgba(180,35,60,0.45)' } : null).filter(Boolean));
         if (state.activeLayers.has('vol_avg20') && !state.hiddenLayers.has('vol_avg20')) {
-          const va = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('vol_avg20', '#475569'), lineWidth: 1.5, title: 'Vol SMA' }, vp);
+          const va = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('vol_avg20', '#475569'), lineWidth: 1.5, title: 'Vol SMA', lastValueVisible: false, priceLineVisible: false }, vp);
           va.setData(mapLineData(candles, ind.series.vol_avg20));
         }
       } else if (pId === 'rsi14' && isVisible('rsi14')) {
         const rp = nextPane++;
         activePanesRendered.push({ id: 'rsi14', paneIdx: rp });
-        const rs = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('rsi14', '#EA580C'), lineWidth: 1.8, title: 'RSI' }, rp);
+        const rs = chart.addSeries(LightweightCharts.LineSeries, { color: colOf('rsi14', '#EA580C'), lineWidth: 1.8, title: 'RSI', priceLineVisible: false }, rp);
         rs.setData(mapLineData(candles, ind.series.rsi14));
-        rs.createPriceLine({ price: state.paramOverrides.rsi14?.ob || 70, color: 'rgba(180,35,60,0.45)', lineStyle: LightweightCharts.LineStyle.Dashed, lineWidth: 1 });
-        rs.createPriceLine({ price: state.paramOverrides.rsi14?.os || 30, color: 'rgba(13,107,75,0.45)', lineStyle: LightweightCharts.LineStyle.Dashed, lineWidth: 1 });
+        rs.createPriceLine({ price: state.paramOverrides.rsi14?.ob || 70, color: 'rgba(180,35,60,0.42)', lineStyle: LightweightCharts.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false });
+        rs.createPriceLine({ price: state.paramOverrides.rsi14?.os || 30, color: 'rgba(13,107,75,0.42)', lineStyle: LightweightCharts.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false });
       } else if (pId === 'macd' && isVisible('macd')) {
         const mp = nextPane++;
         activePanesRendered.push({ id: 'macd', paneIdx: mp });
@@ -955,9 +960,25 @@
         `<div style="margin-top:6px; font-size:0.72rem; color:var(--ac-ink-3);">${p.disclaimer || 'Stop loss bukan jaminan kerugian maksimum.'}</div>`
       : `<p style="font-size:0.8125rem; color:var(--ac-ink-2); margin:0;" data-testid="plan-unavailable-reason">${p?.investorHonorMessage || p?.message || p?.disclaimer || p?.reason || 'PLAN_UNAVAILABLE'}</p>`;
 
-    const ledgerHtml = pat.ledger.slice(0, 10).map((item) =>
+    // Deduplicate repeated identical pattern occurrences (e.g. multiple Bullish FVG) while preserving recency & count
+    const dedupMap = new Map();
+    for (const item of pat.ledger) {
+      const k = `${item.name}|${item.status}`;
+      const existing = dedupMap.get(k);
+      if (!existing) {
+        dedupMap.set(k, { ...item, repeatCount: 1 });
+      } else {
+        existing.repeatCount += 1;
+        if ((item.availabilityIndex ?? 0) > (existing.availabilityIndex ?? 0)) {
+          const cnt = existing.repeatCount;
+          Object.assign(existing, item, { repeatCount: cnt });
+        }
+      }
+    }
+    const dedupLedger = Array.from(dedupMap.values());
+    const ledgerHtml = dedupLedger.slice(0, 10).map((item) =>
       `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pat-focus="${item.uid}" data-pat-idx="${item.availabilityIndex ?? candles.length - 1}" style="width:100%; justify-content:space-between; margin-bottom:4px; padding:4px 6px;">` +
-        `<span style="text-align:left;"><strong>${item.name}</strong> <span style="font-size:0.7rem;color:var(--ac-ink-3);">Skor ${item.heuristicScore}</span></span>` +
+        `<span style="text-align:left;"><strong>${item.name}</strong>${item.repeatCount > 1 ? ` <span class="ac-pill ac-pill-neutral" style="padding:1px 5px;font-size:0.65rem;">${item.repeatCount}x</span>` : ''} <span style="font-size:0.7rem;color:var(--ac-ink-3);">Skor ${item.heuristicScore}</span></span>` +
         `<span class="ac-pill ${item.status === 'CONFIRMED' ? 'ac-pill-ok' : item.status === 'INVALIDATED' ? 'ac-pill-bad' : 'ac-pill-warn'}">${item.status}</span>` +
       `</button>`
     ).join('') || '<div style="font-size:0.8rem; color:var(--ac-ink-3);">Tidak ada pola aktif terfilter.</div>';
@@ -1029,11 +1050,14 @@
       return true;
     });
 
+    const capLabelMap = { COMPLETE: 'Lengkap', PARTIAL: 'Parsial', EXPERIMENTAL: 'Eksperimental', INTRADAY: 'Intraday' };
+    const parityLabelMap = { EXISTING_PARITY: 'Standar', PROPOSED: 'Lanjutan', DEFERRED: 'Butuh Feed Broker' };
+
     const bodyHtml = isPatternCat
       ? root.ACPatternsEngine.PATTERN_FAMILIES.map((f) =>
           `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--ac-border-hairline);font-size:0.8125rem;">` +
             `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" data-cw-pat="${f.id}" ${state.activePatterns.has(f.id) ? 'checked' : ''} style="width:16px;height:16px;"><span><strong>${f.name}</strong></span></label>` +
-            `<span class="ac-pill ${f.capability === 'COMPLETE' ? 'ac-pill-ok' : 'ac-pill-warn'}">${f.capability}</span>` +
+            `<span class="ac-pill ${f.capability === 'COMPLETE' ? 'ac-pill-ok' : 'ac-pill-warn'}">${capLabelMap[f.capability] || 'Standar'}</span>` +
           `</div>`
         ).join('')
       : indList.map((it) => {
@@ -1044,12 +1068,13 @@
           const pCur = state.paramOverrides[it.id] || {};
           const paramKeys = Object.keys(pDef).filter((k) => k !== 'color');
           const unavail = it.parityClass === 'DEFERRED';
+          const tierLabel = parityLabelMap[it.parityClass] || 'Standar';
           return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--ac-border-hairline);font-size:0.8rem;" data-ind-row="${it.id}">` +
             `<div style="display:flex;align-items:center;gap:6px;">` +
               `<button type="button" class="ac-cw-btn" data-ind-fav="${it.id}" style="min-height:28px;min-width:28px;padding:0;" aria-label="Favorit ${it.name}">${fav ? '★' : '☆'}</button>` +
               `<label style="display:flex;align-items:center;gap:6px;cursor:pointer;">` +
                 `<input type="checkbox" data-cw-ind="${it.id}" ${active ? 'checked' : ''} ${unavail ? 'disabled' : ''} style="width:16px;height:16px;">` +
-                `<span><strong>${it.name}</strong> <span class="ac-pill ac-pill-neutral">${it.parityClass}</span></span>` +
+                `<span><strong>${it.name}</strong> <span class="ac-pill ${unavail ? 'ac-pill-warn' : 'ac-pill-neutral'}">${tierLabel}</span></span>` +
               `</label>` +
             `</div>` +
             `<div style="display:flex;align-items:center;gap:6px;">` +
@@ -1287,7 +1312,10 @@
           renderIndicatorManagerHtml() +
           `<aside class="ac-cw-toolrail" aria-label="Alat Gambar Teknikal">` +
             `<button type="button" class="ac-cw-toolbtn" id="cwMagnetBtn" aria-label="OHLC Magnet Snap" title="OHLC Magnet Snap" aria-pressed="${state.magnetEnabled}">${TOOL_SVGS.magnet}</button>` +
-            toolDefs.map((t) => `<button type="button" class="ac-cw-toolbtn" data-cw-tool="${t.id}" aria-label="${t.label}" title="${t.label}" aria-pressed="${t.id === 'cursor'}">${TOOL_SVGS[t.id] || t.id.slice(0, 2)}</button>`).join('') +
+            toolDefs.map((t) => {
+              const curTool = drawingSession ? drawingSession.getState().activeTool : 'cursor';
+              return `<button type="button" class="ac-cw-toolbtn" data-cw-tool="${t.id}" aria-label="${t.label}" title="${t.label}" aria-pressed="${t.id === curTool}">${TOOL_SVGS[t.id] || t.id.slice(0, 2)}</button>`;
+            }).join('') +
             `<button type="button" class="ac-cw-toolbtn" id="cwLockDrawBtn" aria-label="Kunci Gambar" title="Kunci Gambar" aria-pressed="${state.drawLocked}">${TOOL_SVGS.lock}</button>` +
             `<button type="button" class="ac-cw-toolbtn" id="cwHideDrawBtn" aria-label="Sembunyikan Gambar" title="Sembunyikan Gambar" aria-pressed="${state.drawHidden}">${TOOL_SVGS.eye}</button>` +
             `<button type="button" class="ac-cw-toolbtn" id="cwUndoBtn" aria-label="Batalkan Gambar (Undo)" title="Undo">${TOOL_SVGS.undo}</button>` +
@@ -1300,7 +1328,7 @@
               `<div class="ac-cw-ohlcv-nums" id="acCwOhlcvNums">Memuat data ${state.ticker}...</div>` +
               `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;">` +
                 `<span class="ac-pill ac-pill-info" id="cwSourceBadge">${dataNote} · ${state.meta?.availabilityStatus || 'LOADING'}</span>` +
-                `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwToggleInspectorBtn" style="flex-shrink:0;">${state.inspectorCollapsed ? 'Panel' : 'Ciutkan'}</button>` +
+                `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwToggleInspectorBtn" style="flex-shrink:0;white-space:nowrap;">${state.inspectorCollapsed ? 'Buka Panel' : 'Tutup Panel'}</button>` +
               `</div>` +
             `</div>` +
             (state.patternFocus && state.patternFocus.ticker === state.ticker
@@ -1532,10 +1560,13 @@
     hostEl.querySelector('#cwMagnetBtn')?.addEventListener('click', () => { state.magnetEnabled = !state.magnetEnabled; drawingSession?.setMagnet(state.magnetEnabled); updateToolbarStates(hostEl); });
     hostEl.querySelector('#cwLockDrawBtn')?.addEventListener('click', () => { state.drawLocked = !state.drawLocked; drawingSession?.setLocked(state.drawLocked); updateToolbarStates(hostEl); });
     hostEl.querySelector('#cwHideDrawBtn')?.addEventListener('click', () => { state.drawHidden = !state.drawHidden; drawingSession?.setHidden(state.drawHidden); updateToolbarStates(hostEl); });
-    hostEl.querySelectorAll('[data-cw-tool]').forEach((b) => b.addEventListener('click', () => drawingSession?.setTool(b.getAttribute('data-cw-tool'))));
-    hostEl.querySelector('#cwUndoBtn')?.addEventListener('click', () => drawingSession?.undo());
-    hostEl.querySelector('#cwRedoBtn')?.addEventListener('click', () => drawingSession?.redo());
-    hostEl.querySelector('#cwClearDrawBtn')?.addEventListener('click', () => drawingSession?.clearAll());
+    hostEl.querySelectorAll('[data-cw-tool]').forEach((b) => b.addEventListener('click', () => {
+      drawingSession?.setTool(b.getAttribute('data-cw-tool'));
+      updateToolbarStates(hostEl);
+    }));
+    hostEl.querySelector('#cwUndoBtn')?.addEventListener('click', () => { drawingSession?.undo(); updateToolbarStates(hostEl); });
+    hostEl.querySelector('#cwRedoBtn')?.addEventListener('click', () => { drawingSession?.redo(); updateToolbarStates(hostEl); });
+    hostEl.querySelector('#cwClearDrawBtn')?.addEventListener('click', () => { drawingSession?.clearAll(); updateToolbarStates(hostEl); });
 
     syncViewModeDom();
     if (state.dualMode) renderDualCharts(hostEl);
