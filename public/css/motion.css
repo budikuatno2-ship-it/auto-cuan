@@ -248,6 +248,82 @@ canvas {
   }
 }
 
+/* Auto Cuan Batik Tulis Motion Choreography & Skeleton Loaders (Phase 6) */
+.ac-topbar-batik-rule {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--ac-brand) 0%, var(--ac-brand) 62%, var(--ac-accent-gold) 62%, var(--ac-accent-gold) 100%);
+  transform-origin: left center;
+  animation: acBatikSweep 480ms var(--ac-ease-out) both;
+}
+
+@keyframes acBatikSweep {
+  from { transform: scaleX(0); opacity: 0.45; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes acStaggerSlide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ac-stagger-item {
+  animation: acStaggerSlide 210ms var(--ac-ease-out) both;
+  animation-delay: calc(min(var(--ac-stagger-i, 0), 6) * 24ms);
+}
+
+@keyframes acSkeletonPulse {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.78; }
+}
+
+.ac-skeleton-wrap {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.ac-skeleton-card {
+  background: var(--ac-surface);
+  border: 1px solid var(--ac-border-hairline);
+  border-radius: var(--r-md);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.ac-skeleton-bar {
+  height: 12px;
+  border-radius: var(--r-xs);
+  background: var(--ac-surface-sunken);
+  animation: acSkeletonPulse 1.15s ease-in-out infinite;
+}
+.ac-skeleton-bar.is-title { height: 20px; width: 42%; }
+.ac-skeleton-bar.is-mid { width: 72%; }
+.ac-skeleton-bar.is-short { width: 28%; }
+
+.ac-icon-btn[aria-pressed="true"] {
+  background: var(--ac-brand-soft);
+  border-color: var(--ac-brand);
+  color: var(--ac-brand);
+}
+
+html.ac-motion-paused .ac-topbar-batik-rule,
+html.ac-motion-paused .ac-route-enter,
+html.ac-motion-paused .ac-stagger-item,
+html.ac-motion-paused .ac-skeleton-bar,
+html.ac-tab-hidden .ac-skeleton-bar {
+  animation: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -255,6 +331,9 @@ canvas {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  .ac-topbar-batik-rule,
+  .ac-stagger-item,
+  .ac-skeleton-bar,
   .ac-route-enter,
   .ac-inspector-panel.is-updating,
   .ac-modal-card,

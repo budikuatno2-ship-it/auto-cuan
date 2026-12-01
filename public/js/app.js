@@ -132,8 +132,9 @@
       el.hidden = !isAdmin;
     });
     if (userBadgeEl) {
+      const uname = (state.user && (state.user.username || (state.user.user && state.user.user.username) || state.profile?.username || state.user.name)) || (state.isAdmin ? 'Admin' : 'Anggota');
       userBadgeEl.textContent = state.authenticated && state.user
-        ? state.user.username + ' · ' + state.role
+        ? uname + ' · ' + state.role
         : 'Belum Masuk';
     }
     if (logoutBtn) logoutBtn.hidden = !state.authenticated;
@@ -172,6 +173,7 @@
   });
 
   if (root.ACIcons) root.ACIcons.hydrate(document);
+  root.ACMotion?.bindPauseButton?.(document.getElementById('appMotionToggle'));
 
   function navigate(routeId, opts) {
     const o = opts || {};
@@ -537,6 +539,7 @@
     }
 
     if (!state.authenticated) {
+      root.ACMotion?.cancelRouteSkeleton?.();
       viewEl.innerHTML =
         '<section class="ac-panel" style="max-width:620px; margin:24px auto;">' +
           '<h1>Masuk ke Workspace Diperlukan</h1>' +
@@ -552,6 +555,9 @@
       viewEl.setAttribute('data-render-ready', 'true');
       return;
     }
+
+    const metaPre = MENU_META.find((m) => m.id === state.route);
+    root.ACMotion?.showRouteSkeleton?.(viewEl, metaPre?.title || 'Workspace');
 
     const meta = MENU_META.find((m) => m.id === state.route) || MENU_META[0];
     if (meta.adminOnly && !state.isAdmin) {
@@ -696,6 +702,9 @@
       ]);
       if (profRes.ok && profRes.data && profRes.data.profile) {
         state.profile = profRes.data.profile;
+        if (state.user && !state.user.username && profRes.data.profile.username) {
+          state.user.username = profRes.data.profile.username;
+        }
         const lvl = profRes.data.profile.subscription?.entitlement?.access_level;
         if (!state.isAdmin && lvl) state.role = String(lvl).toUpperCase();
       }

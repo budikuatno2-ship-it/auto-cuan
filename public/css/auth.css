@@ -61,6 +61,10 @@
   border-bottom: 1px solid var(--ac-border-hairline);
   background: var(--ac-surface);
 }
+.au-batik-rule {
+  height: 3px;
+  background: linear-gradient(90deg, var(--ac-brand) 0%, var(--ac-brand) 62%, var(--ac-accent-gold) 62%, var(--ac-accent-gold) 100%);
+}
 .au-header-inner {
   max-width: 1120px;
   margin: 0 auto;

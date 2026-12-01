@@ -68,7 +68,11 @@
               '<div>Username: <strong>' + esc(prof.username || appState.user?.username || '-') + '</strong></div>' +
               '<div>Email Terdaftar: <strong data-testid="acc-email-display">' + esc(prof.email || 'Belum ditautkan') + '</strong></div>' +
               '<div>Status Persetujuan: <span class="ac-pill ac-pill-ok">' + esc(prof.approvalStatus || 'approved') + '</span></div>' +
-              '<div>Tingkat Paket: <span class="ac-pill ac-pill-brand">' + esc(sub.tier || prof.role || 'MEMBER') + '</span> · Paket Aktif: <strong>' + esc(sub.activePlanCode || 'FREE') + '</strong></div>' +
+              '<div>' +
+                ((appState.isAdmin || String(prof.role || '').toUpperCase() === 'ADMIN')
+                  ? 'Peran Akun: <span class="ac-pill ac-pill-brand">ADMIN</span> · Paket Aktif: <strong>' + esc(sub.activePlanCode && sub.activePlanCode !== 'FREE' ? sub.activePlanCode : 'Akses Penuh Admin') + '</strong>'
+                  : 'Tingkat Paket: <span class="ac-pill ac-pill-brand">' + esc(sub.tier || prof.role || 'MEMBER') + '</span> · Paket Aktif: <strong>' + esc(sub.activePlanCode || 'FREE') + '</strong>') +
+              '</div>' +
               '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">' +
                 '<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="accGoLanggananBtn">Kelola Langganan VIP</button>' +
                 '<a class="ac-btn ac-btn-ghost ac-btn-sm" href="/reset-password">Ubah / Reset Kata Sandi</a>' +
