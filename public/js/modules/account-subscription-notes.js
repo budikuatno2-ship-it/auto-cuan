@@ -664,7 +664,9 @@
     const qPreview = ui.quoteResult && ui.quotePlanCode === selPlan.code && ui.quoteVoucherCode === ui.voucherCode
       ? ui.quoteResult
       : null;
-    const isDevTransport = d.paymentTransport !== 'supabase';
+    const isDevTransport = d.paymentTransport === 'isolated_local_checkout_store';
+    const voucherAvailable = d.voucherAvailable !== false;
+    const bankInfo = d.bankTransfer && d.bankTransfer.account_number ? d.bankTransfer : null;
 
     container.innerHTML =
       '<div data-testid="module-langganan">' +
@@ -722,9 +724,15 @@
                 plans.map((p) => '<option value="' + esc(p.code) + '"' + (selPlan.code === p.code ? ' selected' : '') + '>' + esc(p.name) + ' (' + fmtRp(p.promoPriceIdr) + ')</option>').join('') +
               '</select></div>' +
               '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">' +
-                '<div class="ac-field" style="flex:1 1 180px;margin:0;"><label for="coVoucher">Kode Kupon</label><input class="ac-input" id="coVoucher" value="' + esc(ui.voucherCode || '') + '" placeholder="Opsional (mis. HEMAT20)"></div>' +
-                '<button type="button" class="ac-btn ac-btn-ghost" id="coApplyVoucherBtn">Cek Kupon</button>' +
+                '<div class="ac-field" style="flex:1 1 180px;margin:0;"><label for="coVoucher">Kode Kupon</label><input class="ac-input" id="coVoucher" value="' + esc(ui.voucherCode || '') + '" placeholder="Opsional (mis. HEMAT20)"' + (!voucherAvailable ? ' disabled' : '') + '></div>' +
+                '<button type="button" class="ac-btn ac-btn-ghost" id="coApplyVoucherBtn"' + (!voucherAvailable ? ' disabled' : '') + '>Cek Kupon</button>' +
               '</div>' +
+              (!voucherAvailable
+                ? '<div style="padding:8px 10px;border:1px solid var(--ac-border-hairline);border-radius:var(--r-sm);font-size:0.78rem;color:var(--ac-ink-2);" data-testid="co-voucher-unavailable-note">Validasi kupon diskon server belum diaktifkan pada lingkungan ini (memerlukan VOUCHER_CODE_PEPPER). Checkout paket standar tetap berfungsi normal.</div>'
+                : '') +
+              (bankInfo
+                ? '<div style="padding:10px;border:1px solid var(--ac-border-hairline);border-radius:var(--r-sm);font-size:0.82rem;background:var(--ac-surface-sunken);" data-testid="co-bank-info">Transfer Manual Resmi: <strong>' + esc(bankInfo.bank_name || '-') + ' ' + esc(bankInfo.account_number) + '</strong> a.n. <strong>' + esc(bankInfo.account_holder || '-') + '</strong></div>'
+                : (!isDevTransport ? '<div style="padding:8px 10px;border:1px solid var(--ac-warn);border-radius:var(--r-sm);font-size:0.78rem;color:var(--ac-ink-2);" data-testid="co-bank-unavailable-note">Rekening transfer manual resmi belum dikonfigurasi.</div>' : '')) +
               (qPreview
                 ? '<div style="padding:10px;border:1px solid var(--ac-up);border-radius:var(--r-sm);font-size:0.84rem;" data-testid="co-quote-box">' +
                     '<div>Kupon Valid: <strong>' + esc(qPreview.coupon?.code || ui.voucherCode) + '</strong> (' + esc(qPreview.coupon?.label || '') + ')</div>' +
