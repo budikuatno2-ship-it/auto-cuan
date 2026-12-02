@@ -8,6 +8,9 @@ const BACKTEST_DIR = path.join(__dirname, '..', 'data', 'backtest-per-ticker');
 
 module.exports = async function handleBacktest(req, res) {
   try {
+    const { enforceHttpAuth } = require('../lib/admin-session');
+    const auth = await enforceHttpAuth(req, res, { requireAdmin: false });
+    if (!auth) return;
     const parsed = url.parse(req.url, true);
     const rawTicker = (req.query && req.query.ticker) || (parsed.query && parsed.query.ticker) || '';
     const ticker = String(rawTicker).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');

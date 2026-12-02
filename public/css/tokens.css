@@ -1,0 +1,259 @@
+/* Auto Cuan Design Tokens: Light Limestone (#F4F3EE) & Dark Obsidian (#101413).
+   Zero pure-black floor; semantic separation between brand (#0E6650/#3DC79B) and price/status colors.
+   Curated !important exemptions: .sr-only, [hidden], and @media print only. */
+
+:root {
+  --ac-bg: #F4F3EE;
+  --ac-surface: #FFFFFF;
+  --ac-surface-sunken: #ECECE5;
+  --ac-surface-elevated: #FFFFFF;
+  --ac-surface-hover: #E6E6DE;
+
+  --ac-border-hairline: #DFDFD6;
+  --ac-border-strong: #C5C8BE;
+  --ac-border-control: #7A857F;
+
+  --ac-ink: #171D1B;
+  --ac-ink-2: #43504B;
+  --ac-ink-3: #525F5A;
+  --ac-ink-dim: #58655F;
+
+  --ac-brand: #0E6650;
+  --ac-brand-hover: #095240;
+  --ac-brand-soft: #E5F1ED;
+  --ac-on-brand: #FFFFFF;
+  --ac-accent-gold: #B58225;
+
+  --ac-pos: #0D6B4B;
+  --ac-pos-soft: #E7F3EE;
+  --ac-on-pos: #FFFFFF;
+
+  --ac-neg: #B4233C;
+  --ac-neg-ink-soft: #9E1C34;
+  --ac-neg-soft: #FCECEF;
+  --ac-on-neg: #FFFFFF;
+
+  --ac-warn: #8A5300;
+  --ac-warn-soft: #FEF6E7;
+
+  --ac-info: #1E5288;
+  --ac-info-soft: #EDF3FB;
+
+  --ac-internal-bg: #F6F0DC;
+  --ac-internal-border: #C5A645;
+  --ac-internal-ink: #5A4600;
+
+  --ac-cat-1: #0E6650;
+  --ac-cat-2: #1E5288;
+  --ac-cat-3: #8A5300;
+  --ac-cat-4: #6B4C9A;
+  --ac-cat-5: #58655F;
+
+  --ac-font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ac-font-mono: 'JetBrains Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, ui-monospace, monospace;
+
+  --ac-fs-xs: 0.6875rem;
+  --ac-lh-xs: 1rem;
+  --ac-fs-sm: 0.75rem;
+  --ac-lh-sm: 1.125rem;
+  --ac-fs-base: 0.875rem;
+  --ac-lh-base: 1.375rem;
+  --ac-fs-md: 0.9375rem;
+  --ac-lh-md: 1.4375rem;
+  --ac-fs-lg: 1rem;
+  --ac-lh-lg: 1.5rem;
+  --ac-fs-xl: 1.25rem;
+  --ac-lh-xl: 1.75rem;
+  --ac-fs-2xl: 1.5rem;
+  --ac-lh-2xl: 2rem;
+  --ac-fs-hero: clamp(2rem, 3.6vw, 3.125rem);
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --r-full: 9999px;
+
+  --shadow-0: none;
+  --shadow-1: 0 1px 2px rgba(23, 29, 27, 0.05);
+  --shadow-2: 0 8px 24px rgba(16, 20, 19, 0.10);
+  --shadow-3: 0 20px 44px rgba(16, 20, 19, 0.20);
+
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-rail: 30;
+  --z-topbar: 40;
+  --z-drawer: 60;
+  --z-popover: 80;
+  --z-modal: 100;
+  --z-toast: 120;
+  --z-tooltip: 140;
+
+  --dur-instant: 90ms;
+  --dur-fast: 160ms;
+  --dur-norm: 240ms;
+  --dur-drawer: 280ms;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ac-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ac-ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --ac-ease-spring: cubic-bezier(0.16, 1.12, 0.3, 1);
+  --ac-dur-micro: 150ms;
+  --ac-dur-comp: 240ms;
+  --ac-dur-overlay: 280ms;
+  --ac-dur-route: 280ms;
+  --ac-dur-hero: 680ms;
+  --ac-stagger-step: 58ms;
+  --ac-disabled-opacity: 0.48;
+
+  --ac-row-h: 40px;
+  --ac-cell-py: 9px;
+}
+
+[data-theme="dark"] {
+  --ac-bg: #101413;
+  --ac-surface: #171D1B;
+  --ac-surface-sunken: #0B0E0D;
+  --ac-surface-elevated: #1F2724;
+  --ac-surface-hover: #252F2B;
+
+  --ac-border-hairline: #28332F;
+  --ac-border-strong: #374640;
+  --ac-border-control: #62736D;
+
+  --ac-ink: #E9EEEB;
+  --ac-ink-2: #B9C5C0;
+  --ac-ink-3: #95A59E;
+  --ac-ink-dim: #95A59E;
+
+  --ac-brand: #3DC79B;
+  --ac-brand-hover: #5AD7AE;
+  --ac-brand-soft: #14362C;
+  --ac-on-brand: #0B1210;
+  --ac-accent-gold: #E0B556;
+
+  --ac-pos: #3FD19C;
+  --ac-pos-soft: #133529;
+  --ac-on-pos: #0B1210;
+
+  --ac-neg: #F07B8B;
+  --ac-neg-ink-soft: #F79CA8;
+  --ac-neg-soft: #3D1920;
+  --ac-on-neg: #12090B;
+
+  --ac-warn: #E8B14A;
+  --ac-warn-soft: #362A10;
+
+  --ac-info: #7DB9F2;
+  --ac-info-soft: #13283F;
+
+  --ac-internal-bg: #2C2612;
+  --ac-internal-border: #8A7123;
+  --ac-internal-ink: #F2DA8E;
+
+  --ac-cat-1: #3DC79B;
+  --ac-cat-2: #7DB9F2;
+  --ac-cat-3: #E8B14A;
+  --ac-cat-4: #B89EEB;
+  --ac-cat-5: #95A59E;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-2: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-3: 0 24px 48px rgba(0, 0, 0, 0.56);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--ac-bg);
+  color: var(--ac-ink);
+  font-family: var(--ac-font-sans);
+  font-size: var(--ac-fs-base);
+  line-height: var(--ac-lh-base);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.au-page,
+.au-header,
+.au-card,
+.lp-page,
+.lp-nav-wrap,
+.lp-desk,
+.lp-card,
+.ac-shell,
+.ac-topbar,
+.ac-rail,
+.ac-panel {
+  transition: background-color 240ms var(--ease-editorial), border-color 240ms var(--ease-editorial), color 240ms var(--ease-editorial);
+}
+
+.ac-num {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-family: var(--ac-font-mono);
+  text-align: right;
+}
+
+.ac-pos { color: var(--ac-pos); }
+.ac-neg { color: var(--ac-neg); }
+.ac-warn { color: var(--ac-warn); }
+.ac-info { color: var(--ac-info); }
+
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+[hidden] { display: none !important; }
+
+:focus-visible {
+  outline: 2px solid var(--ac-brand);
+  outline-offset: 2px;
+}
+
+.ac-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 200;
+  background: var(--ac-brand);
+  color: var(--ac-on-brand);
+  padding: 10px 16px;
+  border-radius: var(--r-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+.ac-skip-link:focus { left: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body { background: #FFFFFF !important; color: #171D1B !important; }
+  .ac-no-print { display: none !important; }
+}

@@ -1,7 +1,7 @@
 'use strict';
 
 const { createClient } = require('@supabase/supabase-js');
-const { requireAdminSession, isSameOrigin } = require('../lib/admin-session');
+const { requireAdminSession, requireActiveAdminLegacy, isSameOrigin } = require('../lib/admin-session');
 const securityGuard = require('../lib/security-guard');
 
 module.exports = async function handler(req, res) {
@@ -32,6 +32,11 @@ module.exports = async function handler(req, res) {
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
+
+    const activeAuth = await requireActiveAdminLegacy(req, supabase);
+    if (!activeAuth.ok) {
+      return res.status(activeAuth.status || 403).json({ success: false, error: activeAuth.error || 'Akses admin ditolak.' });
+    }
 
     // Existing analytics remain authoritative. Security events are loaded
     // independently and degrade to an unavailable status until the additive

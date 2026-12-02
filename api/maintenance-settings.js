@@ -1,5 +1,5 @@
 const { createClient } = require('@supabase/supabase-js');
-const { requireAdminSession, isSameOrigin } = require('../lib/admin-session');
+const { requireAdminSession, requireActiveAdminLegacy, isSameOrigin } = require('../lib/admin-session');
 const { parseMaintenanceValue } = require('../lib/maintenance-state');
 const { getAiTelemetryStats, resetAiTelemetryStats } = require('../lib/ai-telemetry');
 
@@ -87,10 +87,18 @@ module.exports = async function handler(req, res) {
     const { action, config } = req.body || {};
 
     // === AI TELEMETRY DIAGNOSTICS (In-memory, zero external dependency) ===
+    const optionalDb = (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)
+      ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+      : null;
+
     if (action === 'ai-telemetry') {
       const auth = requireAdminSession(req);
       if (!auth.ok && (req && req.headers)) {
         return res.status(auth.status || 401).json({ success: false, error: auth.error || 'Akses admin diperlukan.' });
+      }
+      if (auth.ok) {
+        const activeAdmin = await requireActiveAdminLegacy(req, optionalDb);
+        if (!activeAdmin.ok) return res.status(activeAdmin.status || 403).json({ success: false, error: activeAdmin.error || 'Akses admin ditolak.' });
       }
       return res.status(200).json({
         success: true,
@@ -105,6 +113,10 @@ module.exports = async function handler(req, res) {
       const auth = requireAdminSession(req);
       if (!auth.ok) {
         return res.status(auth.status).json({ success: false, error: auth.error });
+      }
+      const activeAdmin = await requireActiveAdminLegacy(req, optionalDb);
+      if (!activeAdmin.ok) {
+        return res.status(activeAdmin.status || 403).json({ success: false, error: activeAdmin.error || 'Akses admin ditolak.' });
       }
       resetAiTelemetryStats();
       return res.status(200).json({
@@ -190,6 +202,10 @@ module.exports = async function handler(req, res) {
       const auth = requireAdminSession(req);
       if (!auth.ok) {
         return res.status(auth.status).json({ success: false, error: auth.error });
+      }
+      const activeAdmin = await requireActiveAdminLegacy(req, supabase);
+      if (!activeAdmin.ok) {
+        return res.status(activeAdmin.status || 403).json({ success: false, error: activeAdmin.error || 'Akses admin ditolak.' });
       }
 
       if (!config || typeof config !== 'object') {

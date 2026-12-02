@@ -17,7 +17,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { requireAdminSession, isSameOrigin } = require('../../lib/admin-session');
+const { requireAdminSession, requireActiveAdminLegacy, isSameOrigin } = require('../../lib/admin-session');
 const worker = require('../../lib/quota-queue-worker');
 const backfillDecision = require('../../lib/backfill-decision');
 
@@ -61,6 +61,8 @@ async function handler(req, res) {
   if (method === 'GET') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+    const active = await requireActiveAdminLegacy(req);
+    if (!active.ok) return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
     return json(res, 200, {
       success: true,
       worker: worker.getWorkerStatus(),
@@ -76,6 +78,8 @@ async function handler(req, res) {
   if (!isSameOrigin(req)) return json(res, 403, { success: false, error: 'Permintaan ditolak (origin berbeda).' });
   const auth = requireAdminSession(req);
   if (!auth.ok) return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+  const active = await requireActiveAdminLegacy(req);
+  if (!active.ok) return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
 
   let body = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) body = await readJsonBody(req);

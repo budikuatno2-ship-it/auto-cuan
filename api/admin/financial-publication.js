@@ -28,7 +28,7 @@
  * ============================================================================
  */
 
-const { requireAdminSession, isSameOrigin } = require('../../lib/admin-session');
+const { requireAdminSession, requireActiveAdminLegacy, isSameOrigin } = require('../../lib/admin-session');
 const monitor = require('../../lib/financial-publication-monitor');
 const adminStore = require('../../lib/admin-schedule-store');
 const windowStore = require('../../lib/financial-window-store');
@@ -91,6 +91,8 @@ async function handler(req, res) {
   if (method === 'GET') {
     const auth = requireAdminSession(req);
     if (!auth.ok) return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+    const active = await requireActiveAdminLegacy(req);
+    if (!active.ok) return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
 
     const loaded = monitor.loadState();
     if (!loaded.ok) return json(res, 500, { success: false, error: 'Gagal membaca state: ' + loaded.error });
@@ -166,6 +168,8 @@ async function handler(req, res) {
   }
   const auth = requireAdminSession(req);
   if (!auth.ok) return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+  const active = await requireActiveAdminLegacy(req);
+  if (!active.ok) return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
 
   const body = req.body !== undefined || req._parsedBody !== undefined ? req.body : await readJsonBody(req);
   if (!body || typeof body !== 'object' || Array.isArray(body)) {

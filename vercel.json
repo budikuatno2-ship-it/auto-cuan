@@ -9,6 +9,22 @@
   },
   "rewrites": [
     {
+      "source": "/api/workspace/:path*",
+      "destination": "/api/workspace?path=/api/workspace/:path*"
+    },
+    {
+      "source": "/api/custom-screener/:path*",
+      "destination": "/api/workspace?path=/api/custom-screener/:path*"
+    },
+    {
+      "source": "/api/chart/:path*",
+      "destination": "/api/workspace?path=/api/chart/:path*"
+    },
+    {
+      "source": "/chart",
+      "destination": "/app.html"
+    },
+    {
       "source": "/api/user/telegram/test",
       "destination": "/api/reset-password?action=user-telegram-test"
     },
@@ -29,48 +45,136 @@
       "destination": "/api/review-access?surface=subscription-voucher"
     },
     {
+      "source": "/",
+      "destination": "/landing.html"
+    },
+    {
+      "source": "/landing",
+      "destination": "/landing.html"
+    },
+    {
+      "source": "/index.html",
+      "destination": "/landing.html"
+    },
+    {
+      "source": "/masuk",
+      "destination": "/auth.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/auth.html"
+    },
+    {
+      "source": "/daftar",
+      "destination": "/auth.html"
+    },
+    {
+      "source": "/reset-password",
+      "destination": "/auth.html"
+    },
+    {
+      "source": "/bantuan-publik",
+      "destination": "/public-support.html"
+    },
+    {
+      "source": "/methodology",
+      "destination": "/methodology.html"
+    },
+    {
+      "source": "/trust",
+      "destination": "/trust.html"
+    },
+    {
+      "source": "/app",
+      "destination": "/app.html"
+    },
+    {
       "source": "/dashboard",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/screener",
-      "destination": "/index.html"
+      "destination": "/app.html"
+    },
+    {
+      "source": "/custom-screener",
+      "destination": "/app.html"
     },
     {
       "source": "/watchlist",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/sektor",
-      "destination": "/index.html"
+      "destination": "/app.html"
+    },
+    {
+      "source": "/sektor-hot",
+      "destination": "/app.html"
     },
     {
       "source": "/trackrecord",
-      "destination": "/index.html"
+      "destination": "/app.html"
+    },
+    {
+      "source": "/track-record",
+      "destination": "/app.html"
     },
     {
       "source": "/catatan-admin",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/pattern",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/pattern-radar",
-      "destination": "/pattern-radar.html"
+      "destination": "/app.html"
     },
     {
       "source": "/review",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/portfolio-planner",
-      "destination": "/portfolio-command-center-v2.html"
+      "destination": "/app.html"
+    },
+    {
+      "source": "/portfolio",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/portofolio",
+      "destination": "/app.html"
     },
     {
       "source": "/analisis-saham",
-      "destination": "/analisis-saham.html"
+      "destination": "/app.html"
+    },
+    {
+      "source": "/bandarmologi",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/broksum",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/ranking",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/financial",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/struktur-pasar",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/kelola-keuangan",
+      "destination": "/app.html"
     },
     {
       "source": "/register",
@@ -82,11 +186,11 @@
     },
     {
       "source": "/admin-console",
-      "destination": "/admin-console.html"
+      "destination": "/app.html"
     },
     {
       "source": "/admin",
-      "destination": "/admin-console.html"
+      "destination": "/app.html"
     },
     {
       "source": "/maintenance",
@@ -162,10 +266,6 @@
         {
           "key": "Cache-Control",
           "value": "private, no-store, no-cache, must-revalidate, max-age=0"
-        },
-        {
-          "key": "Link",
-          "value": "</premium-workstation-core.css?v=20260818-v4-core>; rel=preload; as=style, </premium-workstation-v6.css?v=20260818-v6>; rel=preload; as=style"
         }
       ]
     },
@@ -175,10 +275,6 @@
         {
           "key": "Cache-Control",
           "value": "private, no-store, no-cache, must-revalidate, max-age=0"
-        },
-        {
-          "key": "Link",
-          "value": "</premium-workstation-core.css?v=20260818-v4-core>; rel=preload; as=style, </premium-workstation-v6.css?v=20260818-v6>; rel=preload; as=style"
         },
         {
           "key": "X-Robots-Tag",
@@ -194,10 +290,6 @@
           "value": "private, no-store, no-cache, must-revalidate, max-age=0"
         },
         {
-          "key": "Link",
-          "value": "</premium-workstation-core.css?v=20260818-v4-core>; rel=preload; as=style, </premium-workstation-v6.css?v=20260818-v6>; rel=preload; as=style"
-        },
-        {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
         }
@@ -211,10 +303,6 @@
           "value": "private, no-store, no-cache, must-revalidate, max-age=0"
         },
         {
-          "key": "Link",
-          "value": "</premium-workstation-core.css?v=20260818-v4-core>; rel=preload; as=style, </premium-workstation-v6.css?v=20260818-v6>; rel=preload; as=style"
-        },
-        {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
         }
@@ -226,10 +314,6 @@
         {
           "key": "Cache-Control",
           "value": "private, no-store, no-cache, must-revalidate, max-age=0"
-        },
-        {
-          "key": "Link",
-          "value": "</premium-workstation-core.css?v=20260818-v4-core>; rel=preload; as=style, </premium-workstation-v6.css?v=20260818-v6>; rel=preload; as=style"
         },
         {
           "key": "X-Robots-Tag",

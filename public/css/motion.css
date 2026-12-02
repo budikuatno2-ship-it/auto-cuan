@@ -1,0 +1,396 @@
+/* Auto Cuan Motion System (GPU-composited opacity & transform only, Batik Tulis Choreography + Reduced Motion safe). */
+:root {
+  --ac-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ac-ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --ac-ease-spring: cubic-bezier(0.16, 1.12, 0.3, 1);
+  --ac-dur-fast: 155ms;
+  --ac-dur-med: 240ms;
+  --ac-dur-enter: 280ms;
+}
+
+@keyframes acRouteReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes acSubpanelReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes acFeedbackPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acModalEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acDrawerSlide {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes acPopoverEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes acSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ac-drawer-panel,
+.ac-ca-drawer {
+  animation: acDrawerSlide var(--ac-dur-med) var(--ac-ease-out) both;
+}
+
+.ac-popover:not([hidden]),
+.ac-cw-universe-pop:not([hidden]),
+.ac-cw-ind-modal:not([hidden]) {
+  animation: acPopoverEnter 210ms var(--ac-ease-spring) both;
+}
+
+.ac-mobile-drawer:not([hidden]) {
+  animation: acSheetSlideUp 240ms var(--ac-ease-out) both;
+}
+
+.ac-backdrop:not([hidden]) .ac-dialog {
+  animation: acModalEnter var(--ac-dur-med) var(--ac-ease-spring) both;
+}
+
+.ac-route-enter {
+  animation: acRouteReveal var(--ac-dur-enter) var(--ac-ease-out) both;
+  will-change: opacity, transform;
+}
+
+.ac-subpanel-enter {
+  animation: acSubpanelReveal var(--ac-dur-med) var(--ac-ease-out) both;
+}
+
+.ac-banner-warn,
+.ac-disclosure-bar,
+.ac-ca-chart-banner {
+  animation: acFeedbackPop 220ms var(--ac-ease-out) both;
+}
+
+.ac-panel {
+  contain: layout style;
+}
+
+.ac-inspector-panel {
+  transition: opacity var(--ac-dur-fast) var(--ac-ease-std), transform var(--ac-dur-med) var(--ac-ease-out);
+}
+.ac-inspector-panel.is-updating {
+  animation: acRouteReveal var(--ac-dur-fast) var(--ac-ease-out) both;
+}
+
+.ac-btn,
+.ac-tab-btn,
+.ac-seg-btn {
+  transition: transform var(--ac-dur-fast) var(--ac-ease-std), opacity var(--ac-dur-fast) var(--ac-ease-std);
+}
+.ac-btn:active:not(:disabled),
+.ac-tab-btn:active:not(:disabled),
+.ac-seg-btn:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0);
+}
+
+.ac-kpi-grid .ac-kpi-card {
+  transition: transform var(--ac-dur-med) var(--ac-ease-out), opacity var(--ac-dur-med) var(--ac-ease-out);
+}
+
+.ac-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(16, 20, 19, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.ac-modal-backdrop[hidden] {
+  display: none !important;
+}
+.ac-modal-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--ac-surface);
+  color: var(--ac-ink);
+  border: 1px solid var(--ac-border-strong);
+  border-radius: var(--r-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-3);
+  animation: acModalEnter var(--ac-dur-med) var(--ac-ease-out) both;
+}
+
+/* Strict exclusion: zero animation on heavy charts, graphs, or bulk table rows */
+.ac-cw-chart-box,
+.ac-cw-dual-canvas,
+.ac-cyto-box,
+.ac-viz-box,
+table tr,
+canvas {
+  animation: none !important;
+}
+
+/* Additional clean utility layout styles for redesigned deep workspaces */
+.ac-subtabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--ac-border-hairline);
+  padding-bottom: 10px;
+}
+.ac-subtab-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--ac-border-hairline);
+  background: var(--ac-surface);
+  color: var(--ac-ink-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--ac-dur-fast) var(--ac-ease-std), border-color var(--ac-dur-fast) var(--ac-ease-std), color var(--ac-dur-fast) var(--ac-ease-std), transform 90ms ease;
+}
+.ac-subtab-btn:hover { color: var(--ac-ink); border-color: var(--ac-border-strong); }
+.ac-subtab-btn:active { transform: translate3d(0, 1px, 0); }
+.ac-subtab-btn[aria-selected="true"] {
+  background: var(--ac-brand);
+  border-color: var(--ac-brand);
+  color: var(--ac-on-brand);
+}
+.ac-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 12px;
+  background: var(--ac-surface-sunken);
+  border: 1px solid var(--ac-border-hairline);
+  border-radius: var(--r-md);
+  margin-bottom: 12px;
+}
+.ac-filter-bar .ac-field {
+  min-width: 130px;
+  flex: 1 1 140px;
+  margin: 0;
+}
+.ac-pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ac-border-hairline);
+  font-size: 0.8125rem;
+}
+.ac-admin-group-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.ac-admin-group-pill {
+  padding: 5px 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--ac-border-strong);
+  background: var(--ac-surface-sunken);
+  color: var(--ac-ink-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ac-admin-group-pill[aria-pressed="true"] {
+  background: var(--ac-brand-soft);
+  border-color: var(--ac-brand);
+  color: var(--ac-brand);
+}
+.ac-quota-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.ac-cyto-box.is-fullscreen-graph {
+  position: fixed !important;
+  inset: 16px !important;
+  z-index: 1150 !important;
+  height: calc(100vh - 32px) !important;
+  background: var(--ac-surface) !important;
+  border: 2px solid var(--ac-brand) !important;
+  border-radius: var(--r-lg) !important;
+  box-shadow: var(--shadow-3) !important;
+}
+
+@media (max-width: 768px) {
+  .ac-subtab-btn,
+  .ac-admin-group-pill {
+    min-height: 44px;
+  }
+}
+
+/* Auto Cuan Batik Tulis Motion Choreography & Skeleton Loaders (Phase 6) */
+.ac-topbar-batik-rule {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--ac-brand) 0%, var(--ac-brand) 62%, var(--ac-accent-gold) 62%, var(--ac-accent-gold) 100%);
+  transform-origin: left center;
+  animation: acBatikSweep 480ms var(--ac-ease-out) both;
+}
+
+@keyframes acBatikSweep {
+  from { transform: scaleX(0); opacity: 0.45; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes acStaggerSlide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ac-stagger-item {
+  animation: acStaggerSlide 260ms var(--ac-ease-out) both;
+  animation-delay: calc(min(var(--ac-stagger-i, 0), 10) * var(--ac-stagger-step, 54ms));
+}
+
+.ac-kpi-card {
+  transition: transform 180ms var(--ac-ease-out), border-color 180ms var(--ac-ease-out), box-shadow 180ms var(--ac-ease-out);
+}
+.ac-kpi-card:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--ac-border-strong);
+  box-shadow: var(--shadow-1);
+}
+
+@keyframes acSkeletonPulse {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.78; }
+}
+
+.ac-skeleton-wrap {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.ac-skeleton-card {
+  background: var(--ac-surface);
+  border: 1px solid var(--ac-border-hairline);
+  border-radius: var(--r-md);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.ac-skeleton-bar {
+  height: 12px;
+  border-radius: var(--r-xs);
+  background: var(--ac-surface-sunken);
+  animation: acSkeletonPulse 1.15s ease-in-out infinite;
+}
+.ac-skeleton-bar.is-title { height: 20px; width: 42%; }
+.ac-skeleton-bar.is-mid { width: 72%; }
+.ac-skeleton-bar.is-short { width: 28%; }
+
+.ac-icon-btn[aria-pressed="true"] {
+  background: var(--ac-brand-soft);
+  border-color: var(--ac-brand);
+  color: var(--ac-brand);
+}
+
+html.ac-motion-paused .ac-topbar-batik-rule,
+html.ac-motion-paused .ac-route-enter,
+html.ac-motion-paused .ac-subpanel-enter,
+html.ac-motion-paused .ac-banner-warn,
+html.ac-motion-paused .ac-disclosure-bar,
+html.ac-motion-paused .ac-ca-chart-banner,
+html.ac-motion-paused .ac-stagger-item,
+html.ac-motion-paused .ac-skeleton-bar,
+html.ac-tab-hidden .ac-skeleton-bar {
+  animation: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .ac-topbar-batik-rule,
+  .ac-stagger-item,
+  .ac-skeleton-bar,
+  .ac-route-enter,
+  .ac-inspector-panel.is-updating,
+  .ac-modal-card,
+  .ac-drawer-panel,
+  .ac-ca-drawer,
+  .ac-popover,
+  .ac-cw-universe-pop,
+  .ac-cw-ind-modal,
+  .ac-mobile-drawer,
+  .ac-backdrop .ac-dialog {
+    animation: none !important;
+    transform: none !important;
+  }
+}

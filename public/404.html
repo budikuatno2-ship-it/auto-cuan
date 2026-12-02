@@ -1,197 +1,74 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#0b0e14">
-  <title>Halaman tidak ditemukan · Auto-Cuan</title>
+  <meta name="theme-color" content="#F4F3EE">
+  <title>Auto Cuan: Halaman Tidak Ditemukan</title>
   <link rel="stylesheet" href="/fonts/ac-fonts.css">
-  <link rel="stylesheet" href="/ac-v2.css">
-  <style>
-    :root {
-      --ac-canvas: #0b0e14;
-      --ac-surface: #131722;
-      --ac-hair: rgba(148, 163, 184, 0.14);
-      --ac-text: #f8fafc;
-      --ac-text-mut: #94a3b8;
-      --ac-brand: #34D399;
-      --ac-inv: #1f293d;
-      --ac-hover: rgba(148, 163, 184, 0.08);
-      --ac-line: rgba(148, 163, 184, 0.18);
-    }
-    @media (prefers-color-scheme: light) {
-      :root {
-        --ac-canvas: #f8fafc;
-        --ac-surface: #ffffff;
-        --ac-hair: rgba(0, 0, 0, 0.08);
-        --ac-text: #0f172a;
-        --ac-text-mut: #64748b;
-        --ac-brand: #059669;
-        --ac-inv: #e2e8f0;
-        --ac-hover: rgba(0, 0, 0, 0.04);
-        --ac-line: rgba(0, 0, 0, 0.12);
-      }
-    }
-    body {
-      margin: 0;
-      background: var(--ac-canvas);
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      color: var(--ac-text);
-      -webkit-font-smoothing: antialiased;
-    }
-    .stage {
-      min-height: 100vh;
-      min-height: 100svh;
-      background: var(--ac-canvas);
-      display: grid;
-      place-items: center;
-      padding: clamp(24px, 4vw, 40px) 20px;
-      position: relative;
-      overflow: hidden;
-      box-sizing: border-box;
-    }
-    .card {
-      width: 100%;
-      max-width: 600px;
-      background: var(--ac-surface);
-      border: 1px solid var(--ac-hair);
-      border-radius: 16px;
-      padding: clamp(24px, 5vw, 36px);
-      box-shadow: 0 30px 60px -36px rgba(0, 0, 0, 0.45);
-      box-sizing: border-box;
-      position: relative;
-      z-index: 2;
-    }
-    .wave {
-      position: absolute;
-      inset: auto 0 0 0;
-      height: 220px;
-      opacity: 0.35;
-      pointer-events: none;
-      z-index: 1;
-      color: var(--ac-brand);
-    }
-    .routes {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      margin-top: 20px;
-    }
-    @media (max-width: 540px) {
-      .routes {
-        grid-template-columns: 1fr;
-      }
-    }
-    .route {
-      display: block;
-      padding: 14px 16px;
-      border: 1px solid var(--ac-hair);
-      border-radius: 10px;
-      background: var(--ac-hover);
-      color: var(--ac-text);
-      text-decoration: none;
-      transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
-    }
-    .route:hover {
-      border-color: var(--ac-brand);
-      background: rgba(52, 211, 153, 0.06);
-      transform: translateY(-1px);
-    }
-    .route.primary {
-      border-color: rgba(52, 211, 153, 0.35);
-      background: rgba(52, 211, 153, 0.08);
-    }
-    .route-kicker {
-      display: block;
-      color: var(--ac-brand);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      font-family: 'Geist Mono', monospace;
-    }
-    .route strong {
-      display: block;
-      margin-top: 6px;
-      font-size: 13px;
-      color: var(--ac-text);
-      font-weight: 700;
-    }
-    .route span:last-child {
-      display: block;
-      margin-top: 4px;
-      color: var(--ac-text-mut);
-      font-size: 11px;
-      line-height: 1.4;
-    }
-    .note {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 10px;
-      margin-top: 24px;
-      padding-top: 16px;
-      border-top: 1px solid var(--ac-hair);
-      color: var(--ac-text-mut);
-      font-size: 11px;
-      line-height: 1.5;
-    }
-    .dot {
-      width: 6px;
-      height: 6px;
-      margin-top: 5px;
-      border-radius: 50%;
-      background: var(--ac-brand);
-      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
-    }
-  </style>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/motion.css">
+  <link rel="stylesheet" href="/css/public-pages.css">
+  <script src="/theme-boot.js"></script>
 </head>
-<body>
-<div class="stage">
-  <svg class="wave" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 180 C 140 170, 220 150, 340 160 S 520 120, 640 128 S 820 80, 940 94 S 1100 50, 1200 44" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  </svg>
-
-  <main class="card dlg" role="main" aria-labelledby="notFoundTitle">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
-      <span style="width:30px;height:30px;border-radius:8px;background:var(--ac-inv);display:grid;place-items:center">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-9"/></svg>
-      </span>
-      <b style="font-size:15px;color:var(--ac-text)">Auto-Cuan</b>
-      <span class="chip neg" style="margin-left:auto;font-size:11px;font-weight:600">404 / ROUTE_NOT_FOUND</span>
+<body class="ac-pub-body">
+  <div class="ac-pub-batik-rule" aria-hidden="true"></div>
+  <div class="ac-pub-stage">
+    <div style="position:absolute;top:16px;left:16px;z-index:10">
+      <a class="ac-pub-btn ac-pub-back-btn" href="/">
+        <i data-ac-icon="arrow-left" data-size="15"></i>
+        <span>Kembali ke Beranda</span>
+      </a>
+    </div>
+    <div style="position:absolute;top:16px;right:16px;z-index:10">
+      <button class="ac-pub-btn ac-pub-btn-icon" id="themeToggleBtn" type="button" aria-label="Ganti ke tema gelap"></button>
     </div>
 
-    <h1 id="notFoundTitle" style="margin:0 0 8px;font-size:26px;letter-spacing:-.02em;color:var(--ac-text)">Halaman ini tidak ada di radar</h1>
-    <p class="mut" style="margin:0 0 20px;font-size:15px;line-height:1.6;color:var(--ac-text-mut)">Alamat yang kamu buka tidak tersedia atau sudah dipindahkan. Pilih jalur yang paling masuk akal untuk kembali ke workspace atau memahami cara kerja Auto-Cuan.</p>
+    <svg class="ac-pub-stage-wave" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 180 C 140 170, 220 150, 340 160 S 520 120, 640 128 S 820 80, 940 94 S 1100 50, 1200 44" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    </svg>
 
-    <nav class="routes" aria-label="Jalur pemulihan">
-      <a class="route primary" href="/dashboard">
-        <span class="route-kicker">01 / Workspace</span>
-        <strong>Buka Dashboard</strong>
-        <span>Kembali ke command center dan radar utama.</span>
-      </a>
-      <a class="route" href="/">
-        <span class="route-kicker">02 / Beranda</span>
-        <strong>Kembali ke Auto-Cuan</strong>
-        <span>Mulai lagi dari entry point utama aplikasi.</span>
-      </a>
-      <a class="route" href="/trust.html">
-        <span class="route-kicker">03 / Keamanan</span>
-        <strong>Buka Trust Center</strong>
-        <span>Lihat operating boundaries dan security references.</span>
-      </a>
-      <a class="route" href="/ketentuan.html">
-        <span class="route-kicker">04 / Ketentuan</span>
-        <strong>Ketentuan &amp; Batasan Risiko</strong>
-        <span>Pahami batasan risiko dan transparansi operasional.</span>
-      </a>
-    </nav>
+    <main class="ac-pub-dialog" role="main" aria-labelledby="notFoundTitle">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
+        <span class="ac-pub-mark" aria-hidden="true"><i data-ac-icon="logo" data-size="16"></i></span>
+        <strong style="font-size:15px;color:var(--ac-ink)">Auto Cuan</strong>
+        <span class="ac-pub-chip ac-pub-chip-neg" style="margin-left:auto">404 · RUTE TIDAK DITEMUKAN</span>
+      </div>
 
-    <div class="note">
-      <span class="dot" aria-hidden="true"></span>
-      <span>Tidak ada data portofolio atau transaksi yang diubah karena halaman ini tidak ditemukan. Auto-Cuan juga tidak mengeksekusi order dari halaman error.</span>
-    </div>
-  </main>
-</div>
+      <h1 id="notFoundTitle" style="margin:0 0 8px;font-size:26px;letter-spacing:-0.025em;color:var(--ac-ink)">Halaman ini tidak ada di radar</h1>
+      <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:var(--ac-ink-2)">Alamat yang Anda buka tidak tersedia atau sudah dipindahkan. Pilih salah satu jalur berikut untuk kembali ke workspace atau halaman informasi resmi Auto Cuan.</p>
+
+      <nav class="ac-pub-grid-2" aria-label="Jalur pemulihan">
+        <a class="ac-pub-subcard" href="/app#dashboard" style="text-decoration:none">
+          <div class="eyebrow">01 · Workspace</div>
+          <h3>Buka Dashboard</h3>
+          <p>Masuk kembali ke ringkasan kondisi pasar dan screener utama.</p>
+        </a>
+        <a class="ac-pub-subcard" href="/" style="text-decoration:none">
+          <div class="eyebrow">02 · Halaman Awal</div>
+          <h3>Halaman Utama Auto Cuan</h3>
+          <p>Mulai lagi dari halaman awal untuk melihat meja riset dan kalkulator lot BEI.</p>
+        </a>
+        <a class="ac-pub-subcard" href="/trust.html" style="text-decoration:none">
+          <div class="eyebrow">03 · Keamanan</div>
+          <h3>Buka Trust Center</h3>
+          <p>Lihat batas operasional, freshness data, dan kontrol keamanan.</p>
+        </a>
+        <a class="ac-pub-subcard" href="/ketentuan.html" style="text-decoration:none">
+          <div class="eyebrow">04 · Ketentuan</div>
+          <h3>Ketentuan &amp; Risiko</h3>
+          <p>Pahami ketentuan layanan serta batasan risiko saham BEI.</p>
+        </a>
+      </nav>
+
+      <div class="ac-pub-callout ac-pub-callout-brand" style="margin-top:18px">
+        Tidak ada data portofolio atau catatan transaksi yang berubah karena halaman ini tidak ditemukan.
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/icons.js"></script>
+  <script src="/js/public-pages.js" defer></script>
 </body>
 </html>

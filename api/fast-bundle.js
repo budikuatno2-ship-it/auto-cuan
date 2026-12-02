@@ -11,6 +11,9 @@ function normList(v) {
 
 module.exports = async function handler(req, res) {
   try {
+    const { enforceHttpAuth } = require('../lib/admin-session');
+    const auth = await enforceHttpAuth(req, res, { requireAdmin: false });
+    if (!auth) return;
     const q = (req && req.query) || {};
     let tickers = normList(q.tickers || q.ticker);
     if (!tickers.length) tickers = ['BBCA'];

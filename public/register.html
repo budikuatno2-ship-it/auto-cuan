@@ -1,83 +1,72 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Pendaftaran Akses Bot — Auto-Cuan</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: radial-gradient(1200px 600px at 50% -10%, #12203f 0%, #0b1120 55%, #070b16 100%);
-      color: #e2e8f0; padding: 24px;
-    }
-    .card {
-      width: 100%; max-width: 440px; background: rgba(20,28,48,.85);
-      border: 1px solid rgba(120,150,220,.25); border-radius: 18px; padding: 28px 24px 24px;
-      box-shadow: 0 24px 60px rgba(0,0,0,.45);
-    }
-    h1 { font-size: 20px; margin: 0 0 6px; }
-    p.lede { color: #94a3b8; font-size: 14px; margin: 0 0 20px; line-height: 1.5; }
-    label { display: block; font-size: 13px; color: #cbd5e1; margin: 14px 0 6px; }
-    input {
-      width: 100%; padding: 12px 14px; border-radius: 10px; font-size: 15px;
-      background: #0b1220; color: #e2e8f0; border: 1px solid #2b3a5c; outline: none;
-    }
-    input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.25); }
-    button {
-      width: 100%; margin-top: 22px; padding: 13px 16px; border: none; border-radius: 10px;
-      font-size: 15px; font-weight: 600; cursor: pointer; color: #06111f;
-      background: linear-gradient(135deg, #6ee7b7, #38bdf8);
-    }
-    button[disabled] { opacity: .6; cursor: default; }
-    .msg { margin-top: 16px; font-size: 14px; line-height: 1.5; display: none; }
-    .msg.error { display: block; color: #fca5a5; }
-    .msg.ok { display: block; color: #86efac; }
-    .hide { display: none !important; }
-    .hint { margin: 6px 0 0; color: #94a3b8; font-size: 12px; }
-    @media (max-width: 480px) {
-      body { padding: 12px; align-items: flex-start; }
-      .card { padding: 22px 16px; border-radius: 14px; }
-      h1 { font-size: 22px; }
-      input, button { font-size: 16px; }
-    }
-  </style>
-<link rel="stylesheet" href="/viewport.css?v=20260929-v1">
-<script src="/viewport-runtime.js?v=20260929-v1" defer></script>
+  <title>Auto Cuan: Pendaftaran Akses Bot</title>
+  <link rel="stylesheet" href="/fonts/ac-fonts.css">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/motion.css">
+  <link rel="stylesheet" href="/css/public-pages.css">
+  <script src="/theme-boot.js"></script>
 </head>
-<body>
-  <main class="card">
-    <h1>Pendaftaran Akses Bot</h1>
-    <p class="lede" id="lede">
-      Lengkapi data berikut. Setelah dikirim, admin akan meninjau akun Anda
-      dan mengaktifkan akses beserta panduan kunci AI (BYOK).
-    </p>
-    <form id="reg-form" novalidate>
-      <label for="name">Nama Lengkap</label>
-      <input id="name" name="name" type="text" autocomplete="name" maxlength="80" required>
-      <label for="email">Email Gmail</label>
-      <input id="email" name="email" type="email" inputmode="email" autocomplete="email"
-             placeholder="nama@gmail.com" maxlength="100" required>
-      <label for="password">Password Baru</label>
-      <input id="password" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
-      <p class="hint">Minimal 6 karakter.</p>
-      <label for="password-confirm">Konfirmasi Password</label>
-      <input id="password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
-      <button id="submit" type="submit">Kirim Pendaftaran</button>
-    </form>
-    <p class="msg" id="msg" role="status" aria-live="polite"></p>
-  </main>
+<body class="ac-pub-body">
+  <div class="ac-pub-batik-rule" aria-hidden="true"></div>
+  <div class="ac-pub-stage">
+    <div style="position:absolute;top:16px;left:16px;z-index:10">
+      <a class="ac-pub-btn ac-pub-back-btn" href="/">
+        <i data-ac-icon="arrow-left" data-size="15"></i>
+        <span>Kembali ke Beranda</span>
+      </a>
+    </div>
+    <div style="position:absolute;top:16px;right:16px;z-index:10;display:flex;gap:8px;align-items:center">
+      <button class="ac-pub-btn ac-pub-btn-icon" id="themeToggleBtn" type="button" aria-label="Ganti ke tema gelap"></button>
+    </div>
+
+    <main class="ac-pub-dialog" style="max-width:480px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+        <span class="ac-pub-mark" aria-hidden="true"><i data-ac-icon="logo" data-size="16"></i></span>
+        <strong style="font-size:15px;color:var(--ac-ink)">Auto Cuan</strong>
+        <span class="ac-pub-chip" style="margin-left:auto">Verifikasi Bot</span>
+      </div>
+
+      <h1 style="margin:0 0 8px;font-size:22px;letter-spacing:-0.02em;color:var(--ac-ink)">Pendaftaran Akses Bot</h1>
+      <p id="lede" style="margin:0 0 18px;font-size:14px;color:var(--ac-ink-2);line-height:1.55">
+        Lengkapi data berikut. Setelah dikirim, admin akan meninjau akun Anda dan mengaktifkan akses beserta panduan kunci AI pribadi.
+      </p>
+
+      <form id="reg-form" novalidate>
+        <div class="ac-pub-field" style="margin-top:0">
+          <label for="name">Nama Lengkap</label>
+          <input id="name" name="name" type="text" autocomplete="name" maxlength="80" required>
+        </div>
+        <div class="ac-pub-field">
+          <label for="email">Email Gmail</label>
+          <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="nama@gmail.com" maxlength="100" required>
+        </div>
+        <div class="ac-pub-field">
+          <label for="password">Password Baru</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+          <p class="ac-pub-hint">Minimal 6 karakter.</p>
+        </div>
+        <div class="ac-pub-field">
+          <label for="password-confirm">Konfirmasi Password</label>
+          <input id="password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+        </div>
+        <button id="submit" type="submit" class="ac-pub-btn ac-pub-btn-primary" style="width:100%;margin-top:20px;min-height:44px">Kirim Pendaftaran</button>
+      </form>
+
+      <p class="ac-pub-msg" id="msg" role="status" aria-live="polite"></p>
+    </main>
+  </div>
+
+  <script src="/js/icons.js"></script>
+  <script src="/js/public-pages.js" defer></script>
   <script>
     (function () {
       'use strict';
       var params = new URLSearchParams(window.location.search);
-      // `token` = a one-time registration token minted by the verification bot.
-      // `user_id` = the Telegram id the form must bind to (deep-link entry from
-      // the group). Either one is enough: when only user_id is present the form
-      // asks the server to mint a token for that id first.
       var token = (params.get('token') || '').trim();
       var userId = (params.get('user_id') || '').trim();
       var form = document.getElementById('reg-form');
@@ -95,7 +84,7 @@
 
       function show(text, kind) {
         msg.textContent = text;
-        msg.className = 'msg ' + kind;
+        msg.className = 'ac-pub-msg ' + kind;
       }
 
       if (!token && !userId) {
@@ -105,9 +94,6 @@
         return;
       }
 
-      // Deep-link entry (user_id only): exchange it for a one-time token. The
-      // server verifies the Telegram id exists and refuses an unknown id, so a
-      // hand-crafted user_id cannot register an arbitrary account.
       if (!token && userId) {
         submit.disabled = true;
         show('Menyiapkan formulir...', 'ok');
@@ -122,7 +108,7 @@
           submit.disabled = false;
           if (res.ok && res.data && res.data.token) {
             token = String(res.data.token);
-            msg.className = 'msg';
+            msg.className = 'ac-pub-msg';
             return;
           }
           form.classList.add('hide');

@@ -1,47 +1,68 @@
-Auto-Cuan V7 — Third-Party Upstream Attribution Notice
-====================================================
+Auto Cuan - Third-Party Software and Attribution Notice
+========================================================
 
-Auto-Cuan V7 ("Financial Intelligence Workstation") incorporates or bundles the following open-source libraries and UX patterns in compliance with their respective licenses.
+Auto Cuan incorporates or bundles the following open-source libraries, fonts,
+and selective UX pattern inspirations in compliance with their respective licenses.
+Auto Cuan strictly excludes pinets and @luxalgo/vela-pinets (AGPL-3.0).
 
-1. TradingView Lightweight Charts v5.3.0 (Apache License 2.0)
+1. TradingView Lightweight Charts v5.x (Apache License 2.0)
    Upstream: https://github.com/tradingview/lightweight-charts
    Product Attribution: "Powered by Lightweight Charts(TM) by TradingView (https://www.tradingview.com/lightweight-charts/)"
+   Bundled assets:
+   - public/vendor/lightweight-charts.standalone.production.js
+   - public/vendor/lightweight-charts-v5.min.js
 
-2. Apache ECharts (Apache License 2.0)
-   Upstream: https://echarts.apache.org / https://github.com/apache/echarts
-   Copyright: The Apache Software Foundation
+2. Apache ECharts 6.x Custom Bundle (Apache License 2.0)
+   Upstream: https://github.com/apache/echarts
+   Bundled asset: public/vendor/echarts-custom.min.js
 
-3. Style Dictionary (Apache License 2.0 — build-time token pipeline)
-   Upstream: https://github.com/style-dictionary/style-dictionary
+3. TanStack Virtual & Tabulator (MIT License)
+   Upstreams: https://github.com/TanStack/virtual , https://github.com/olifolkerd/tabulator
+   Bundled assets:
+   - public/vendor/tanstack-virtual.min.js
+   - public/vendor/tabulator.min.js
+   - public/vendor/tabulator.min.css
 
-4. trawangan UX Patterns (Apache License 2.0)
+4. @floating-ui/core v1.8.0 and @floating-ui/dom v1.8.0 (MIT License)
+   Upstream: https://github.com/floating-ui/floating-ui
+   Bundled assets:
+   - public/vendor/floating-ui.core.umd.min.js
+   - public/vendor/floating-ui.dom.umd.min.js
+
+5. focus-trap v8.2.6 and tabbable v6.5.2 (MIT License)
+   Upstream: https://github.com/focus-trap/focus-trap
+   Upstream: https://github.com/focus-trap/tabbable
+   Bundled assets:
+   - public/vendor/focus-trap.umd.min.js
+   - public/vendor/tabbable.umd.min.js
+
+6. Motion (motion/mini) v14.14.0 (MIT License)
+   Upstream: https://github.com/motiondivision/motion
+   Bundled asset: public/vendor/motion-mini.min.js
+
+7. NumberFlow v0.6.2 (MIT License)
+   Upstream: https://github.com/barvian/number-flow
+   Bundled asset directory: public/vendor/number-flow-0.6.2/
+
+8. jsPDF and jsPDF-AutoTable (MIT License)
+   Bundled assets:
+   - public/vendor/jspdf.umd.min.js
+   - public/vendor/jspdf.plugin.autotable.min.js
+
+9. Plus Jakarta Sans and Geist Mono Fonts (SIL Open Font License 1.1)
+   Upstream: Fontsource WOFF2 subsets
+   License files:
+   - public/fonts/OFL-plus-jakarta-sans.txt
+   - public/fonts/OFL-geist-mono.txt
+
+10. trawangan UX Pattern Attribution (Apache License 2.0, Section 4(d))
    Upstream: https://github.com/KaleksananBarqi/trawangan
    Created by Kaleksanan Barqi Aji Massani
    Mandatory NOTICE Part I:
    "Based on trawangan (https://github.com/KaleksananBarqi/trawangan), Created by Kaleksanan Barqi Aji Massani"
-   Ported selective UX patterns in public/chart-drawing-tools.js:
-   - chartPriceScaleInputGuard (isOutsideDataArea)
-   - priceSnapService (OHLC wick magnet, adapted strictly to IDX/BEI tick fractions)
-   - gestureDrawingRecognizer (shape recognition + scribble-to-erase)
-   (Auto-Cuan V7 strictly excludes pinets / @luxalgo/vela-pinets AGPL-3.0 components.)
+   (Chart ergonomics reference patterns adapted strictly to IDX/BEI tick fractions;
+   zero pinets or AGPL-3.0 code included.)
 
-5. Motion (motion/mini) — MIT License
-   Upstream: https://github.com/motiondivision/motion
-
-6. Floating UI (@floating-ui/dom) — MIT License
-   Upstream: https://github.com/floating-ui/floating-ui
-
-7. focus-trap — MIT License
-   Upstream: https://github.com/focus-trap/focus-trap
-
-8. NumberFlow (self-hosted vendor runtime) — MIT License
-   Upstream: https://github.com/barvian/number-flow
-
-9. @tanstack/virtual-core v3.19.13 — MIT License
-   Upstream: https://github.com/TanStack/virtual
-
-10. Cytoscape.js v3.35.0 — MIT License
-    Upstream: https://github.com/cytoscape/cytoscape.js
-
-11. Apache ECharts v6.1.0 (custom tree-shaken bundle) — Apache License 2.0
-    Upstream: https://echarts.apache.org / https://github.com/apache/echarts
+11. Cytoscape.js (MIT License)
+   Upstream: https://github.com/cytoscape/cytoscape.js
+   Bundled asset: public/vendor/cytoscape.min.js

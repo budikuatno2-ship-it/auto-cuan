@@ -73,6 +73,13 @@ async function handleSecurityStatus(req, res) {
     guard403(req, res, 'security_status_' + (auth.status || 403));
     return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
   }
+  if (typeof sess.requireActiveAdminLegacy === 'function') {
+    const active = await sess.requireActiveAdminLegacy(req);
+    if (!active.ok) {
+      guard403(req, res, 'security_status_active_' + (active.status || 403));
+      return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
+    }
+  }
   try {
     const svc = getConsoleService();
     const security = svc ? svc.getSecurityStatus(ROOT) : { ok: true, status: 'AMAN', incidents: [], blockedIps: [] };
@@ -99,6 +106,13 @@ async function handleBlockIp(req, res) {
   if (!auth.ok) {
     guard403(req, res, 'block_ip_' + (auth.status || 403));
     return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+  }
+  if (typeof sess.requireActiveAdminLegacy === 'function') {
+    const active = await sess.requireActiveAdminLegacy(req);
+    if (!active.ok) {
+      guard403(req, res, 'block_ip_active_' + (active.status || 403));
+      return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
+    }
   }
   const body = await readJsonBody(req);
   const ip = String((body && body.ip) || '').trim();
@@ -127,6 +141,13 @@ async function handleUnblockIp(req, res) {
   if (!auth.ok) {
     guard403(req, res, 'unblock_ip_' + (auth.status || 403));
     return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+  }
+  if (typeof sess.requireActiveAdminLegacy === 'function') {
+    const active = await sess.requireActiveAdminLegacy(req);
+    if (!active.ok) {
+      guard403(req, res, 'unblock_ip_active_' + (active.status || 403));
+      return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
+    }
   }
   const body = await readJsonBody(req);
   const ip = String((body && body.ip) || '').trim();
@@ -161,6 +182,13 @@ async function handleSecurityAudit(req, res) {
   if (!auth.ok) {
     guard403(req, res, 'security_audit_' + (auth.status || 403));
     return json(res, auth.status || 403, { success: false, error: auth.error || 'Akses admin ditolak.' });
+  }
+  if (typeof sess.requireActiveAdminLegacy === 'function') {
+    const active = await sess.requireActiveAdminLegacy(req);
+    if (!active.ok) {
+      guard403(req, res, 'security_audit_active_' + (active.status || 403));
+      return json(res, active.status || 403, { success: false, error: active.error || 'Akses admin ditolak.' });
+    }
   }
   try {
     const method = String(req.method || 'GET').toUpperCase();

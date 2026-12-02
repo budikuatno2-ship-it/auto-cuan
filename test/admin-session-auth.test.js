@@ -215,8 +215,8 @@ function adminReq(cookie, body, headerOverrides) {
 // 6. Valid signed admin session is accepted
 test('valid signed admin session is accepted by admin-users', async () => {
   await withEnv({}, async () => {
-    const token = S.createSessionToken({ userId: 'uadmin', username: 'budi', isAdmin: true, deviceId: 'd' });
-    const handler = requireApiWithSupabaseStub('../api/admin-users', supabaseWithUser(null));
+    const token = S.createSessionToken({ userId: budiUser.id, username: 'budi', isAdmin: true, deviceId: 'd' });
+    const handler = requireApiWithSupabaseStub('../api/admin-users', supabaseWithUser(budiUser));
     const res = makeRes();
     await handler(adminReq('ac_sess=' + token, { action: 'list' }), res);
     assert.equal(res.statusCode, 200);
