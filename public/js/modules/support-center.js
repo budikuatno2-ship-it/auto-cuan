@@ -413,7 +413,22 @@
       '</div>' +
       '<section class="ac-panel" style="margin-top:14px;"><div class="ac-panel-head"><h2>Antrean Bantuan Publik (PUB-*) (' + pubList.length + ')</h2></div>' +
         (pubList.length
-          ? pubList.map((p) => '<div style="padding:8px;border:1px solid var(--ac-border-hairline);border-radius:var(--r-sm);margin-bottom:6px;"><strong>' + esc(p.refId) + ' · ' + esc(p.email) + '</strong> (' + esc(p.status) + ')<div>' + esc(p.message) + '</div></div>').join('')
+          ? pubList.map((p) =>
+              '<div style="padding:10px;border:1px solid var(--ac-border-hairline);border-radius:var(--r-sm);margin-bottom:8px;">' +
+                '<div><strong>' + esc(p.refId) + ' · ' + esc(p.email) + '</strong> <span class="ac-pill ac-pill-info">' + esc(p.status) + '</span></div>' +
+                '<div style="margin:4px 0;">' + esc(p.message) + '</div>' +
+                (Array.isArray(p.replies) && p.replies.length
+                  ? p.replies.map((rp) => '<div style="margin-top:4px;padding:4px 8px;background:var(--ac-bg);border-radius:4px;font-size:0.8rem;"><strong>' + esc(rp.author || 'Admin') + ':</strong> ' + esc(rp.body) + '</div>').join('')
+                  : '') +
+                '<form data-pub-reply-form="' + esc(p.refId) + '" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' +
+                  '<input class="ac-input" data-pub-reply-inp="' + esc(p.refId) + '" placeholder="Balas pertanyaan publik ini..." style="flex:1;min-width:180px;">' +
+                  '<select class="ac-input" data-pub-reply-status="' + esc(p.refId) + '" style="width:auto;">' +
+                    ['Baru', 'Diproses', 'Selesai'].map((st) => '<option value="' + st + '"' + (p.status === st ? ' selected' : '') + '>' + st + '</option>').join('') +
+                  '</select>' +
+                  '<button type="submit" class="ac-btn ac-btn-primary ac-btn-sm">Balas</button>' +
+                '</form>' +
+              '</div>'
+            ).join('')
           : '<p>Belum ada pertanyaan publik masuk.</p>') +
       '</section>';
 
@@ -446,6 +461,18 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ eventId: b.getAttribute('data-tg-retry') })
+      });
+      renderAdminSupportInbox(container, state);
+    }));
+    container.querySelectorAll('[data-pub-reply-form]').forEach((f) => f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const refId = f.getAttribute('data-pub-reply-form');
+      const replyBody = f.querySelector('[data-pub-reply-inp]')?.value || '';
+      const status = f.querySelector('[data-pub-reply-status]')?.value || 'Diproses';
+      await fetch('/api/workspace/admin-support/public-inquiries/' + encodeURIComponent(refId) + '/reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ replyBody, status })
       });
       renderAdminSupportInbox(container, state);
     }));

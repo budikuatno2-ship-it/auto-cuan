@@ -49,10 +49,18 @@
   const PASSWORD_PEPPER = '_autocuan_salt_2024';
 
   // Must match V6.5 client prehash contract so existing accounts in app_users verify cleanly.
-  async function hashPassword(raw) {
-    const bytes = new TextEncoder().encode(String(raw || '') + PASSWORD_PEPPER);
+  async function sha256HexWithSuffix(raw, suffix) {
+    const bytes = new TextEncoder().encode(String(raw || '') + String(suffix || ''));
     const buf = await window.crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function hashPassword(raw) {
+    return sha256HexWithSuffix(raw, PASSWORD_PEPPER);
+  }
+
+  async function rawSha256Hex(raw) {
+    return sha256HexWithSuffix(raw, '');
   }
 
   async function optionalRecaptchaToken(action) {
@@ -581,8 +589,9 @@
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 10000);
       try {
-        const [passwordHash, recaptchaToken] = await Promise.all([
+        const [passwordHash, fallbackPasswordHash, recaptchaToken] = await Promise.all([
           hashPassword(password),
+          rawSha256Hex(password),
           optionalRecaptchaToken('login')
         ]);
         const res = await fetch('/api/login-user', {
@@ -592,6 +601,7 @@
           body: JSON.stringify({
             username: identifier,
             passwordHash,
+            fallbackPasswordHash,
             deviceId: getOrCreateDeviceId(),
             userAgent: navigator.userAgent,
             recaptchaToken
@@ -801,13 +811,17 @@
   });
 
   // Reset Password Step 1: request-password-reset via Telegram
+  const resetConfirmPanel = document.getElementById('resetRequestConfirmPanel');
+  const resetBotLinkEl = document.getElementById('resetTgBotLink');
   if (resetReqForm) {
     resetReqForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       clearAlert();
-      const username = (document.getElementById('resetUsername')?.value || '').trim().toLowerCase();
-      if (!USERNAME_RE.test(username)) {
-        return showAlert('error', 'Masukkan username akun terdaftar yang valid (2-30 karakter).');
+      if (resetConfirmPanel) resetConfirmPanel.hidden = true;
+      const identifier = (document.getElementById('resetUsername')?.value || '').trim().toLowerCase();
+      const validIdent = USERNAME_RE.test(identifier) || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(identifier);
+      if (!validIdent || identifier.length > 100) {
+        return showAlert('error', 'Masukkan email Gmail atau username akun terdaftar yang valid.');
       }
       const reqBtn = document.getElementById('resetRequestBtn');
       setButtonLoading(reqBtn, true);
@@ -818,13 +832,17 @@
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'request-password-reset', username }),
+          body: JSON.stringify({ action: 'request-password-reset', username: identifier }),
           signal: ctrl.signal
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.success === false) {
           showAlert('error', data.error || 'Permintaan pemulihan password sementara belum tersedia.');
           return;
+        }
+        if (resetBotLinkEl && data.telegram_bot_url) resetBotLinkEl.href = data.telegram_bot_url;
+        if (resetConfirmPanel) {
+          withSmoothStageHeight(() => { resetConfirmPanel.hidden = false; });
         }
         showAlert('ok', data.message || 'Jika akun terhubung ke Telegram, permintaan konfirmasi telah dikirim ke bot verifikasi.');
       } catch (e) {

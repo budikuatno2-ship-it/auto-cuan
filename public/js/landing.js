@@ -4,6 +4,15 @@
 (function () {
   'use strict';
 
+  try {
+    var lpParams = new URLSearchParams(window.location.search || '');
+    var lpResetTok = (lpParams.get('reset_token') || '').trim();
+    if (/^[A-Za-z0-9_-]{1,128}$/.test(lpResetTok)) {
+      window.location.replace('/reset-password?reset_token=' + encodeURIComponent(lpResetTok));
+      return;
+    }
+  } catch (_) {}
+
   var nfInt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
   var nfDec = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   var htmlEl = document.documentElement;
@@ -118,7 +127,8 @@
   }
 
   function syncSvgAnimations() {
-    var pause = isMotionReduced() || document.hidden || (heroSectionEl && !heroSectionEl.classList.contains('is-inview'));
+    if (!heroSectionEl) return;
+    var pause = isMotionReduced() || document.hidden || !heroSectionEl.classList.contains('is-inview');
     if (heroAmbientSvg && typeof heroAmbientSvg.pauseAnimations === 'function') {
       try {
         if (pause) heroAmbientSvg.pauseAnimations();
@@ -154,7 +164,8 @@
       motionBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
       motionBtn.setAttribute('aria-label', paused ? 'Lanjutkan animasi dekoratif' : 'Jeda animasi dekoratif');
     }
-    syncSvgAnimations();
+    resizeAmbientCanvas();
+  syncSvgAnimations();
   }
   try { applyMotionPaused(localStorage.getItem('ac_motion_paused') === '1'); } catch (_) {}
   if (motionBtn) {
@@ -205,7 +216,8 @@
 
   document.addEventListener('visibilitychange', function () {
     htmlEl.classList.toggle('ac-tab-hidden', document.hidden);
-    syncSvgAnimations();
+    resizeAmbientCanvas();
+  syncSvgAnimations();
   });
 
   // Scroll Progress, Multi-Layer Parallax, Observatory Spine, and Desktop Fine-Pointer Perspective
@@ -309,6 +321,9 @@
     });
   }
 
+  if (heroSectionEl && !heroSectionEl.classList.contains('is-inview')) {
+    heroSectionEl.classList.add('is-inview');
+  }
   if (window.IntersectionObserver) {
     var ambientIo = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
@@ -319,6 +334,7 @@
     if (heroSectionEl) ambientIo.observe(heroSectionEl);
     if (showcaseSectionEl) ambientIo.observe(showcaseSectionEl);
   }
+  resizeAmbientCanvas();
   syncSvgAnimations();
 
   var revealEls = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
