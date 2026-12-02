@@ -1,7 +1,7 @@
 # DESIGN.md: Auto Cuan Phase 6 Ultimate Experience Specification
 
 > **Status Dokumen:** Phase 6 Implementation Reference (Lanjutan dari [`DESIGN_ARCHIVE_FASE5.md`](file:///D:/AUTO_CUAN_V7_PLANNING/FASE_6_ULTIMATE_EXPERIENCE/DESIGN_ARCHIVE_FASE5.md), SHA-256 arsip `64f7a33b4c242866c83ce5fcab1efcc2c38af02b1942b17ba23195cd36975522`).
-> **Warisan Keputusan:** Mempertahankan seluruh **318 keputusan kanonik (`DS-BRAND-001..DS-3RE-024`)** dari spesifikasi `Consolidated 3R-E Final Correction` ([`DESIGN_ARCHIVE_FASE5.md`](file:///D:/AUTO_CUAN_V7_PLANNING/FASE_6_ULTIMATE_EXPERIENCE/DESIGN_ARCHIVE_FASE5.md)), menambahkan **24 keputusan pembaruan Fase 6 (`DS-P6-001`..`DS-P6-024`)**, **7 keputusan Final Refinement (`DS-P6-025`..`DS-P6-031`)**, dan **7 keputusan Signature Motion & Acceptance (`DS-P6-032`..`DS-P6-038`)** (Total: `356` keputusan kanonik).
+> **Warisan Keputusan:** Mempertahankan seluruh **318 keputusan kanonik (`DS-BRAND-001..DS-3RE-024`)** dari spesifikasi `Consolidated 3R-E Final Correction` ([`DESIGN_ARCHIVE_FASE5.md`](file:///D:/AUTO_CUAN_V7_PLANNING/FASE_6_ULTIMATE_EXPERIENCE/DESIGN_ARCHIVE_FASE5.md)), menambahkan **24 keputusan pembaruan Fase 6 (`DS-P6-001`..`DS-P6-024`)**, **7 keputusan Final Refinement (`DS-P6-025`..`DS-P6-031`)**, **7 keputusan Signature Motion & Acceptance (`DS-P6-032`..`DS-P6-038`)**, dan **9 keputusan Landing Creative Edition (`DS-P6-039`..`DS-P6-047`)** (Total: `365` keputusan kanonik).
 > **Brand Publik:** Eksklusif **`Auto Cuan`** (tanpa tanda hubung `Auto-Cuan`, tanpa embel-embel `V7`).
 > **Anti-Slop Design Read:** `Reading this as: institutional-grade Indonesian equity intelligence platform & interactive workstation for active BEI traders, in Signature Batik Tulis Living Broadsheet style, calibrated per surface (Landing E3/R3/M3, Public/Auth E2/R2/M2, Workspace E2/R1/M2, Chart Canvas E2/R1/M1).`
 
@@ -125,3 +125,19 @@
 | **Workspace Route & Interruption Policy** | `ACMotion.onRouteEnter()` + `observeWorkspaceInteractions()` memakai transisi GPU-composited (`opacity`, `transform: translate3d`); pembaruan berulang mengganti state kelas secara idempoten (tanpa penumpukan animasi) dan membebaskan listener ketika sub-view berganti. |
 | **Hierarchy & Static Boundaries** | Permukaan tinggi (Hero/Auth tabs/Modals/Drawers/Sub-tabs) beranimasi terarah; `<canvas>` Chart Workstation, baris tabel padat (`tr`), dan angka keuangan langsung dilarang beranimasi acak (`animation: none` pada plot). |
 | **Reduced-Motion & CPU/Memory Budget** | `@media (prefers-reduced-motion: reduce)` dan toggle pause menonaktifkan seluruh keyframe/transisi dekoratif sekaligus menampakkan `stroke-dashoffset: 0` & `opacity: 1`; `IntersectionObserver` + `document.hidden` menghentikan animasi di luar layar; zero idle `rAF` loop saat diam. |
+
+---
+
+## 8. Landing Creative Edition: Living Batik Observatory & Cinematic Cockpit (`DS-P6-039`..`DS-P6-047`)
+
+| ID | Area | Keputusan Terbarukan Landing |
+|---|---|---|
+| `DS-P6-039` | Cinematic Two-Tier 3-Layer Hero Stage | Menggantikan Hero 2-kolom datar dengan tajuk Editorial Masked Typography (`clip-path` + SVG Kawung Seal) yang memayungi **3 lapis kokpit nyata interaktif secara bersamaan** (Center Chart Canvas SVG + Left Screener 3 Horizon Satellite + Right Sector & Lot Satellite). |
+| `DS-P6-040` | Sticky 5-Chapter Product Observatory | Menambahkan seksi *scrollytelling* menempel (desktop >= 960px) & deck ber-tab (mobile <= 959px) guna mengenalkan 14 kapabilitas Auto Cuan (`Screener Top 20->Top 5`, `Chart 6 TF & 32 Indikator`, `Bandarmologi D=ALL-Foreign & KSEI`, `Financial TTM & Strategy Lab kausal`, `Kalkulator Lot & Si Mata`) dengan visual diagram SVG dinamis + label jujur status feed. |
+| `DS-P6-041` | Interactive 8-Pillar Batik SVG Compass | Menggantikan kisi kotak 4x2 seragam (`antislop R-14`) menjadi kompas oktagon SVG Batik Tulis yang memutar jarum & menyorot indeks 8 pilar secara interaktif. |
+| `DS-P6-042` | Desktop Pointer Perspective Depth | Lapisan Stage Hero merespons pointer secara halus (`<= 2.5 deg` rotate + `translate3d` GPU-composited) hanya pada perangkat fine-pointer tanpa mengaburkan teks CTA (`R-25`), berhenti otomatis saat touch, scroll keluar viewport, atau `ac-motion-paused`. |
+| `DS-P6-043` | Kinetic Capability Ribbon | Pita kapabilitas horizontal beranimasi pelan sebagai pemisah ritme antar-seksi, terhenti otomatis saat `hover`/`focus-within`/`ac-motion-paused`/`prefers-reduced-motion`, tanpa angka atau testimoni rekaan. |
+| `DS-P6-044` | Asymmetric Verification Launchpad | Menggantikan pola "3 kartu langkah seragam" (`antislop R-05`) dengan gerbang ajakan terstruktur: pratinjau Telegram OTP dua gerbang + panel ajakan konversi kontras tinggi menuju `/daftar` & `/masuk`. |
+| `DS-P6-045` | Calculator R:R Proportion Strip | Memperkaya `#lpCalcOutputCard` dengan bilah visual proporsi Risiko (SL) vs Imbal Hasil (TP1) pasca-biaya & tick BEI yang berubah seketika selaras `ACSizing`. |
+| `DS-P6-046` | Dual-Theme Cinematic Calibration | Menyetel palet Stage *Limestone/Obsidian + Forest Jade + Burnished Gold* (`DS-BRAND-001`) supaya kontras AA (`>= 4.5:1`) terjaga pada light dan dark mode. |
+| `DS-P6-047` | Bundle Motion-Mini WAAPI (`8.6 KB`) | Mengaktifkan `/vendor/motion-mini.min.js` (MIT lokal teraudit) bersama WAAPI & CSS Keyframes pada Landing dengan nol CDN eksternal. |
