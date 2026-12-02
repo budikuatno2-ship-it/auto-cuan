@@ -980,12 +980,8 @@ const server = http.createServer(async (req, res) => {
       pathname = '/api/whats-new';
     }
 
-    // Alias: /api/bandarmologi -> sector-hot?action=bandarmologi
-    if (endpointName === 'bandarmologi') {
-      parsedUrl.searchParams.set('action', 'bandarmologi');
-      endpointName = 'sector-hot';
-      pathname = '/api/sector-hot';
-    }
+    // /api/bandarmologi serves api/bandarmologi.js directly (enforceHttpAuth gated).
+    // Legacy client compatibility for /api/sector-hot?action=bandarmologi lives in api/sector-hot.js.
 
     // /api/track-record served directly
 

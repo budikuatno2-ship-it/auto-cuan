@@ -177,6 +177,9 @@ test('R6F-05: Direct API endpoints (/api/pattern-radar, /api/bandarmologi, /api/
       assert.equal(rg.statusCode, 401, `${rel} must block guest with 401`);
     }
 
+    const ldsSrc = fs.readFileSync(path.join(REPO, 'tools', 'local-dev-server.js'), 'utf8');
+    assert.ok(!/if\s*\(\s*endpointName\s*===\s*'bandarmologi'\s*\)/.test(ldsSrc), 'local-dev-server must not bypass api/bandarmologi.js auth gate');
+
     const rAdm = mockRes();
     await pr({ headers: { cookie: `${adminSession.SESSION_COOKIE_NAME}=${admTok}` }, url: '/api/pattern-radar' }, rAdm);
     assert.equal(rAdm.statusCode, 200);
