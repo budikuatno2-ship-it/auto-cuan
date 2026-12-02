@@ -7,6 +7,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { resolveScreenerViewer, setPrivateNoStoreHeaders } = require('../lib/screener-auth');
 
 function readJson(p) {
   try {
@@ -208,49 +209,101 @@ function buildThreeHorizonLanding(threeDoc, top5Doc, eodCandleDate) {
   };
 }
 
-let _cachedLandingPayload = null;
-let _cachedLandingAt = 0;
-let _cachedLandingSig = null;
+function sanitizeLandingForPublic(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return snapshot;
+  const cleanSectors = Array.isArray(snapshot.sectors)
+    ? snapshot.sectors.map((s) => ({
+        name: s.name,
+        key: s.key,
+        change_pct: s.change_pct,
+        leader: null
+      }))
+    : [];
+
+  let cleanHorizons = undefined;
+  let totalUniverse = num(snapshot.universe_count) || null;
+  if (snapshot.horizons && typeof snapshot.horizons === 'object') {
+    cleanHorizons = {};
+    for (const key of Object.keys(snapshot.horizons)) {
+      const h = snapshot.horizons[key] || {};
+      const uCount = num(h.universe_count);
+      if (uCount && (!totalUniverse || uCount > totalUniverse)) totalUniverse = uCount;
+      cleanHorizons[key] = {
+        key: h.key || key,
+        label: h.label || null,
+        universe_count: uCount,
+        max_holding_days: num(h.max_holding_days),
+        top5: []
+      };
+    }
+  }
+
+  return {
+    trade_date: snapshot.trade_date || null,
+    eod_candle_date: snapshot.eod_candle_date || null,
+    session_status: snapshot.session_status || null,
+    publication_status: snapshot.publication_status || null,
+    is_eod_final: Boolean(snapshot.is_eod_final),
+    is_historical_snapshot: Boolean(snapshot.is_historical_snapshot),
+    universe_count: totalUniverse,
+    public_redacted: true,
+    sectors: cleanSectors,
+    dt_signals: [],
+    top_picks: [],
+    ...(cleanHorizons ? { horizons: cleanHorizons } : {}),
+    generated_at: snapshot.generated_at || null,
+    source: snapshot.source || 'three-horizon-latest'
+  };
+}
+
+let _cachedThreeSnap = null;
+let _cachedThreeSnapAt = 0;
+let _cachedThreeSnapSig = null;
 const LANDING_CACHE_TTL_MS = 30 * 1000;
 
 module.exports = async function handler(req, res) {
   try {
     const method = String((req && req.method) || 'GET').toUpperCase();
+    setPrivateNoStoreHeaders(res);
     if (method !== 'GET' && method !== 'HEAD') {
       res.statusCode = 405;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
       return res.end(JSON.stringify({ success: false, error: 'Method tidak didukung.' }));
     }
+
+    const viewer = await resolveScreenerViewer(req);
+    const allowPrivatePicks = Boolean(viewer && viewer.ok && viewer.premium === true);
 
     const now = Date.now();
     const { getSnapshotVersionSig } = require('../lib/snapshot-mtime-guard');
     const snapSig = getSnapshotVersionSig();
-    if (_cachedLandingPayload && _cachedLandingSig === snapSig && (now - _cachedLandingAt < LANDING_CACHE_TTL_MS)) {
-      res.statusCode = 200;
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
-      return res.end(_cachedLandingPayload);
+    const root = path.resolve(__dirname, '..');
+
+    let threeSnap = null;
+    if (_cachedThreeSnap && _cachedThreeSnapSig === snapSig && (now - _cachedThreeSnapAt < LANDING_CACHE_TTL_MS)) {
+      threeSnap = _cachedThreeSnap;
+    } else {
+      const threeDoc = readJson(resolveDataFile(root, 'three-horizon-latest.json'));
+      const top5Doc = readJson(resolveDataFile(root, 'top5-radar.json'));
+      const eodCandleDate = resolveCanonicalEodDate();
+      threeSnap = buildThreeHorizonLanding(threeDoc, top5Doc, eodCandleDate);
+      if (threeSnap) {
+        _cachedThreeSnap = threeSnap;
+        _cachedThreeSnapAt = now;
+        _cachedThreeSnapSig = snapSig;
+      }
     }
 
-    const root = path.resolve(__dirname, '..');
-    const threeDoc = readJson(resolveDataFile(root, 'three-horizon-latest.json'));
-    const top5Doc = readJson(resolveDataFile(root, 'top5-radar.json'));
-    const eodCandleDate = resolveCanonicalEodDate();
-    const threeSnap = buildThreeHorizonLanding(threeDoc, top5Doc, eodCandleDate);
     if (threeSnap) {
+      const outSnapshot = allowPrivatePicks ? threeSnap : sanitizeLandingForPublic(threeSnap);
       const bodyStr = JSON.stringify({
         success: true,
-        stale: threeSnap.is_historical_snapshot,
-        updated_at: threeSnap.generated_at,
-        snapshot: threeSnap
+        stale: outSnapshot.is_historical_snapshot,
+        updated_at: outSnapshot.generated_at,
+        snapshot: outSnapshot
       });
-      _cachedLandingPayload = bodyStr;
-      _cachedLandingAt = now;
-      _cachedLandingSig = snapSig;
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
       return res.end(bodyStr);
     }
 
@@ -260,7 +313,6 @@ module.exports = async function handler(req, res) {
     if (!k || !n || !d) {
       res.statusCode = 503;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
       return res.end(JSON.stringify({ success: false, error: 'Snapshot EOD belum tersedia.' }));
     }
     const tradeDate = k.trade_date || n.trade_date || d.trade_date || null;
@@ -270,7 +322,6 @@ module.exports = async function handler(req, res) {
     if (!tradeDate || sessionOk !== true) {
       res.statusCode = 503;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
       return res.end(JSON.stringify({ success: false, error: 'Snapshot EOD belum final.' }));
     }
     const kRows = Array.isArray(k.results) ? k.results.map((r) => pickRow(r, 'Short Swing')).filter(Boolean) : [];
@@ -283,27 +334,28 @@ module.exports = async function handler(req, res) {
       last_price: r.last_price, change_pct: r.change_pct, created_at: tradeDate
     }));
     const combined = kRows.concat(nRows).filter((r) => r.score != null).sort((a, b) => b.score - a.score).slice(0, 5);
+    const fullFallbackSnap = {
+      trade_date: tradeDate,
+      session_status: 'FINAL_EOD',
+      is_eod_final: true,
+      universe_count: Math.max(num(k.universe_count) || 0, num(n.universe_count) || 0, num(d.universe_count) || 0) || null,
+      sectors: [],
+      dt_signals: dtSignals,
+      top_picks: combined,
+      konglo: { published_count: k.published_count, universe_count: k.universe_count },
+      nonkonglo: { published_count: n.published_count, universe_count: n.universe_count },
+      daytrade: { published_count: d.published_count, radar_count: dRadar.length },
+      generated_at: new Date().toISOString(),
+      source: 'eod-screener-v3f04'
+    };
     const bodyStr = JSON.stringify({
       success: true,
       stale: false,
       updated_at: k.calculated_at || k.updated_at || new Date().toISOString(),
-      snapshot: {
-        trade_date: tradeDate,
-        session_status: 'FINAL_EOD',
-        is_eod_final: true,
-        sectors: [],
-        dt_signals: dtSignals,
-        top_picks: combined,
-        konglo: { published_count: k.published_count, universe_count: k.universe_count },
-        nonkonglo: { published_count: n.published_count, universe_count: n.universe_count },
-        daytrade: { published_count: d.published_count, radar_count: dRadar.length },
-        generated_at: new Date().toISOString(),
-        source: 'eod-screener-v3f04'
-      }
+      snapshot: allowPrivatePicks ? fullFallbackSnap : sanitizeLandingForPublic(fullFallbackSnap)
     });
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
     return res.end(bodyStr);
   } catch (e) {
     res.statusCode = 500;
@@ -313,3 +365,4 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports.buildThreeHorizonLanding = buildThreeHorizonLanding;
+module.exports.sanitizeLandingForPublic = sanitizeLandingForPublic;

@@ -816,7 +816,7 @@ module.exports = async function handler(req, res) {
     // feature never received their recognition code; surface it now WITHOUT
     // issuing a session or logging them in. The AC-XXXXXX value is a public
     // recognition code, not an authentication credential.
-    if (usernameLower !== 'review' && user.is_approved === false) {
+    if (effectiveUsername !== 'review' && user.is_approved === false) {
       // v2: issue a FRESH one-time verification code (rotating/revoking any prior
       // active challenge) for this pending user. No session is issued and no
       // channel link is exposed. The raw code is returned only after the RPC
@@ -846,7 +846,7 @@ module.exports = async function handler(req, res) {
     }
 
     // === REVIEW USER: bypass device binding ===
-    if (usernameLower === 'review') {
+    if (effectiveUsername === 'review') {
       // Fire-and-forget: the login response must not wait on this timestamp write.
       void (async () => {
         try {

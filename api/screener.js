@@ -39,6 +39,7 @@ const screenerConfig = require('../lib/screener-config.js');
 const readiness = require('../lib/readiness-engine.js');
 const canonicalScreener = require('../lib/canonical-screener-source.js');
 const chartT1Policy = require('../lib/chart-t1-policy.js');
+const { resolveScreenerViewer, setPrivateNoStoreHeaders } = require('../lib/screener-auth.js');
 
 const { DATA_STATUS, pickNumber, pickText, isKnown } = contract;
 const { MIN_RR_RATIO, recalculateRiskReward } = screenerConfig;
@@ -646,6 +647,19 @@ function buildScreenerPayload() {
 
 module.exports = async function handler(req, res) {
   try {
+    setPrivateNoStoreHeaders(res);
+    const viewer = await resolveScreenerViewer(req);
+    if (!viewer.ok) {
+      const denied = { success: false, code: viewer.code || 'UNAUTHENTICATED', error: viewer.error || 'Autentikasi diperlukan untuk mengakses Screener.' };
+      if (res && typeof res.status === 'function') return res.status(viewer.status || 401).json(denied);
+      return denied;
+    }
+    if (!viewer.premium) {
+      const forbidden = { success: false, code: 'FORBIDDEN_TIER_PRO_REQUIRED', error: 'Akses Screener memerlukan akun terverifikasi dengan paket PRO, VIP, atau Admin.' };
+      if (res && typeof res.status === 'function') return res.status(403).json(forbidden);
+      return forbidden;
+    }
+
     const payload = buildScreenerPayload();
     const query = (req && req.query) || {};
     const horizonParam = String(query.horizon || '').toLowerCase().trim();
@@ -722,9 +736,7 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    if (res && typeof res.setHeader === 'function') {
-      res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=30');
-    }
+    setPrivateNoStoreHeaders(res);
     if (res && typeof res.status === 'function') {
       return res.status(200).json(responseData);
     }

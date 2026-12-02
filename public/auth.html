@@ -96,6 +96,19 @@
             </div>
             <a class="au-btn au-btn-primary" id="loginTgBotLink" href="https://t.me/AutoCuanVerificationBot" target="_blank" rel="noopener noreferrer">Buka @AutoCuanVerificationBot</a>
           </div>
+
+          <div class="au-approval-panel" id="loginDeviceApprovalPanel" hidden>
+            <strong>Konfirmasi Perangkat Baru Diperlukan (3/3 Penuh)</strong>
+            <div style="font-size:0.875rem; color:var(--ac-ink-2);">Permintaan konfirmasi telah dikirim ke Telegram admin. Ketuk tombol <strong>Izinkan</strong> pada Telegram untuk masuk otomatis di perangkat ini.</div>
+            <div class="au-code-box">
+              <span id="deviceApprovalStatusText" style="font-size:0.875rem; font-weight:700; color:var(--ac-warn);">Menunggu respon di Telegram...</span>
+              <span class="au-code-val ac-num" id="deviceApprovalCountdown" style="font-size:1rem;">15:00</span>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a class="au-btn au-btn-primary" id="deviceApprovalBotLink" href="https://t.me/AutoCuanVerificationBot" target="_blank" rel="noopener noreferrer" style="flex:1;">Buka Telegram</a>
+              <button type="button" class="au-btn au-btn-ghost" id="cancelDeviceApprovalBtn" style="flex:1;">Batalkan</button>
+            </div>
+          </div>
         </form>
 
         <div id="panelDaftar" role="tabpanel" aria-labelledby="tabDaftar" hidden>
@@ -119,7 +132,7 @@
             </div>
             <label class="au-check">
               <input type="checkbox" id="regTerms">
-              <span>Saya menyetujui <a href="/ketentuan" target="_blank" rel="noopener noreferrer" style="color:var(--ac-brand);font-weight:700;">Peraturan &amp; Ketentuan</a> serta memahami bahwa Auto Cuan adalah alat bantu analisis dan bukan penasihat investasi.</span>
+              <span>Saya menyetujui <a href="/ketentuan?from=daftar" id="regTermsLink" style="color:var(--ac-brand);font-weight:700;">Peraturan &amp; Ketentuan</a> serta memahami bahwa Auto Cuan adalah alat bantu analisis dan bukan penasihat investasi.</span>
             </label>
             <button type="submit" class="au-btn au-btn-primary" id="regSubmitBtn">Buat Akun &amp; Minta Kode Verifikasi</button>
           </form>

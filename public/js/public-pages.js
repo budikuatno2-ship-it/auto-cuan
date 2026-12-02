@@ -3,6 +3,20 @@
 
   if (window.ACIcons) window.ACIcons.hydrate(document);
 
+  try {
+    var pubParams = new URLSearchParams(window.location.search || '');
+    if (pubParams.get('from') === 'daftar') {
+      var regBackBar = document.getElementById('ketentuanBackToRegisterBar');
+      if (regBackBar) regBackBar.hidden = false;
+      var topBackLink = document.getElementById('pubBackLandingLink');
+      if (topBackLink) {
+        topBackLink.setAttribute('href', '/daftar');
+        var topLabel = topBackLink.querySelector('span');
+        if (topLabel) topLabel.textContent = 'Kembali ke Daftar';
+      }
+    }
+  } catch (_) {}
+
   var themeBtn = document.getElementById('themeToggleBtn');
   if (themeBtn && window.ACTheme && typeof window.ACTheme.bindToggle === 'function') {
     window.ACTheme.bindToggle(themeBtn);
