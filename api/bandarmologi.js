@@ -14,6 +14,9 @@ const CACHE_TTL_MS = 60 * 1000;
 
 module.exports = async function handler(req, res) {
   try {
+    const { enforceHttpAuth } = require('../lib/admin-session');
+    const auth = await enforceHttpAuth(req, res, { requireAdmin: false });
+    if (!auth) return;
     const query = req.query || {};
     const ticker = String(query.ticker || 'BBCA').trim().toUpperCase();
     const date = query.date || '';

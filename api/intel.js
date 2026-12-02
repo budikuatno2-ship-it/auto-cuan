@@ -518,6 +518,9 @@ function buildIntelPayload() {
 
 module.exports = async function handler(req, res) {
   try {
+    const { enforceHttpAuth } = require('../lib/admin-session');
+    const auth = await enforceHttpAuth(req, res, { requireAdmin: false });
+    if (!auth) return;
     const payload = buildIntelPayload();
     if (res && typeof res.setHeader === 'function') {
       res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=30');

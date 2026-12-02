@@ -322,6 +322,9 @@ function getCachedPatternsBuffer() {
 
 module.exports = async function handler(req, res) {
   try {
+    const { enforceHttpAuth } = require('../lib/admin-session');
+    const auth = await enforceHttpAuth(req, res, { requireAdmin: true });
+    if (!auth) return;
     const t0 = Date.now();
     const forceRefresh = req && req.query && (req.query.refresh === '1' || req.query.nocache === '1');
     let payload;

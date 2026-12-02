@@ -145,3 +145,43 @@ test('R6F-02: Mathematical indicator independent reference parity, warmup, missi
   const totalVolBins = vpvr.bins.reduce((s, b) => s + b.vol, 0);
   approx(totalVolBins, totalVolBars, 1e-2);
 });
+
+
+test('R6F-05: Direct API endpoints (/api/pattern-radar, /api/bandarmologi, /api/intel, /api/backtest, /api/fast-bundle) block guest/non-admin fail-closed', async () => {
+  const prevSecret = process.env.SESSION_SECRET;
+  const prevEnv = process.env.NODE_ENV;
+  process.env.SESSION_SECRET = 'test_r6f05_direct_api_auth_secret_32bytes_min';
+  process.env.NODE_ENV = 'development';
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  try {
+    const adminSession = require('../lib/admin-session');
+    const proTok = adminSession.createSessionToken({ userId: 'u1', username: 'pro1', role: 'PRO', isAdmin: false, is_approved: true });
+    const admTok = adminSession.createSessionToken({ userId: 'budi', username: 'budi', role: 'ADMIN', isAdmin: true, is_approved: true });
+    function mockRes() {
+      return { statusCode: 200, headers: {}, body: '', setHeader(k, v) { this.headers[k] = v; }, status(c) { this.statusCode = c; return this; }, json(o) { this.body = JSON.stringify(o); return this; }, end(b) { this.body = String(b || ''); } };
+    }
+    const pr = require('../api/pattern-radar');
+    const rGuest = mockRes();
+    await pr({ headers: {}, url: '/api/pattern-radar' }, rGuest);
+    assert.equal(rGuest.statusCode, 401);
+
+    const rPro = mockRes();
+    await pr({ headers: { cookie: `${adminSession.SESSION_COOKIE_NAME}=${proTok}` }, url: '/api/pattern-radar' }, rPro);
+    assert.equal(rPro.statusCode, 403);
+
+    for (const rel of ['../api/bandarmologi', '../api/intel', '../api/backtest', '../api/fast-bundle']) {
+      const h = require(rel);
+      const rg = mockRes();
+      await h({ headers: {}, url: '/' }, rg);
+      assert.equal(rg.statusCode, 401, `${rel} must block guest with 401`);
+    }
+
+    const rAdm = mockRes();
+    await pr({ headers: { cookie: `${adminSession.SESSION_COOKIE_NAME}=${admTok}` }, url: '/api/pattern-radar' }, rAdm);
+    assert.equal(rAdm.statusCode, 200);
+  } finally {
+    if (prevSecret !== undefined) process.env.SESSION_SECRET = prevSecret; else delete process.env.SESSION_SECRET;
+    if (prevEnv !== undefined) process.env.NODE_ENV = prevEnv; else delete process.env.NODE_ENV;
+  }
+});
