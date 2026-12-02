@@ -1,14 +1,14 @@
 # Auto-Cuan DESIGN.md — FINAL v1.1
 
-> **Status:** FINAL — frozen design and interaction contract for implementation planning  
-> **Product:** Auto-Cuan  
-> **Direction:** Financial Intelligence Workstation  
-> **Primary theme:** Light-first  
-> **Frontend architecture:** Existing vanilla HTML/CSS/JavaScript SPA  
-> **Planning baseline audited:** `feat/daytrade-screener-v1` @ `d1375e3ed4ba02d2555265f753b96a629f10e7dc`  
-> **v1.0 frozen:** 2026-10-04  
-> **v1.1 candidate prepared:** 2026-10-04  
-> **Authority:** Canonical source of truth for the Auto-Cuan redesign. When older visual documents or legacy CSS conflict with this document, this document governs the target visual/interaction system. Existing production behavior, security, data semantics, and API contracts remain authoritative until a deliberate migration is approved and regression-tested.  
+> **Status:** FINAL — frozen design and interaction contract for implementation planning
+> **Product:** Auto-Cuan
+> **Direction:** Financial Intelligence Workstation
+> **Primary theme:** Light-first
+> **Frontend architecture:** Existing vanilla HTML/CSS/JavaScript SPA
+> **Planning baseline audited:** `feat/daytrade-screener-v1` @ `d1375e3ed4ba02d2555265f753b96a629f10e7dc`
+> **v1.0 frozen:** 2026-10-04
+> **v1.1 candidate prepared:** 2026-10-04
+> **Authority:** Canonical source of truth for the Auto-Cuan redesign. When older visual documents or legacy CSS conflict with this document, this document governs the target visual/interaction system. Existing production behavior, security, data semantics, and API contracts remain authoritative until a deliberate migration is approved and regression-tested.
 > **Important:** This document does **not** authorize repository edits. Repository mutation still requires explicit user approval. Implementation begins only after explicit user approval and a fresh read-only baseline check.
 
 ---
@@ -137,13 +137,13 @@ Legitimate analysis aliases such as broker-summary / Bandarmologi compatibility 
 
 Every design requirement belongs to one of three implementation classes:
 
-**A — Visual refactor (default)**  
+**A — Visual refactor (default)**
 Tokens, typography, density, spacing, borders, surface treatment, table styling, responsive presentation, copy hierarchy, and non-behavioral motion.
 
-**B — Interaction migration (requires explicit implementation plan and regression coverage)**  
+**B — Interaction migration (requires explicit implementation plan and regression coverage)**
 Examples: shared ticker context, replacement mobile bottom navigation, promoted Research destinations, detail-pane behavior, Account Center re-grouping, View Transition integration.
 
-**C — Product enhancement (must not be smuggled into a styling wave)**  
+**C — Product enhancement (must not be smuggled into a styling wave)**
 Examples: a new command palette/global action search, new alert types, new financial datasets, new AI capabilities, new payment flow, or new monitoring logic.
 
 A coding agent must not implement Class C merely because this document describes a desirable future interaction.
