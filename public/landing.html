@@ -65,16 +65,27 @@
     <!-- Band 1: Cinematic Two-Tier 3-Layer Hero Stage -->
     <section class="lp-hero is-inview" aria-labelledby="heroHeading">
       <div class="lp-hero-backdrop" aria-hidden="true">
-        <svg class="lp-hero-ambient" viewBox="0 0 1280 620" preserveAspectRatio="xMidYMid slice">
+        <svg class="lp-hero-ambient" id="lpHeroAmbientSvg" viewBox="0 0 1280 620" preserveAspectRatio="xMidYMid slice">
           <g class="lp-kawung-orbit">
-            <circle class="lp-hero-arc lp-hero-arc-outer" cx="640" cy="340" r="280" fill="none" />
-            <circle class="lp-hero-arc lp-hero-arc-inner" cx="640" cy="340" r="196" fill="none" />
-            <path class="lp-hero-path lp-hero-path-jade" d="M 40 500 C 210 430, 320 460, 480 330 C 610 225, 760 280, 930 160 C 1060 70, 1160 110, 1240 48" fill="none" />
-            <path class="lp-hero-path lp-hero-path-gold" d="M 140 540 L 1140 540" fill="none" />
-            <circle class="lp-hero-node" cx="480" cy="330" r="4.5" />
-            <circle class="lp-hero-node" cx="930" cy="160" r="4.5" />
-            <circle class="lp-hero-node" cx="1240" cy="48" r="5" />
+            <circle class="lp-hero-arc lp-hero-arc-outer" cx="640" cy="340" r="286" fill="none" />
+            <circle class="lp-hero-arc lp-hero-arc-inner" cx="640" cy="340" r="204" fill="none" />
+            <polygon class="lp-kawung-diamond" points="640,94 886,340 640,586 394,340" fill="none" />
           </g>
+          <path id="lpHeroFlowJade" class="lp-hero-path lp-hero-path-jade lp-flow-stream" d="M 40 500 C 210 430, 320 460, 480 330 C 610 225, 760 280, 930 160 C 1060 70, 1160 110, 1240 48" fill="none" />
+          <path id="lpHeroFlowGold" class="lp-hero-path lp-hero-path-gold lp-flow-stream-alt" d="M 90 546 C 320 510, 490 488, 640 492 C 810 496, 980 452, 1190 402" fill="none" />
+          <circle class="lp-hero-node" cx="480" cy="330" r="5" />
+          <circle class="lp-hero-node" cx="930" cy="160" r="5" />
+          <circle class="lp-hero-node" cx="1240" cy="48" r="5.5" />
+          <circle class="lp-flow-packet" r="4.2">
+            <animateMotion dur="7.5s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1">
+              <mpath href="#lpHeroFlowJade" />
+            </animateMotion>
+          </circle>
+          <circle class="lp-flow-packet lp-flow-packet-gold" r="3.6">
+            <animateMotion dur="6.2s" begin="1.4s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1">
+              <mpath href="#lpHeroFlowGold" />
+            </animateMotion>
+          </circle>
         </svg>
       </div>
 
@@ -98,8 +109,8 @@
           </div>
 
           <h1 class="lp-hero-h1 lp-hero-seq lp-seq-2" id="heroHeading">
-            <span class="lp-h1-line">Membaca arus pasar BEI dengan</span>
-            <span class="lp-h1-line"><span class="lp-underline-batik">delapan pilar</span> terukur, bukan tebakan.</span>
+            <span class="lp-h1-line"><span class="lp-mask-inner lp-mask-1">Membaca arus pasar BEI dengan</span></span>
+            <span class="lp-h1-line"><span class="lp-mask-inner lp-mask-2"><span class="lp-underline-batik">delapan pilar</span> terukur, bukan tebakan.</span></span>
           </h1>
 
           <p class="lp-hero-lead lp-hero-seq lp-seq-3">
@@ -313,6 +324,7 @@
 
         <div class="lp-obs-grid">
           <div class="lp-obs-steps" id="lpObsSteps">
+            <div class="lp-obs-rail" aria-hidden="true"><div class="lp-obs-rail-fill" id="lpObsRailFill"></div></div>
             <button type="button" class="lp-obs-step is-active" data-obs-idx="0">
               <div class="lp-obs-step-meta">
                 <span class="lp-obs-num">01 / PENYARINGAN HARIAN</span>
@@ -410,9 +422,11 @@
                 <line x1="180" y1="180" x2="84" y2="84" />
               </g>
               <g class="lp-cmp-needle" id="lpCompassNeedle">
+                <path class="lp-cmp-beam" d="M 180 180 L 154 48 L 206 48 Z" fill="var(--ac-accent-gold)" opacity="0.14" />
                 <line x1="180" y1="180" x2="180" y2="54" />
                 <circle cx="180" cy="54" r="5" />
               </g>
+              <circle class="lp-cmp-hub-pulse" cx="180" cy="180" r="38" fill="none" />
               <g class="lp-cmp-nodes" id="lpCompassNodes">
                 <g class="lp-cmp-node is-active" data-compass-idx="0" tabindex="0" role="button" aria-label="Pilar 1 Tren EMA"><circle cx="180" cy="44" r="17" /><text x="180" y="48">01</text></g>
                 <g class="lp-cmp-node" data-compass-idx="1" tabindex="0" role="button" aria-label="Pilar 2 Momentum RSI"><circle cx="276" cy="84" r="17" /><text x="276" y="88">02</text></g>

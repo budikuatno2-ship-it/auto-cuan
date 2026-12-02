@@ -128,7 +128,7 @@
 
 ---
 
-## 8. Landing Creative Edition: Living Batik Observatory & Cinematic Cockpit (`DS-P6-039`..`DS-P6-047`)
+## 8. Landing Creative Edition: Living Batik Observatory & Cinematic Cockpit (`DS-P6-039`..`DS-P6-051`)
 
 | ID | Area | Keputusan Terbarukan Landing |
 |---|---|---|
@@ -141,3 +141,8 @@
 | `DS-P6-045` | Calculator R:R Proportion Strip | Memperkaya `#lpCalcOutputCard` dengan bilah visual proporsi Risiko (SL) vs Imbal Hasil (TP1) pasca-biaya & tick BEI yang berubah seketika selaras `ACSizing`. |
 | `DS-P6-046` | Dual-Theme Cinematic Calibration | Menyetel palet Stage *Limestone/Obsidian + Forest Jade + Burnished Gold* (`DS-BRAND-001`) supaya kontras AA (`>= 4.5:1`) terjaga pada light dan dark mode. |
 | `DS-P6-047` | Bundle Motion-Mini WAAPI (`8.6 KB`) | Mengaktifkan `/vendor/motion-mini.min.js` (MIT lokal teraudit) bersama WAAPI & CSS Keyframes pada Landing dengan nol CDN eksternal. |
+
+| `DS-P6-048` | Masked Headline Reveal & Orthogonal Satellites | Membungkus tiap baris headline hero (`lp-h1-line` / `lp-mask-inner`) dengan *overflow mask reveal* bertahap (`40ms`, `150ms`), sementara satelit kiri dan kanan meluncur lateral ke kokpit pusat (`lpSatLeftIn` / `lpSatRightIn`). |
+| `DS-P6-049` | Living SVG Flow Conduits & Multi-Depth Parallax | Menambahkan jalur aliran Batik bercahaya (`lpHeroFlowJade` / `lpHeroFlowGold`), paket data SMIL `<animateMotion>` yang ikut berhenti pada `pauseAnimations()`, *counter-rotating* berlian Kawung, denyut `.lp-sat-beacon-ring`, serta paralaks berlapis kursor & scroll. |
+| `DS-P6-050` | Scroll-Linked Observatory Spine & Compass Beam | Menambahkan rel progres vertikal `#lpObsRailFill` tersinkron scroll (`--obs-rail-p`), animasi arus SVG di 5 bab observatorium, sorot sektor berputar pada jarum kompas 8 Pilar (`lp-cmp-beam` + `lp-cmp-hub-pulse`), dan *stagger* daftar indeks. |
+| `DS-P6-051` | Smooth Theme Calibration & Surface Scrim Safety | Transisi halus `html.lp-theme-switching` (`280ms`), dorongan ikon chevron tombol CTA, pelindung latar tombol ghost (`color-mix 88%`), serta `scroll-margin-top: 76px` & peredaman backdrop mobile `<768px` (`opacity: 0.32`). |

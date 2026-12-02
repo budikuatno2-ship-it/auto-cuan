@@ -11,11 +11,28 @@
   var themeBtn = document.getElementById('lpThemeBtn');
   if (themeBtn && window.ACTheme && typeof window.ACTheme.bindToggle === 'function') {
     window.ACTheme.bindToggle(themeBtn);
+    themeBtn.addEventListener('click', function () {
+      htmlEl.classList.add('lp-theme-switching');
+      clearTimeout(themeBtn._lpThemeTimer);
+      themeBtn._lpThemeTimer = setTimeout(function () {
+        htmlEl.classList.remove('lp-theme-switching');
+      }, 320);
+    });
   }
 
   function isMotionReduced() {
     return htmlEl.classList.contains('ac-motion-paused') ||
       (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  var heroAmbientSvg = document.getElementById('lpHeroAmbientSvg');
+  function syncSvgAnimations() {
+    if (!heroAmbientSvg || typeof heroAmbientSvg.pauseAnimations !== 'function') return;
+    try {
+      var pause = isMotionReduced() || document.hidden || (heroSectionEl && !heroSectionEl.classList.contains('is-inview'));
+      if (pause) heroAmbientSvg.pauseAnimations();
+      else heroAmbientSvg.unpauseAnimations();
+    } catch (_) {}
   }
 
   var motionBtn = document.getElementById('lpMotionToggle');
@@ -26,6 +43,7 @@
       motionBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
       motionBtn.setAttribute('aria-label', paused ? 'Lanjutkan animasi dekoratif' : 'Jeda animasi dekoratif');
     }
+    syncSvgAnimations();
   }
   try { applyMotionPaused(localStorage.getItem('ac_motion_paused') === '1'); } catch (_) {}
   if (motionBtn) {
@@ -76,23 +94,35 @@
 
   document.addEventListener('visibilitychange', function () {
     htmlEl.classList.toggle('ac-tab-hidden', document.hidden);
+    syncSvgAnimations();
   });
 
-  // Scroll Progress, Parallax, and Desktop Fine-Pointer Perspective
+  // Scroll Progress, Multi-Layer Parallax, Observatory Spine, and Desktop Fine-Pointer Perspective
   var scrollProgEl = document.getElementById('lpScrollProgress');
   var heroSectionEl = document.querySelector('.lp-hero');
   var showcaseSectionEl = document.getElementById('lpShowcase');
   var stageEl = document.getElementById('lpStagePerspective');
+  var obsSectionEl = document.getElementById('observatorium');
+  var obsStepsWrap = document.getElementById('lpObsSteps');
   var scrollTickPending = false;
 
   function updateScrollProgress() {
     scrollTickPending = false;
+    var sy = window.scrollY || window.pageYOffset || 0;
     var docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    var p = Math.max(0, Math.min(1, (window.scrollY || window.pageYOffset || 0) / docH));
+    var p = Math.max(0, Math.min(1, sy / docH));
     if (scrollProgEl) scrollProgEl.style.setProperty('--lp-scroll-p', p.toFixed(4));
     if (heroSectionEl && !isMotionReduced()) {
-      var heroShift = Math.min(26, Math.max(0, (window.scrollY || 0) * 0.045));
+      var heroShift = Math.min(34, Math.max(0, sy * 0.055));
+      var satShift = Math.max(-18, Math.min(0, -sy * 0.028));
       heroSectionEl.style.setProperty('--lp-hero-px', heroShift.toFixed(1) + 'px');
+      heroSectionEl.style.setProperty('--lp-sat-px', satShift.toFixed(1) + 'px');
+    }
+    if (obsSectionEl && obsStepsWrap) {
+      var rect = obsSectionEl.getBoundingClientRect();
+      var span = Math.max(240, rect.height - window.innerHeight * 0.45);
+      var railP = Math.max(0.14, Math.min(1, (window.innerHeight * 0.48 - rect.top) / span));
+      obsStepsWrap.style.setProperty('--obs-rail-p', railP.toFixed(3));
     }
   }
   window.addEventListener('scroll', function () {
@@ -103,29 +133,37 @@
   }, { passive: true });
   updateScrollProgress();
 
-  if (stageEl && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+  if (heroSectionEl && stageEl && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
     var tiltRaf = false;
     var nextRx = 0;
     var nextRy = 0;
-    stageEl.addEventListener('pointermove', function (ev) {
+    var nextBgX = 0;
+    var nextBgY = 0;
+    heroSectionEl.addEventListener('pointermove', function (ev) {
       if (isMotionReduced() || window.innerWidth <= 1120) return;
-      var rect = stageEl.getBoundingClientRect();
+      var rect = heroSectionEl.getBoundingClientRect();
       var nx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) - 0.5;
       var ny = ((ev.clientY - rect.top) / Math.max(1, rect.height)) - 0.5;
-      nextRy = Math.max(-2.2, Math.min(2.2, nx * 4.2));
-      nextRx = Math.max(-1.8, Math.min(1.8, -ny * 3.4));
+      nextRy = Math.max(-2.6, Math.min(2.6, nx * 5.0));
+      nextRx = Math.max(-2.0, Math.min(2.0, -ny * 3.8));
+      nextBgX = Math.max(-14, Math.min(14, -nx * 24));
+      nextBgY = Math.max(-10, Math.min(10, -ny * 18));
       if (!tiltRaf) {
         tiltRaf = true;
         requestAnimationFrame(function () {
           tiltRaf = false;
           stageEl.style.setProperty('--lp-tilt-x', nextRx.toFixed(2) + 'deg');
           stageEl.style.setProperty('--lp-tilt-y', nextRy.toFixed(2) + 'deg');
+          heroSectionEl.style.setProperty('--lp-bg-x', nextBgX.toFixed(1) + 'px');
+          heroSectionEl.style.setProperty('--lp-bg-y', nextBgY.toFixed(1) + 'px');
         });
       }
     }, { passive: true });
-    stageEl.addEventListener('pointerleave', function () {
+    heroSectionEl.addEventListener('pointerleave', function () {
       stageEl.style.setProperty('--lp-tilt-x', '0deg');
       stageEl.style.setProperty('--lp-tilt-y', '0deg');
+      heroSectionEl.style.setProperty('--lp-bg-x', '0px');
+      heroSectionEl.style.setProperty('--lp-bg-y', '0px');
     });
   }
 
@@ -133,11 +171,13 @@
     var ambientIo = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         entry.target.classList.toggle('is-inview', entry.isIntersecting);
+        if (entry.target === heroSectionEl) syncSvgAnimations();
       });
     }, { threshold: 0.02 });
     if (heroSectionEl) ambientIo.observe(heroSectionEl);
     if (showcaseSectionEl) ambientIo.observe(showcaseSectionEl);
   }
+  syncSvgAnimations();
 
   var revealEls = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
   if (window.IntersectionObserver && revealEls.length) {
@@ -167,6 +207,7 @@
   ];
 
   var pillarButtons = Array.prototype.slice.call(document.querySelectorAll('#lpPillarLedger .lp-pillar-item'));
+  pillarButtons.forEach(function (b, idx) { b.style.setProperty('--pillar-i', String(idx)); });
   var compassNodes = Array.prototype.slice.call(document.querySelectorAll('#lpCompassNodes .lp-cmp-node'));
   var compassNeedle = document.getElementById('lpCompassNeedle');
   var compassHubNum = document.getElementById('lpCompassHubNum');
@@ -223,12 +264,12 @@
           '<text x="90" y="72" text-anchor="middle" fill="var(--ac-ink-3)" font-size="11" font-family="var(--ac-font-mono)">SEMESTA BEI</text>' +
           '<text x="90" y="106" text-anchor="middle" fill="var(--ac-ink)" font-size="16" font-weight="800">' + uText + '</text>' +
           '<text x="90" y="138" text-anchor="middle" fill="var(--ac-ink-2)" font-size="11">Filter likuiditas &amp; papan</text>' +
-          '<path class="lp-ema-line" d="M 162 115 L 204 115" stroke="var(--ac-brand)" stroke-width="2.2" fill="none"/>' +
+          '<path class="lp-ema-line lp-obs-flow-dash" d="M 162 115 L 204 115" stroke="var(--ac-brand)" stroke-width="2.4" fill="none"/>' +
           '<rect x="204" y="48" width="140" height="134" rx="8" fill="var(--ac-surface)" stroke="var(--ac-brand)" stroke-width="1.6"/>' +
           '<text x="274" y="84" text-anchor="middle" fill="var(--ac-brand)" font-size="11" font-family="var(--ac-font-mono)">THREE HORIZON</text>' +
           '<text x="274" y="114" text-anchor="middle" fill="var(--ac-ink)" font-size="15" font-weight="800">Top 20 / Horizon</text>' +
           '<text x="274" y="142" text-anchor="middle" fill="var(--ac-ink-2)" font-size="11">Swing · Short · Besok</text>' +
-          '<path class="lp-ema-line" d="M 344 115 L 384 115" stroke="var(--ac-accent-gold)" stroke-width="2.2" fill="none"/>' +
+          '<path class="lp-ema-line lp-obs-flow-dash" d="M 344 115 L 384 115" stroke="var(--ac-accent-gold)" stroke-width="2.4" fill="none"/>' +
           '<rect x="384" y="64" width="138" height="102" rx="8" fill="var(--ac-brand-soft)" stroke="var(--ac-brand)" stroke-width="1.8"/>' +
           '<text x="453" y="96" text-anchor="middle" fill="var(--ac-brand)" font-size="11" font-family="var(--ac-font-mono)">RADAR RESMI</text>' +
           '<text x="453" y="124" text-anchor="middle" fill="var(--ac-ink)" font-size="16" font-weight="800">Top 5 Valid</text>' +
@@ -280,7 +321,7 @@
           '<rect x="24" y="128" width="142" height="68" rx="8" fill="var(--ac-surface)" stroke="var(--ac-accent-gold)"/>' +
           '<text x="95" y="155" text-anchor="middle" fill="var(--ac-ink-3)" font-size="10.5" font-family="var(--ac-font-mono)">ASING (FOREIGN)</text>' +
           '<text x="95" y="178" text-anchor="middle" fill="var(--ac-ink)" font-size="13.5" font-weight="800">Net Buy / Sell</text>' +
-          '<path class="lp-ema-line" d="M 166 76 C 218 76, 224 115, 258 115 M 166 162 C 218 162, 224 115, 258 115" stroke="var(--ac-brand)" stroke-width="2" fill="none"/>' +
+          '<path class="lp-ema-line lp-obs-flow-dash" d="M 166 76 C 218 76, 224 115, 258 115 M 166 162 C 218 162, 224 115, 258 115" stroke="var(--ac-brand)" stroke-width="2.2" fill="none"/>' +
           '<rect x="258" y="68" width="256" height="98" rx="8" fill="var(--ac-brand-soft)" stroke="var(--ac-brand)" stroke-width="1.6"/>' +
           '<text x="386" y="98" text-anchor="middle" fill="var(--ac-brand)" font-size="11" font-family="var(--ac-font-mono)">HASIL PARITAS KAUSAL</text>' +
           '<text x="386" y="124" text-anchor="middle" fill="var(--ac-ink)" font-size="15" font-weight="800">Domestik = ALL - Foreign</text>' +
@@ -369,6 +410,9 @@
       obsStage.classList.remove('is-switching');
       void obsStage.offsetWidth;
       obsStage.classList.add('is-switching');
+      if (obsSvgHost && window.MotionMini) {
+        try { window.MotionMini.animate(obsSvgHost, { opacity: [0.3, 1], transform: ['scale(0.975)', 'scale(1)'] }, { duration: 0.28 }); } catch (_) {}
+      }
     }
   }
 
@@ -661,6 +705,7 @@
       '<polygon fill="color-mix(in srgb, var(--ac-brand) 14%, transparent)" points="' + areaPts.join(' ') + '" />' +
       '<polyline class="lp-ema-line" fill="none" stroke="var(--ac-brand)" stroke-width="2" points="' + pts.join(' ') + '" />' +
       '<polyline fill="none" stroke="var(--ac-accent-gold)" stroke-width="1.3" stroke-dasharray="3 3" points="' + emaPts.join(' ') + '" />' +
+      '<circle class="lp-sat-beacon-ring" cx="' + xAt(slice.length - 1).toFixed(1) + '" cy="' + yAt(Number(last.close)).toFixed(1) + '" r="6" fill="none" stroke="var(--ac-accent-gold)" stroke-width="1.6" />' +
       '<circle cx="' + xAt(slice.length - 1).toFixed(1) + '" cy="' + yAt(Number(last.close)).toFixed(1) + '" r="3.5" fill="var(--ac-accent-gold)" />';
   }
 

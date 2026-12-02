@@ -97,6 +97,53 @@
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
+@keyframes lpMaskRise {
+  0% { opacity: 0; transform: translate3d(0, 106%, 0) skewY(1.2deg); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) skewY(0deg); }
+}
+
+@keyframes lpSatLeftIn {
+  from { opacity: 0; transform: translate3d(-24px, 14px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(calc(var(--lp-bg-x, 0px) * -0.25), var(--lp-sat-px, 0px), 0) scale(1); }
+}
+
+@keyframes lpSatRightIn {
+  from { opacity: 0; transform: translate3d(24px, 14px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(calc(var(--lp-bg-x, 0px) * 0.25), var(--lp-sat-px, 0px), 0) scale(1); }
+}
+
+@keyframes lpDataFlowDash {
+  from { stroke-dashoffset: 56; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes lpKawungCounterRotate {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes lpBeaconPulse {
+  0%, 100% { transform: scale(1); opacity: 0.72; }
+  65% { transform: scale(2.35); opacity: 0; }
+}
+
+@keyframes lpCompassHubPulse {
+  0%, 100% { transform: scale(1); opacity: 0.5; }
+  50% { transform: scale(1.16); opacity: 0.14; }
+}
+
+html.lp-theme-switching .lp-page,
+html.lp-theme-switching .lp-nav-wrap,
+html.lp-theme-switching .lp-desk,
+html.lp-theme-switching .lp-card,
+html.lp-theme-switching .lp-stage-sat,
+html.lp-theme-switching .lp-obs-stage,
+html.lp-theme-switching .lp-compass-panel,
+html.lp-theme-switching .lp-pillar-ledger,
+html.lp-theme-switching .lp-footer {
+  transition: background-color 280ms ease, color 220ms ease, border-color 260ms ease, fill 220ms ease, stroke 220ms ease;
+}
+
 html {
   overflow-x: clip;
 }
@@ -215,7 +262,12 @@ html {
   border: 1px solid transparent;
   transition: background-color 150ms var(--ac-ease-out), border-color 150ms var(--ac-ease-out), color 150ms var(--ac-ease-out), transform 150ms var(--ac-ease-spring), box-shadow 150ms var(--ac-ease-out);
 }
+.lp-btn svg,
+.lp-btn i {
+  transition: transform 180ms var(--ac-ease-spring);
+}
 .lp-btn:hover { transform: translate3d(0, -1px, 0); }
+.lp-btn:hover svg { transform: translate3d(3px, 0, 0); }
 .lp-btn:active { transform: translate3d(0, 1px, 0) scale(0.975); }
 .lp-cta-sheen::after {
   content: "";
@@ -232,7 +284,7 @@ html {
 }
 .lp-btn-primary { background: var(--ac-brand); color: var(--ac-on-brand); }
 .lp-btn-primary:hover { background: var(--ac-brand-hover); }
-.lp-btn-ghost { background: transparent; color: var(--ac-ink); border-color: var(--ac-border-strong); }
+.lp-btn-ghost { background: color-mix(in srgb, var(--ac-surface) 88%, transparent); color: var(--ac-ink); border-color: var(--ac-border-strong); }
 .lp-btn-ghost:hover { background: var(--ac-surface-hover); }
 .lp-btn-subtle { background: var(--ac-surface-sunken); color: var(--ac-ink); border-color: var(--ac-border-hairline); }
 .lp-btn-subtle:hover { background: var(--ac-surface-hover); }
@@ -309,7 +361,8 @@ html {
   inset: 0;
   width: 100%;
   height: 100%;
-  transform: translate3d(0, var(--lp-hero-px, 0px), 0);
+  transform: translate3d(var(--lp-bg-x, 0px), calc(var(--lp-hero-px, 0px) + var(--lp-bg-y, 0px)), 0);
+  transition: transform 220ms ease-out;
 }
 
 .lp-hero .lp-container {
@@ -323,38 +376,62 @@ html {
   animation: lpBatikArcDraw 1200ms var(--ac-ease-out) both;
 }
 .lp-hero-arc-outer {
-  stroke: color-mix(in srgb, var(--ac-brand) 16%, transparent);
-  stroke-width: 1.25;
+  stroke: color-mix(in srgb, var(--ac-brand) 26%, transparent);
+  stroke-width: 1.4;
 }
 .lp-hero-arc-inner {
-  stroke: color-mix(in srgb, var(--ac-accent-gold) 24%, transparent);
-  stroke-width: 1.1;
-  stroke-dasharray: 12 10;
+  stroke: color-mix(in srgb, var(--ac-accent-gold) 40%, transparent);
+  stroke-width: 1.3;
+  stroke-dasharray: 14 10;
   transform-origin: 640px 340px;
-  animation: lpKawungRotate 46s linear infinite;
+  animation: lpKawungRotate 42s linear infinite;
+}
+.lp-kawung-diamond {
+  stroke: color-mix(in srgb, var(--ac-accent-gold) 28%, transparent);
+  stroke-width: 1.25;
+  stroke-dasharray: 9 9;
+  transform-origin: 640px 340px;
+  animation: lpKawungCounterRotate 56s linear infinite;
 }
 .lp-hero-path-jade {
-  stroke: color-mix(in srgb, var(--ac-brand) 28%, transparent);
-  stroke-width: 2;
-  stroke-dasharray: 1600;
-  animation: lpChartLineDraw 1100ms var(--ac-ease-out) both;
+  stroke: color-mix(in srgb, var(--ac-brand) 42%, transparent);
+  stroke-width: 2.2;
+  stroke-dasharray: 12 8;
+  animation: lpDataFlowDash 3.6s linear infinite;
 }
 .lp-hero-path-gold {
-  stroke: color-mix(in srgb, var(--ac-accent-gold) 30%, transparent);
-  stroke-width: 1.2;
+  stroke: color-mix(in srgb, var(--ac-accent-gold) 40%, transparent);
+  stroke-width: 1.6;
+  stroke-dasharray: 8 10;
+  animation: lpDataFlowDash 4.4s linear infinite reverse;
 }
 .lp-hero-node {
   fill: var(--ac-accent-gold);
   transform-box: fill-box;
   transform-origin: center;
-  animation: lpNodeBreath 4s ease-in-out infinite;
+  animation: lpNodeBreath 3.6s ease-in-out infinite;
+}
+.lp-flow-packet {
+  fill: var(--ac-brand);
+  opacity: 0.72;
+}
+.lp-flow-packet-gold {
+  fill: var(--ac-accent-gold);
+  opacity: 0.85;
 }
 
 .lp-hero:not(.is-inview) .lp-hero-arc-inner,
+.lp-hero:not(.is-inview) .lp-kawung-diamond,
+.lp-hero:not(.is-inview) .lp-hero-path,
 .lp-hero:not(.is-inview) .lp-hero-node,
 html.ac-motion-paused .lp-hero-arc-inner,
+html.ac-motion-paused .lp-kawung-diamond,
+html.ac-motion-paused .lp-hero-path,
 html.ac-motion-paused .lp-hero-node,
+html.ac-motion-paused .lp-flow-packet,
 html.ac-tab-hidden .lp-hero-arc-inner,
+html.ac-tab-hidden .lp-kawung-diamond,
+html.ac-tab-hidden .lp-hero-path,
 html.ac-tab-hidden .lp-hero-node {
   animation-play-state: paused !important;
 }
@@ -419,7 +496,15 @@ html.ac-tab-hidden .lp-hero-node {
 }
 .lp-h1-line {
   display: block;
+  overflow: hidden;
+  padding-bottom: 4px;
 }
+.lp-mask-inner {
+  display: inline-block;
+  animation: lpMaskRise 640ms var(--ac-ease-out) both;
+}
+.lp-mask-1 { animation-delay: 40ms; }
+.lp-mask-2 { animation-delay: 150ms; }
 
 .lp-underline-batik {
   position: relative;
@@ -475,6 +560,17 @@ html.ac-tab-hidden .lp-hero-node {
   box-shadow: var(--shadow-2);
   min-width: 0;
   transition: transform 260ms var(--ac-ease-out), border-color 180ms var(--ac-ease-out);
+}
+.lp-sat-left {
+  animation: lpSatLeftIn 620ms var(--ac-ease-out) 260ms both;
+}
+.lp-sat-right {
+  animation: lpSatRightIn 620ms var(--ac-ease-out) 310ms both;
+}
+.lp-sat-beacon-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lpBeaconPulse 2.8s ease-out infinite;
 }
 .lp-stage-sat:hover {
   border-color: var(--ac-brand);
@@ -916,6 +1012,10 @@ html.ac-tab-hidden .lp-ribbon-track {
   padding: clamp(38px, 4.8vw, 62px) 0;
   border-top: 1px solid var(--ac-border-hairline);
   overflow-x: clip;
+  scroll-margin-top: 76px;
+}
+.lp-desk {
+  scroll-margin-top: 76px;
 }
 .lp-section:first-child { border-top: 0; }
 
@@ -967,9 +1067,34 @@ html.ac-tab-hidden .lp-ribbon-track {
 }
 
 .lp-obs-steps {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-left: 16px;
+}
+.lp-obs-rail {
+  position: absolute;
+  left: 3px;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--ac-border-hairline);
+  overflow: hidden;
+  pointer-events: none;
+}
+.lp-obs-rail-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, var(--ac-brand), var(--ac-accent-gold));
+  transform-origin: top center;
+  transform: scaleY(var(--obs-rail-p, 0.2));
+  transition: transform 160ms ease-out;
+}
+.lp-obs-flow-dash {
+  stroke-dasharray: 8 6;
+  animation: lpDataFlowDash 2.6s linear infinite;
 }
 .lp-obs-step {
   text-align: left;
@@ -1092,7 +1217,36 @@ html.ac-tab-hidden .lp-ribbon-track {
   height: auto;
 }
 .lp-cmp-ring-outer { stroke: var(--ac-border-strong); stroke-width: 1.5; }
-.lp-cmp-ring-mid { stroke: var(--ac-border-hairline); stroke-width: 1; stroke-dasharray: 4 4; }
+.lp-cmp-ring-mid {
+  stroke: var(--ac-border-hairline);
+  stroke-width: 1.15;
+  stroke-dasharray: 6 5;
+  transform-origin: 180px 180px;
+  animation: lpKawungRotate 64s linear infinite;
+}
+.lp-cmp-hub-pulse {
+  stroke: var(--ac-brand);
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lpCompassHubPulse 3.4s ease-in-out infinite;
+}
+[data-reveal="compass"] .lp-compass-panel {
+  opacity: 0.35;
+  transform: scale(0.95) rotate(-5deg);
+  transition: opacity 520ms var(--ac-ease-out), transform 620ms var(--ac-ease-spring);
+}
+[data-reveal="compass"].is-visible .lp-compass-panel {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+[data-reveal="compass"] .lp-pillar-item {
+  opacity: 0;
+  transform: translate3d(14px, 0, 0);
+}
+[data-reveal="compass"].is-visible .lp-pillar-item {
+  animation: lpRowStaggerIn 380ms var(--ac-ease-out) calc(var(--pillar-i, 0) * 44ms) both;
+}
 .lp-cmp-octagon { stroke: color-mix(in srgb, var(--ac-brand) 40%, transparent); stroke-width: 1.5; }
 .lp-cmp-spokes line { stroke: var(--ac-border-hairline); stroke-width: 1; }
 .lp-cmp-needle {
@@ -1475,9 +1629,14 @@ html.ac-tab-hidden .lp-ribbon-track {
 /* Paused & Responsive Breakpoints */
 html.ac-motion-paused *,
 html.ac-motion-paused *::before,
-html.ac-motion-paused *::after {
+html.ac-motion-paused *::after,
+html.ac-tab-hidden .lp-cmp-ring-mid,
+html.ac-tab-hidden .lp-cmp-hub-pulse,
+html.ac-tab-hidden .lp-obs-flow-dash,
+html.ac-tab-hidden .lp-sat-beacon-ring {
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
+  animation-play-state: paused !important;
 }
 
 @media (max-width: 1120px) {
@@ -1511,7 +1670,7 @@ html.ac-motion-paused *::after {
   .lp-nav-links, .lp-nav-login-desktop { display: none; }
   .lp-hamburger { display: inline-flex; }
   .lp-container { padding: 0 var(--s-3); }
-  .lp-hero-backdrop { opacity: 0.45; }
+  .lp-hero-backdrop { opacity: 0.32; }
   .lp-hero-h1 { font-size: clamp(1.52rem, 6.2vw, 2.05rem); line-height: 1.18; }
   .lp-telemetry-strip { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; width: 100%; padding: 8px 12px; }
   .lp-tele-item { justify-content: space-between; width: 100%; }
@@ -1543,9 +1702,11 @@ html.ac-motion-paused *::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp-batik-rule, .lp-hero-seq, .lp-hero-arc, .lp-hero-arc-inner,
-  .lp-hero-path, .lp-hero-node, .lp-underline-batik::after,
-  .lp-desk-ambient-sweep::after, .lp-ribbon-track,
+  .lp-batik-rule, .lp-hero-seq, .lp-mask-inner, .lp-sat-left, .lp-sat-right,
+  .lp-hero-arc, .lp-hero-arc-inner, .lp-kawung-diamond,
+  .lp-hero-path, .lp-hero-node, .lp-sat-beacon-ring, .lp-underline-batik::after,
+  .lp-desk-ambient-sweep::after, .lp-ribbon-track, .lp-obs-flow-dash,
+  .lp-cmp-ring-mid, .lp-cmp-hub-pulse,
   .lp-table tbody tr.lp-row-stagger, .lp-ema-line, .lp-c-item, .lp-bar-fill {
     animation: none !important;
     opacity: 1 !important;
@@ -1553,10 +1714,13 @@ html.ac-motion-paused *::after {
   }
   [data-reveal] #lpCalcForm,
   [data-reveal] #lpCalcOutputCard,
+  [data-reveal="compass"] .lp-compass-panel,
+  [data-reveal="compass"] .lp-pillar-item,
   .lp-steps-line-draw {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
     stroke-dashoffset: 0 !important;
+    animation: none !important;
   }
 }
