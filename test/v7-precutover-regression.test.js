@@ -215,6 +215,27 @@ test('Pre-cutover DB compatibility: subscription_payment_settings priority + zer
     process.env.VOUCHER_CODE_PEPPER = 'short';
     assert.throws(() => vouchers.voucherCodeHash('AC-ABCD23456789'), /voucher unavailable/);
     assert.equal(subCap.hasVoucherAdminConfiguration({ TELEGRAM_VERIFY_BOT_TOKEN: '1234567890:abcdefg', VOUCHER_CODE_PEPPER: 'short' }), false);
+
+    // 6. Strict fail-closed verifyActiveAdmin checks (DB error, thrown error, missing account, revoked role)
+    const errDb = { from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ error: { message: 'timeout' }, data: null }) }) };
+    const rErr = await adminWorkspace.verifyActiveAdmin(sessBudi, errDb);
+    assert.equal(rErr.ok, false);
+    assert.equal(rErr.status, 503);
+
+    const throwDb = { from: () => { throw new Error('conn reset'); } };
+    const rThrow = await adminWorkspace.verifyActiveAdmin(sessBudi, throwDb);
+    assert.equal(rThrow.ok, false);
+    assert.equal(rThrow.status, 503);
+
+    const missingDb = { from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ error: null, data: null }) }) };
+    const rMiss = await adminWorkspace.verifyActiveAdmin(sessBudi, missingDb);
+    assert.equal(rMiss.ok, false);
+    assert.equal(rMiss.error, 'ADMIN_ACCOUNT_MISSING');
+
+    const revokedDb = { from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ error: null, data: { id: mock.budiId, username: 'budi', role: 'member', is_blocked: false, is_approved: true } }) }) };
+    const rRev = await adminWorkspace.verifyActiveAdmin(sessBudi, revokedDb);
+    assert.equal(rRev.ok, false);
+    assert.equal(rRev.error, 'FORBIDDEN_ADMIN_ONLY');
   } finally {
     if (prevPepper !== undefined) process.env.VOUCHER_CODE_PEPPER = prevPepper;
     fs.rmSync(tmpStore, { recursive: true, force: true });
