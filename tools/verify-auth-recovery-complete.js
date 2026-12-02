@@ -195,8 +195,8 @@ async function runTests() {
   process.env.SUPABASE_URL = 'https://synthetic.supabase.co';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'synthetic-service-key-not-real';
   process.env.SESSION_SECRET = 'synthetic-session-secret-0123456789abcdef0123456789abcdef';
-  process.env.TELEGRAM_VERIFY_CODE_SECRET = 'synthetic-verify-code-secret-0123456789abcdef';
-  process.env.TELEGRAM_VERIFY_BOT_TOKEN = '123456789:synthetic_verify_bot_token_placeholder';
+  process.env.TELEGRAM_VERIFY_CODE_SECRET = 'synthetic-verify-code-secret-placeholder';
+  process.env.TELEGRAM_VERIFY_BOT_TOKEN = 'synthetic-verify-bot-placeholder';
   process.env.NODE_ENV = 'test';
 
   const pwBudi = 'SintetikBudi!2026';
