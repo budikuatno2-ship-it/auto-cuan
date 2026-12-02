@@ -170,7 +170,9 @@ module.exports = async function handler(req, res) {
     if (passwordConfirm && passwordConfirm !== password) {
       return res.status(400).json({ success: false, error: 'Konfirmasi password tidak cocok.' });
     }
-    clientPasswordHash = require('crypto').createHash('sha256').update(password + '_autocuan_salt_2024', 'utf8').digest('hex');
+    const { webcrypto } = require('node:crypto');
+    const digestBuf = await webcrypto.subtle.digest('SHA-256', Buffer.from(password + '_autocuan_salt_2024', 'utf8'));
+    clientPasswordHash = Buffer.from(digestBuf).toString('hex');
   }
   let protectedPassword;
   try { protectedPassword = passwordCredential.protectClientHash(clientPasswordHash); }

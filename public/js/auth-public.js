@@ -320,8 +320,55 @@
     if (!val || !val.startsWith('/') || val.startsWith('//') || val.startsWith('/\\') || /[\r\n\0\\@]/.test(val) || /:\/\/|%0d|%0a|%5c/i.test(val)) {
       return '/app';
     }
-    const allowedPrefix = /^\/(?:app|chart|analisis-saham|analisis|dashboard|screener|custom-screener|watchlist|portfolio|portofolio|portfolio-command-center|portfolio-planner|bandarmologi|broksum|broker-summary|sinyal-intelijen|broker-hunter|insider|sektor|sektor-hot|ranking|financial|struktur-pasar|market-structure|track-record|trackrecord|kelola-keuangan|money-management|catatan-admin|catatan|pusat-akun|langganan|bantuan|pattern-radar|pattern|review|admin-console|admin)(?:\.html)?(?:[?#\/]|$)/i;
-    return allowedPrefix.test(val) ? val : '/app';
+    const SAFE_BASES = {
+      '/app': '/app',
+      '/chart': '/chart',
+      '/analisis-saham': '/analisis-saham',
+      '/analisis': '/analisis',
+      '/dashboard': '/dashboard',
+      '/screener': '/screener',
+      '/custom-screener': '/custom-screener',
+      '/watchlist': '/watchlist',
+      '/portfolio': '/portfolio',
+      '/portofolio': '/portofolio',
+      '/portfolio-command-center': '/portfolio-command-center',
+      '/portfolio-planner': '/portfolio-planner',
+      '/bandarmologi': '/bandarmologi',
+      '/broksum': '/broksum',
+      '/broker-summary': '/broker-summary',
+      '/sinyal-intelijen': '/sinyal-intelijen',
+      '/broker-hunter': '/broker-hunter',
+      '/insider': '/insider',
+      '/sektor': '/sektor',
+      '/sektor-hot': '/sektor-hot',
+      '/ranking': '/ranking',
+      '/financial': '/financial',
+      '/struktur-pasar': '/struktur-pasar',
+      '/market-structure': '/market-structure',
+      '/track-record': '/track-record',
+      '/trackrecord': '/trackrecord',
+      '/kelola-keuangan': '/kelola-keuangan',
+      '/money-management': '/money-management',
+      '/catatan-admin': '/catatan-admin',
+      '/catatan': '/catatan',
+      '/pusat-akun': '/pusat-akun',
+      '/langganan': '/langganan',
+      '/bantuan': '/bantuan',
+      '/pattern-radar': '/pattern-radar',
+      '/pattern': '/pattern',
+      '/review': '/review',
+      '/admin-console': '/admin-console',
+      '/admin': '/admin'
+    };
+    const m = val.match(/^(\/[a-z0-9-]+)(\.html)?([?#].*)?$/i);
+    if (!m) return '/app';
+    const base = SAFE_BASES[m[1].toLowerCase()];
+    if (!base) return '/app';
+    const ext = m[2] ? '.html' : '';
+    const suffix = m[3] ? m[3].replace(/[^a-zA-Z0-9._~:/?#[\]@!$&'()*+,;=%-]/g, '') : '';
+    if (!suffix) return base + ext;
+    if (/^\/?\s*:|\/\//.test(suffix)) return '/app';
+    return base + ext + suffix;
   }
   window.__AC_SANITIZE_NEXT_URL__ = sanitizeSafeNextUrl;
 
@@ -490,7 +537,14 @@
             localStorage.setItem('autocuan_is_admin', json.isAdmin === true ? 'true' : 'false');
             localStorage.setItem('autocuan_login_time', String(Date.now()));
           } catch (_) {}
-          setTimeout(() => { window.location.href = sanitizeSafeNextUrl(nextUrlParam); }, 350);
+          setTimeout(() => {
+            const safeDest = sanitizeSafeNextUrl(nextUrlParam);
+            if (safeDest && safeDest.startsWith('/') && !safeDest.startsWith('//')) {
+              window.location.replace(safeDest);
+            } else {
+              window.location.replace('/app');
+            }
+          }, 350);
         } else if (json && (json.status === 'denied' || json.status === 'expired' || json.status === 'invalid_token')) {
           stopDeviceApprovalPolling();
           if (deviceStatusEl) {

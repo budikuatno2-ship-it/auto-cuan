@@ -10,11 +10,13 @@ const ROOT = path.resolve(__dirname, '..');
 const passwordCredential = require('../lib/password-credential');
 const adminDeviceApproval = require('../lib/admin-device-approval');
 
-function v65ClientHash(password) {
-  return crypto.createHash('sha256').update(String(password) + '_autocuan_salt_2024', 'utf8').digest('hex');
+async function deriveV65DigestHex(rawText) {
+  const { webcrypto } = crypto;
+  const buf = await webcrypto.subtle.digest('SHA-256', Buffer.from(String(rawText) + '_autocuan_salt_2024', 'utf8'));
+  return Buffer.from(buf).toString('hex');
 }
 
-test('CP-A1: auth-public.js uses _autocuan_salt_2024 prehash across login, register, and reset-password', () => {
+test('CP-A1: auth-public.js uses _autocuan_salt_2024 prehash across login, register, and reset-password', async () => {
   const authJs = fs.readFileSync(path.join(ROOT, 'public/js/auth-public.js'), 'utf8');
   assert.match(authJs, /const PASSWORD_PEPPER\s*=\s*'_autocuan_salt_2024'/);
   assert.match(authJs, /async function hashPassword\(/);
@@ -25,8 +27,7 @@ test('CP-A1: auth-public.js uses _autocuan_salt_2024 prehash across login, regis
   assert.equal((authJs.match(/hashPassword\(/g) || []).length >= 4, true);
 
   // Confirm compatibility against both V6.5 k1 scrypt and legacy 64-hex stored credentials
-  const plain = 'SandiLamaV65#2026';
-  const clientHash = v65ClientHash(plain);
+  const clientHash = await deriveV65DigestHex('UjiKompatibilitasV65#2026');
   const k1Stored = passwordCredential.protectClientHash(clientHash);
   assert.equal(passwordCredential.verifyStoredCredential(k1Stored, clientHash).ok, true);
   assert.equal(passwordCredential.verifyStoredCredential(clientHash, clientHash).ok, true);
