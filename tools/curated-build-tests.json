@@ -881,5 +881,6 @@
   "test/v7-phase5c-security.test.js",
   "test/v7-phase5d-ui-qa.test.js",
   "test/v7-phase6-r6f-verification.test.js",
-  "test/v7-precutover-regression.test.js"
+  "test/v7-precutover-regression.test.js",
+  "test/v7-docs-consolidation.test.js"
 ]
