@@ -205,6 +205,16 @@ test('Pre-cutover DB compatibility: subscription_payment_settings priority + zer
       account_number: '4231080125',
       account_holder: 'Budi Kuatno'
     });
+
+    // 5. Legacy 11-char production VOUCHER_CODE_PEPPER compatibility + <8 fail-closed check
+    const vouchers = require('../lib/vouchers');
+    const subCap = require('../lib/subscription-capability');
+    process.env.VOUCHER_CODE_PEPPER = '11charpeppe';
+    assert.match(vouchers.voucherCodeHash('AC-ABCD23456789'), /^[a-f0-9]{64}$/);
+    assert.equal(subCap.hasVoucherAdminConfiguration({ TELEGRAM_VERIFY_BOT_TOKEN: '1234567890:abcdefg', VOUCHER_CODE_PEPPER: '11charpeppe' }), true);
+    process.env.VOUCHER_CODE_PEPPER = 'short';
+    assert.throws(() => vouchers.voucherCodeHash('AC-ABCD23456789'), /voucher unavailable/);
+    assert.equal(subCap.hasVoucherAdminConfiguration({ TELEGRAM_VERIFY_BOT_TOKEN: '1234567890:abcdefg', VOUCHER_CODE_PEPPER: 'short' }), false);
   } finally {
     if (prevPepper !== undefined) process.env.VOUCHER_CODE_PEPPER = prevPepper;
     fs.rmSync(tmpStore, { recursive: true, force: true });
