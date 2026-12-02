@@ -1892,6 +1892,23 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Recovery reset link route: lib/auth-recovery.js emits /?reset_token=<tok>
+  // for V6 compatibility, while V7 serves the Landing page at /. Redirect to
+  // /reset-password cleanly with strictly validated token characters so V7
+  // opens the Reset Sandi form directly instead of dropping on Landing.
+  if (
+    (pathname === '/' || pathname === '/landing' || pathname === '/index.html') &&
+    parsedUrl.searchParams.has('reset_token')
+  ) {
+    const rawTok = String(parsedUrl.searchParams.get('reset_token') || '').trim();
+    const safeTok = /^[A-Za-z0-9_-]{1,128}$/.test(rawTok) ? rawTok : '';
+    const loc = safeTok ? ('/reset-password?reset_token=' + encodeURIComponent(safeTok)) : '/reset-password';
+    res.statusCode = 302;
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Location', loc);
+    return res.end();
+  }
+
   // 2. Route rewrites for SPA / HTML pages
   //
   // The SPA reads its initial view from `window.location.search`, so a short path

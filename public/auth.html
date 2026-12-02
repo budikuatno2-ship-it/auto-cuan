@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Auto Cuan: Akun dan Keamanan</title>
-  <link rel="stylesheet" href="/fonts/ac-fonts.css">
-  <link rel="stylesheet" href="/css/tokens.css">
-  <link rel="stylesheet" href="/css/motion.css">
-  <link rel="stylesheet" href="/css/auth.css">
-  <script src="/theme-boot.js"></script>
+  <link rel="stylesheet" href="/fonts/ac-fonts.css?v=20261202v7r2">
+  <link rel="stylesheet" href="/css/tokens.css?v=20261202v7r2">
+  <link rel="stylesheet" href="/css/motion.css?v=20261202v7r2">
+  <link rel="stylesheet" href="/css/auth.css?v=20261202v7r2">
+  <script src="/theme-boot.js?v=20261202v7r2"></script>
 </head>
 <body class="au-page">
   <a class="ac-skip-link" href="#authCard">Lewati ke formulir akun</a>
@@ -164,12 +164,17 @@
 
         <div id="panelReset" role="tabpanel" aria-labelledby="tabReset" hidden>
           <form class="au-form" id="resetRequestForm" novalidate>
-            <div style="font-size:0.85rem; color:var(--ac-ink-2);">Masukkan username akun terdaftar yang sudah menautkan Telegram. Server akan mengirim permintaan konfirmasi ke bot Telegram resmi, lalu menerbitkan tautan reset satu kali pakai.</div>
+            <div style="font-size:0.85rem; color:var(--ac-ink-2);">Masukkan Gmail atau username akun terdaftar yang sudah menautkan Telegram. Server akan mengirim permintaan konfirmasi ke bot Telegram resmi, lalu menerbitkan tautan reset satu kali pakai.</div>
             <div class="au-field">
-              <label for="resetUsername">Username Akun Terdaftar</label>
-              <input class="au-input" id="resetUsername" type="text" autocomplete="username" placeholder="username akun Anda (2-30 karakter)" value="">
+              <label for="resetUsername">Email Gmail atau Username Terdaftar</label>
+              <input class="au-input" id="resetUsername" type="text" autocomplete="username" placeholder="nama@gmail.com atau username" value="">
             </div>
             <button type="submit" class="au-btn au-btn-primary" id="resetRequestBtn">Kirim Permintaan ke Telegram</button>
+            <div class="au-approval-panel" id="resetRequestConfirmPanel" hidden>
+              <strong>Konfirmasi Reset Dikirim ke Telegram</strong>
+              <div style="font-size:0.84rem; color:var(--ac-ink-2);">Buka bot verifikasi resmi <strong>@AutoCuanVerificationBot</strong>, ketuk tombol <strong>Konfirmasi Reset</strong> pada pesan terbaru, lalu buka tautan reset satu kali pakai (berlaku 10 menit).</div>
+              <a class="au-btn au-btn-primary" id="resetTgBotLink" href="https://t.me/AutoCuanVerificationBot" target="_blank" rel="noopener noreferrer">Buka @AutoCuanVerificationBot</a>
+            </div>
             <button type="button" class="au-btn au-btn-ghost" id="switchToResetTokenBtn">Sudah Membuka Tautan / Punya Token Reset?</button>
           </form>
 
@@ -203,7 +208,7 @@
     </div>
   </main>
 
-  <script src="/js/icons.js"></script>
-  <script src="/js/auth-public.js"></script>
+  <script src="/js/icons.js?v=20261202v7r2"></script>
+  <script src="/js/auth-public.js?v=20261202v7r2"></script>
 </body>
 </html>

@@ -763,7 +763,20 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ success: false, error: GENERIC_CREDENTIAL_ERROR });
     }
 
-    const credentialCheck = passwordCredential.verifyStoredCredential(user.password_hash, passwordHash);
+    const rawFallbackHash = (req.body && req.body.fallbackPasswordHash) || '';
+    const fallbackPasswordHash = /^[a-f0-9]{64}$/i.test(String(rawFallbackHash).trim())
+      ? String(rawFallbackHash).trim().toLowerCase()
+      : null;
+
+    let credentialCheck = passwordCredential.verifyStoredCredential(user.password_hash, passwordHash);
+    let upgradeFromFallback = false;
+    if (!credentialCheck.ok && fallbackPasswordHash && fallbackPasswordHash !== String(passwordHash).trim().toLowerCase()) {
+      const legacyCheck = passwordCredential.verifyStoredCredential(user.password_hash, fallbackPasswordHash);
+      if (legacyCheck.ok) {
+        credentialCheck = { ok: true, needsUpgrade: true };
+        upgradeFromFallback = true;
+      }
+    }
 
     // Every account, including the historical `budi` admin, authenticates through
     // the standard database credential check. The old hardcoded legacy hash path
@@ -776,11 +789,10 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ success: false, error: GENERIC_CREDENTIAL_ERROR });
     }
 
-    // Transparent migration from the historical raw client prehash. The update
-    // is compare-and-swap so concurrent successful logins cannot clobber a newer
-    // credential. Migration failure does not lock the user out; it can retry on
-    // the next successful login.
-    if (credentialCheck.needsUpgrade) {
+    // Transparent migration from the historical raw client prehash or pre-hotfix
+    // unpeppered hash. The update is compare-and-swap so concurrent successful logins
+    // cannot clobber a newer credential. Migration failure does not lock the user out.
+    if (credentialCheck.needsUpgrade || upgradeFromFallback) {
       try {
         const protectedCredential = passwordCredential.protectClientHash(passwordHash);
         const upgraded = await supabase
