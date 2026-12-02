@@ -48,7 +48,7 @@
   </header>
 
   <div class="lp-drawer" id="lpMobileDrawer" hidden aria-modal="true" role="dialog" aria-label="Menu navigasi seluler">
-    <a href="#lpShowcase">Kokpit Meja Riset</a>
+    <a href="#lpShowcase">Kokpit Chart &amp; Riset</a>
     <a href="#observatorium">Observatorium Kapabilitas</a>
     <a href="#pilar-riset">Kompas 8 Pilar BEI</a>
     <a href="#kalkulator-risiko">Kalkulator Posisi &amp; Risiko</a>
@@ -65,6 +65,7 @@
     <!-- Band 1: Cinematic Two-Tier 3-Layer Hero Stage -->
     <section class="lp-hero is-inview" aria-labelledby="heroHeading">
       <div class="lp-hero-backdrop" aria-hidden="true">
+        <canvas class="lp-hero-canvas" id="lpAmbientCanvas"></canvas>
         <svg class="lp-hero-ambient" id="lpHeroAmbientSvg" viewBox="0 0 1280 620" preserveAspectRatio="xMidYMid slice">
           <g class="lp-kawung-orbit">
             <circle class="lp-hero-arc lp-hero-arc-outer" cx="640" cy="340" r="286" fill="none" />
@@ -141,74 +142,99 @@
             <a class="lp-sat-footlink" href="#observatorium" data-jump-obs="2">Bedah Bandarmologi &amp; Arus Asing</a>
           </aside>
 
-          <!-- Center Stage: Interactive 4-Tab Decision Desk -->
-          <div class="lp-desk lp-hero-desk is-inview" id="lpShowcase" aria-label="Kokpit Meja Riset Auto Cuan">
+          <!-- Center Stage: Interactive Public Benchmark Chart & Research Showcase (0 Screener Picks Exposed) -->
+          <div class="lp-desk lp-hero-desk is-inview" id="lpShowcase" aria-label="Kokpit Chart Benchmark Publik Auto Cuan">
             <div class="lp-desk-ambient-sweep" aria-hidden="true"></div>
+            <div class="lp-desk-spotlight" aria-hidden="true"></div>
             <div class="lp-desk-head">
-              <div class="lp-tabs" role="tablist" aria-label="Mode Meja Riset">
+              <div class="lp-tabs" role="tablist" aria-label="Mode Pratinjau Kokpit">
                 <div class="lp-tab-indicator" id="lpTabIndicator" aria-hidden="true"></div>
-                <button type="button" class="lp-tab" role="tab" id="tabBtnScreener" aria-selected="true" data-desk-tab="screener">Screener</button>
-                <button type="button" class="lp-tab" role="tab" id="tabBtnChart" aria-selected="false" data-desk-tab="chart">Chart Konteks</button>
+                <button type="button" class="lp-tab" role="tab" id="tabBtnChart" aria-selected="true" data-desk-tab="chart">Chart Benchmark</button>
+                <button type="button" class="lp-tab" role="tab" id="tabBtnWorkflow" aria-selected="false" data-desk-tab="workflow">Alur Riset</button>
                 <button type="button" class="lp-tab" role="tab" id="tabBtnSector" aria-selected="false" data-desk-tab="sector">Napas Sektor</button>
-                <button type="button" class="lp-tab" role="tab" id="tabBtnPillar" aria-selected="false" data-desk-tab="pillar">Skor 8 Pilar</button>
+                <button type="button" class="lp-tab" role="tab" id="tabBtnPillar" aria-selected="false" data-desk-tab="pillar">Konsep 8 Pilar</button>
               </div>
-              <span class="lp-desk-badge" id="lpDeskContextTag">Data EOD BEI</span>
+              <span class="lp-desk-badge" id="lpDeskContextTag">Benchmark EOD BEI</span>
             </div>
 
-            <!-- Panel 1: Screener 3 Horizon -->
-            <div id="deskPanelScreener" role="tabpanel" aria-labelledby="tabBtnScreener">
-              <div class="lp-horizon-bar">
-                <div class="lp-pill-group" role="group" aria-label="Pilih horizon screener">
-                  <button type="button" class="lp-pill" aria-pressed="true" data-horizon="swing">Swing (7-30H)</button>
-                  <button type="button" class="lp-pill" aria-pressed="false" data-horizon="short_swing">Short Swing (3-10H)</button>
-                  <button type="button" class="lp-pill" aria-pressed="false" data-horizon="potensi_besok">Potensi Besok</button>
+            <!-- Panel 1 (Default): Interactive Public Benchmark Chart Showcase -->
+            <div id="deskPanelChart" role="tabpanel" aria-labelledby="tabBtnChart">
+              <div class="lp-chart-controls">
+                <div class="lp-pill-group" id="lpChartTickerPills" role="group" aria-label="Pilih saham benchmark non-screener">
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="true" data-chart-ticker="BBCA">BBCA</button>
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="false" data-chart-ticker="BMRI">BMRI</button>
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="false" data-chart-ticker="BBRI">BBRI</button>
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="false" data-chart-ticker="TLKM">TLKM</button>
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="false" data-chart-ticker="ASII">ASII</button>
                 </div>
-                <span class="lp-horizon-hint" id="lpHorizonSummary">Klik emiten untuk sinkronisasi chart &amp; lot</span>
+                <div class="lp-pill-group" role="group" aria-label="Rentang bar EOD">
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="true" data-chart-range="45">45H</button>
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="false" data-chart-range="75">75H</button>
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="false" data-chart-range="110">110H</button>
+                </div>
               </div>
-
-              <div class="lp-table-wrap">
-                <table class="lp-table" aria-label="Sampel hasil screener EOD">
-                  <thead>
-                    <tr>
-                      <th>Emiten</th>
-                      <th class="ac-num">Harga (Rp)</th>
-                      <th class="ac-num">Skor</th>
-                      <th class="ac-num lp-hide-sm">Vol 20H</th>
-                      <th class="ac-num">RSI 14</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody id="lpScreenerBody">
-                    <tr><td colspan="6" style="padding:24px; text-align:center; color:var(--ac-ink-3);">Memuat data screener dari server...</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Panel 2: Chart Konteks SVG Interaktif -->
-            <div id="deskPanelChart" role="tabpanel" aria-labelledby="tabBtnChart" hidden>
-              <div class="lp-horizon-bar">
-                <div class="lp-pill-group" id="lpChartTickerPills" role="group" aria-label="Pilih emiten pratinjau chart">
-                  <button type="button" class="lp-pill" aria-pressed="true" data-chart-ticker="BBCA">BBCA</button>
-                  <button type="button" class="lp-pill" aria-pressed="false" data-chart-ticker="BMRI">BMRI</button>
-                  <button type="button" class="lp-pill" aria-pressed="false" data-chart-ticker="BBRI">BBRI</button>
-                  <button type="button" class="lp-pill" aria-pressed="false" data-chart-ticker="TLKM">TLKM</button>
+              <div class="lp-chart-tools-row">
+                <div class="lp-pill-group" role="group" aria-label="Toggle indikator teknikal">
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="true" data-chart-ind="ema20">EMA 20</button>
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="true" data-chart-ind="ema50">EMA 50</button>
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="false" data-chart-ind="sr">Area S/R Demo</button>
+                  <button type="button" class="lp-pill lp-pill-sm" aria-pressed="false" id="lpChartDrawBtn">Demo Garis Tren</button>
                 </div>
                 <span class="lp-horizon-hint" id="lpChartHoverReadout">Arahkan kursor ke candle untuk rincian OHLC</span>
               </div>
               <div class="lp-chart-box">
                 <div class="lp-chart-meta">
-                  <div><strong id="lpChartTitle">BBCA · Bank Central Asia Tbk</strong> <span class="lp-badge lp-badge-brand" id="lpChartCloseBadge">-</span></div>
+                  <div>
+                    <strong id="lpChartTitle">BBCA · Benchmark Pasar BEI</strong>
+                    <span class="lp-badge lp-badge-brand" id="lpChartCloseBadge">-</span>
+                    <span class="lp-badge lp-badge-neutral" title="Emiten contoh acuan pasar, bukan output screener privat">BENCHMARK NON-SCREENER</span>
+                  </div>
                   <div style="color:var(--ac-ink-3); font-family:var(--ac-font-mono);" id="lpChartDateRange">-</div>
                 </div>
-                <svg class="lp-svg-chart" id="lpChartSvg" viewBox="0 0 640 248" role="img" aria-label="Grafik candlestick dan EMA20"></svg>
+                <svg class="lp-svg-chart" id="lpChartSvg" viewBox="0 0 640 264" role="img" aria-label="Grafik candlestick benchmark BEI dengan indikator EMA dan simulasi garis tren"></svg>
+                <div class="lp-chart-demo-bar">
+                  <span id="lpChartDrawHint">Aktifkan <strong>Demo Garis Tren</strong> untuk mencoba alat gambar klik-ke-klik pada kanvas EOD ini (mode ilustrasi).</span>
+                  <button type="button" class="lp-pill" id="lpChartDrawClearBtn" hidden>Hapus Garis Demo</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: Animated Research Workflow & Private Screener Access Gate -->
+            <div id="deskPanelWorkflow" role="tabpanel" aria-labelledby="tabBtnWorkflow" hidden>
+              <div class="lp-horizon-bar">
+                <span class="lp-horizon-hint">Arsitektur tertutup: hasil penyaringan saham hanya terbuka di Workspace terautentikasi.</span>
+                <span class="lp-badge lp-badge-brand">Privat Member</span>
+              </div>
+              <div class="lp-workflow-grid">
+                <div class="lp-wf-node">
+                  <span class="lp-wf-step">01 · SEMESTA EOD</span>
+                  <strong>Audit 900+ Emiten BEI</strong>
+                  <p>Membaca candle OHLCV, kalender bursa resmi, serta validasi fraksi papan reguler &amp; FCA.</p>
+                </div>
+                <div class="lp-wf-node">
+                  <span class="lp-wf-step">02 · 8 PILAR TERUKUR</span>
+                  <strong>Tren, Dana Asing &amp; Bandarmologi</strong>
+                  <p>Menghitung D = ALL - Foreign, RSI 14, lonjakan volume 20H, dan kualitas TTM emiten.</p>
+                </div>
+                <div class="lp-wf-node">
+                  <span class="lp-wf-step">03 · WORKSPACE PRIVAT</span>
+                  <strong>Screener 3 Horizon + Trade Plan</strong>
+                  <p>Hasil akhir 3 horizon, level Entry/SL/TP, dan R:R bersih hanya dapat diakses setelah Masuk.</p>
+                </div>
+              </div>
+              <div class="lp-workflow-gate-banner">
+                <div>
+                  <strong>Butuh hasil Screener internal?</strong>
+                  <span>Masuk atau verifikasi akun untuk membuka Screener 3 Horizon dan Chart Workstation lengkap.</span>
+                </div>
+                <a href="/screener" id="lpOpenScreenerBtn" data-protected-route="screener" class="lp-btn lp-btn-primary lp-btn-sm">Buka Screener</a>
               </div>
             </div>
 
             <!-- Panel 3: Napas Sektor -->
             <div id="deskPanelSector" role="tabpanel" aria-labelledby="tabBtnSector" hidden>
               <div class="lp-horizon-bar">
-                <span class="lp-horizon-hint">Peringkat kekuatan sektor BEI berdasar rasio emiten menguat</span>
+                <span class="lp-horizon-hint">Peringkat rata-rata pergerakan kelompok sektor BEI berdasar data pasar EOD</span>
                 <span class="lp-badge lp-badge-neutral" id="lpSectorBreadthCount">- sektor</span>
               </div>
               <div class="lp-sector-list" id="lpSectorList">
@@ -216,34 +242,34 @@
               </div>
             </div>
 
-            <!-- Panel 4: Skor 8 Pilar -->
+            <!-- Panel 4: Konsep 8 Pilar -->
             <div id="deskPanelPillar" role="tabpanel" aria-labelledby="tabBtnPillar" hidden>
               <div class="lp-horizon-bar">
-                <span class="lp-horizon-hint" id="lpPillarDeskTitle">Rincian 8 Pilar Emiten Terpilih</span>
-                <button type="button" class="lp-pill" id="lpPillarSyncCalcBtn">Gunakan di Kalkulator</button>
+                <span class="lp-horizon-hint" id="lpPillarDeskTitle">Arsitektur Konseptual 8 Pilar Penilaian Auto Cuan (Ilustrasi Bobot Model)</span>
+                <a href="#pilar-riset" class="lp-pill" style="text-decoration:none; display:inline-flex; align-items:center;">Jelajahi Kompas</a>
               </div>
               <div class="lp-pillar-bars" id="lpPillarBars"></div>
             </div>
 
             <div class="lp-desk-foot">
-              <span id="lpDeskFooterLeft">Sumber: Snapshot EOD terverifikasi</span>
+              <span id="lpDeskFooterLeft">Benchmark pasar publik EOD · Hasil screener privat terlindungi sesi akun</span>
               <a href="/analisis-saham" id="lpOpenFullChartBtn" data-protected-route="analisis-saham" class="lp-foot-cta">Buka Chart Workstation Penuh</a>
             </div>
           </div>
 
-          <!-- Right Floating Satellite: Live Synchronized Candlestick Mini + Plan Context -->
-          <aside class="lp-stage-sat lp-sat-right" aria-label="Pratinjau candlestick sinkron emiten">
+          <!-- Right Floating Satellite: Live Synchronized Benchmark Sparkline -->
+          <aside class="lp-stage-sat lp-sat-right" aria-label="Pratinjau candlestick benchmark BEI">
             <div class="lp-sat-head">
-              <span class="lp-sat-label">KONTEKS CHART EOD</span>
+              <span class="lp-sat-label">BENCHMARK EOD</span>
               <span class="lp-badge lp-badge-brand" id="lpSatChartTicker">BBCA</span>
             </div>
             <div class="lp-sat-price-row">
               <strong id="lpSatChartPrice">Rp -</strong>
               <span class="ac-num" id="lpSatChartDate">-</span>
             </div>
-            <svg class="lp-sat-svg" id="lpHeroSatChartSvg" viewBox="0 0 280 124" role="img" aria-label="Kurva harga dan EMA20 emiten"></svg>
+            <svg class="lp-sat-svg" id="lpHeroSatChartSvg" viewBox="0 0 280 124" role="img" aria-label="Kurva harga dan EMA20 emiten benchmark"></svg>
             <div class="lp-sat-footmeta">
-              <span>Fraksi &amp; risiko terukur</span>
+              <span>Ilustrasi kurva pasar</span>
               <a href="#kalkulator-risiko" class="lp-sat-calclink">Simulasi Lot</a>
             </div>
           </aside>
@@ -513,10 +539,10 @@
         <div class="lp-calc-grid">
           <form class="lp-card" id="lpCalcForm" novalidate>
             <div class="lp-calc-presets">
-              <span style="font-size:var(--ac-fs-xs); font-weight:700; color:var(--ac-ink-3); text-transform:uppercase; letter-spacing:0.05em;">Skenario cepat:</span>
-              <button type="button" class="lp-pill lp-preset-btn" data-preset-entry="9800" data-preset-sl="9450" data-preset-tp="10650" data-preset-ticker="BBCA">BBCA (Rp 9.800)</button>
-              <button type="button" class="lp-pill lp-preset-btn" data-preset-entry="4620" data-preset-sl="4400" data-preset-tp="5100" data-preset-ticker="BBRI">BBRI (Rp 4.620)</button>
-              <button type="button" class="lp-pill lp-preset-btn" data-preset-entry="145" data-preset-sl="136" data-preset-tp="168" data-preset-ticker="Saham < Rp 200">Saham Tick Rp 1</button>
+              <span style="font-size:var(--ac-fs-xs); font-weight:700; color:var(--ac-ink-3); text-transform:uppercase; letter-spacing:0.05em;">Simulasi cepat (Ilustrasi):</span>
+              <button type="button" class="lp-pill lp-preset-btn" data-preset-entry="9800" data-preset-sl="9450" data-preset-tp="10650" data-preset-ticker="Ilustrasi Contoh A (Fraksi 25)">Contoh A (Rp 9.800)</button>
+              <button type="button" class="lp-pill lp-preset-btn" data-preset-entry="4620" data-preset-sl="4400" data-preset-tp="5100" data-preset-ticker="Ilustrasi Contoh B (Fraksi 10)">Contoh B (Rp 4.620)</button>
+              <button type="button" class="lp-pill lp-preset-btn" data-preset-entry="145" data-preset-sl="136" data-preset-tp="168" data-preset-ticker="Ilustrasi Papan FCA (Tick Rp 1)">Papan FCA Tick Rp 1</button>
             </div>
 
             <div class="lp-form-grid">
@@ -562,7 +588,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
               <div>
                 <div style="font-size:var(--ac-fs-xs); font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ac-ink-3);">Tiket Kalibrasi Ukuran Posisi</div>
-                <strong id="calcScenarioLabel" style="font-size:var(--ac-fs-md); color:var(--ac-ink);">Skenario Aktif: BBCA</strong>
+                <strong id="calcScenarioLabel" style="font-size:var(--ac-fs-md); color:var(--ac-ink);">Simulasi Ilustrasi: Contoh A (Fraksi 25)</strong>
               </div>
               <span class="lp-badge lp-badge-brand" id="calcConstraintBadge">Budget Risiko</span>
             </div>

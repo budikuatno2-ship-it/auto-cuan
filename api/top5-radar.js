@@ -14,6 +14,7 @@ const path = require('path');
 
 const readiness = require('../lib/readiness-engine.js');
 const chartT1Policy = require('../lib/chart-t1-policy.js');
+const { resolveScreenerViewer, setPrivateNoStoreHeaders } = require('../lib/screener-auth.js');
 
 const TOP5_FILE = path.resolve(__dirname, '..', 'data', 'top5-radar.json');
 
@@ -258,12 +259,50 @@ function loadTop5Data() {
   }
 }
 
+function redactTop5PlansForTier(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  const redactRow = (r) => {
+    if (!r || typeof r !== 'object') return r;
+    const copy = Object.assign({}, r);
+    for (const k of ['entry_low', 'entry_high', 'entry1', 'entry2', 'entry', 'entry_area', 'sl', 'stop_loss', 'tp1', 'tp2', 'tp', 'rr', 'risk_reward', 'rr_engine']) {
+      if (k in copy) copy[k] = null;
+    }
+    copy.plan_redacted_for_tier = true;
+    return copy;
+  };
+  const out = Object.assign({}, payload, { plan_redacted_for_tier: true });
+  for (const key of ['picks', 'top5', 'top5_picks', 'top20']) {
+    if (Array.isArray(out[key])) out[key] = out[key].map(redactRow);
+  }
+  if (out.categories && typeof out.categories === 'object') {
+    const cats = {};
+    for (const k of Object.keys(out.categories)) {
+      cats[k] = Array.isArray(out.categories[k]) ? out.categories[k].map(redactRow) : out.categories[k];
+    }
+    out.categories = cats;
+  }
+  return out;
+}
+
 async function handler(req, res) {
   try {
-    const data = loadTop5Data();
-    if (res && typeof res.setHeader === 'function') {
-      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    setPrivateNoStoreHeaders(res);
+    let allowPlans = false;
+    if (req && req._internalTop5Authorized === true) {
+      allowPlans = true;
+    } else {
+      const viewer = await resolveScreenerViewer(req);
+      if (!viewer.ok) {
+        const denied = { success: false, code: viewer.code || 'UNAUTHENTICATED', error: viewer.error || 'Autentikasi diperlukan untuk mengakses Top 5 Radar.' };
+        if (res && typeof res.status === 'function') return res.status(viewer.status || 401).json(denied);
+        return denied;
+      }
+      allowPlans = Boolean(viewer.premium === true);
     }
+
+    const rawData = loadTop5Data();
+    const data = allowPlans ? rawData : redactTop5PlansForTier(rawData);
+    setPrivateNoStoreHeaders(res);
     if (res && typeof res.status === 'function') {
       return res.status(200).json(data);
     }

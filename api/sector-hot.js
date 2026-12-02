@@ -576,28 +576,26 @@ if (!supabase) {
       });
     }
 
-    // === LANDING SHOWCASE: READ (public, no auth required) ===
-    // Returns a pre-built snapshot of review data for the landing page hero card.
-    // No live market data; only reads from kv_store (populated by landing-snapshot-refresh).
+    // === LANDING SHOWCASE: READ (public, sanitized — never expose private screener picks) ===
     if (action === 'landing-snapshot') {
-      res.setHeader('Cache-Control', 'public, max-age=900, s-maxage=900'); // 15 min CDN cache
-      const cacheKey = 'landing-snapshot';
-      const cached = hotSectorCache.get(cacheKey);
-      if (cached) {
-        setHeaderSafe(res, 'X-Cache', 'HIT');
-        return res.status(200).json(cached);
-      }
+      res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
+      res.setHeader('Vary', 'Cookie');
       try {
         const snap = await landingShowcase.getSnapshot(supabase);
-        const payload = {
+        const raw = snap && snap.snapshot ? snap.snapshot : null;
+        const safeSnap = raw ? Object.assign({}, raw, {
+          public_redacted: true,
+          dt_signals: [],
+          top_picks: [],
+          horizons: undefined,
+          sectors: Array.isArray(raw.sectors) ? raw.sectors.map((s) => Object.assign({}, s, { leader: null })) : []
+        }) : null;
+        return res.status(200).json({
           success: true,
-          snapshot: snap.snapshot,
-          stale: snap.stale,
-          updated_at: snap.updated_at || null
-        };
-        hotSectorCache.set(cacheKey, payload, 30 * 1000);
-        setHeaderSafe(res, 'X-Cache', 'MISS');
-        return res.status(200).json(payload);
+          snapshot: safeSnap,
+          stale: Boolean(snap && snap.stale),
+          updated_at: (snap && snap.updated_at) || null
+        });
       } catch (e) {
         return res.status(200).json({ success: false, snapshot: null, stale: true });
       }
@@ -8959,6 +8957,7 @@ async function handleWebDailyPicks(req, res, supabase) {
     const top5File = path.join(__dirname, "..", "data", "top5-radar.json");
     if (fs.existsSync(top5File)) {
       try {
+        req._internalTop5Authorized = true;
         const top5Api = require("./top5-radar");
         return await top5Api(req, res);
       } catch (_) {}

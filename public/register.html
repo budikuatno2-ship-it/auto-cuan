@@ -75,7 +75,7 @@
       var lede = document.getElementById('lede');
 
       async function sha256Hex(value) {
-        var bytes = new TextEncoder().encode(value);
+        var bytes = new TextEncoder().encode(String(value || '') + '_autocuan_salt_2024');
         var digest = await crypto.subtle.digest('SHA-256', bytes);
         return Array.from(new Uint8Array(digest)).map(function (b) {
           return b.toString(16).padStart(2, '0');

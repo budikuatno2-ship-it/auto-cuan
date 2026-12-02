@@ -26,14 +26,125 @@
   }
 
   var heroAmbientSvg = document.getElementById('lpHeroAmbientSvg');
-  function syncSvgAnimations() {
-    if (!heroAmbientSvg || typeof heroAmbientSvg.pauseAnimations !== 'function') return;
-    try {
-      var pause = isMotionReduced() || document.hidden || (heroSectionEl && !heroSectionEl.classList.contains('is-inview'));
-      if (pause) heroAmbientSvg.pauseAnimations();
-      else heroAmbientSvg.unpauseAnimations();
-    } catch (_) {}
+  var ambientCanvas = document.getElementById('lpAmbientCanvas');
+  var ambientCtx = ambientCanvas && ambientCanvas.getContext ? ambientCanvas.getContext('2d') : null;
+  var ambientRafId = 0;
+  var ambientPhase = 0;
+  var pointerNx = 0;
+  var pointerNy = 0;
+  var scrollVelocityBoost = 0;
+  var lastScrollY = 0;
+
+  function drawAmbientFrame(ts) {
+    ambientRafId = 0;
+    if (!ambientCanvas || !ambientCtx || isMotionReduced() || document.hidden || (heroSectionEl && !heroSectionEl.classList.contains('is-inview'))) {
+      return;
+    }
+    var w = ambientCanvas.width;
+    var h = ambientCanvas.height;
+    if (!w || !h) return;
+
+    scrollVelocityBoost *= 0.92;
+    if (scrollVelocityBoost < 0.01) scrollVelocityBoost = 0;
+    ambientPhase = (ts || performance.now()) * 0.00062;
+    var isDark = htmlEl.getAttribute('data-theme') === 'dark';
+    var jadeRgb = isDark ? '61, 199, 155' : '14, 102, 80';
+    var goldRgb = isDark ? '224, 181, 86' : '181, 130, 37';
+    var boost = Math.min(0.65, scrollVelocityBoost);
+
+    ambientCtx.clearRect(0, 0, w, h);
+
+    // Dual kinetic Bezier spectral waves driven smoothly by phase + scroll velocity + pointer parallax
+    var waves = [
+      { rgb: jadeRgb, amp: h * (0.082 + boost * 0.04), freq: 0.0042, speed: 1.05, yBase: h * 0.56, alpha: isDark ? 0.17 : 0.11 },
+      { rgb: goldRgb, amp: h * (0.058 + boost * 0.03), freq: 0.0056, speed: -0.78, yBase: h * 0.65, alpha: isDark ? 0.14 : 0.095 },
+      { rgb: jadeRgb, amp: h * (0.042 + boost * 0.02), freq: 0.0072, speed: 1.38, yBase: h * 0.41, alpha: isDark ? 0.10 : 0.06 }
+    ];
+    for (var wi = 0; wi < waves.length; wi++) {
+      var wv = waves[wi];
+      ambientCtx.beginPath();
+      var step = Math.max(22, Math.floor(w / 30));
+      for (var x = 0; x <= w + step; x += step) {
+        var y = wv.yBase +
+          Math.sin(x * wv.freq + ambientPhase * wv.speed + pointerNx * 1.15) * wv.amp +
+          Math.cos(x * wv.freq * 0.45 - ambientPhase * 0.65) * (wv.amp * 0.45) +
+          pointerNy * 16;
+        if (x === 0) ambientCtx.moveTo(x, y);
+        else ambientCtx.lineTo(x, y);
+      }
+      ambientCtx.strokeStyle = 'rgba(' + wv.rgb + ', ' + wv.alpha + ')';
+      ambientCtx.lineWidth = 1.75;
+      ambientCtx.stroke();
+    }
+
+    // Floating geometric Kawung lattice points + subtle vector chords
+    var cols = w < 640 ? 6 : 12;
+    var gap = w / cols;
+    var pts = [];
+    for (var ci = 1; ci < cols; ci++) {
+      var px = ci * gap + Math.sin(ambientPhase * 0.85 + ci) * 12 + pointerNx * 10;
+      var py = h * 0.34 + Math.cos(ambientPhase * 1.0 + ci * 1.25) * (30 + boost * 16) + pointerNy * 12;
+      var r = 1.8 + Math.sin(ambientPhase * 1.45 + ci) * 0.8;
+      pts.push({ x: px, y: py, ci: ci });
+      ambientCtx.beginPath();
+      ambientCtx.arc(px, py, Math.max(0.9, r), 0, Math.PI * 2);
+      ambientCtx.fillStyle = ci % 2 === 0
+        ? 'rgba(' + goldRgb + ', ' + (isDark ? 0.28 : 0.18) + ')'
+        : 'rgba(' + jadeRgb + ', ' + (isDark ? 0.25 : 0.16) + ')';
+      ambientCtx.fill();
+    }
+    ambientCtx.beginPath();
+    for (var pi = 0; pi < pts.length - 1; pi++) {
+      ambientCtx.moveTo(pts[pi].x, pts[pi].y);
+      ambientCtx.lineTo(pts[pi + 1].x, pts[pi + 1].y);
+    }
+    ambientCtx.strokeStyle = 'rgba(' + jadeRgb + ', ' + (isDark ? 0.09 : 0.06) + ')';
+    ambientCtx.lineWidth = 1;
+    ambientCtx.stroke();
+
+    ambientRafId = requestAnimationFrame(drawAmbientFrame);
   }
+
+  function resizeAmbientCanvas() {
+    if (!ambientCanvas || !heroSectionEl) return;
+    var rect = heroSectionEl.getBoundingClientRect();
+    var dpr = Math.min(1.75, window.devicePixelRatio || 1);
+    var targetW = Math.max(1, Math.round(rect.width * dpr));
+    var targetH = Math.max(1, Math.round(rect.height * dpr));
+    if (ambientCanvas.width !== targetW || ambientCanvas.height !== targetH) {
+      ambientCanvas.width = targetW;
+      ambientCanvas.height = targetH;
+    }
+  }
+
+  function syncSvgAnimations() {
+    var pause = isMotionReduced() || document.hidden || (heroSectionEl && !heroSectionEl.classList.contains('is-inview'));
+    if (heroAmbientSvg && typeof heroAmbientSvg.pauseAnimations === 'function') {
+      try {
+        if (pause) heroAmbientSvg.pauseAnimations();
+        else heroAmbientSvg.unpauseAnimations();
+      } catch (_) {}
+    }
+    if (pause) {
+      if (ambientRafId) {
+        cancelAnimationFrame(ambientRafId);
+        ambientRafId = 0;
+      }
+      if (ambientCanvas && ambientCtx && isMotionReduced()) {
+        ambientCtx.clearRect(0, 0, ambientCanvas.width, ambientCanvas.height);
+      }
+    } else if (ambientCanvas && ambientCtx && !ambientRafId) {
+      resizeAmbientCanvas();
+      ambientRafId = requestAnimationFrame(drawAmbientFrame);
+    }
+  }
+
+  window.addEventListener('pagehide', function () {
+    if (ambientRafId) {
+      cancelAnimationFrame(ambientRafId);
+      ambientRafId = 0;
+    }
+  });
 
   var motionBtn = document.getElementById('lpMotionToggle');
   function applyMotionPaused(paused) {
@@ -98,6 +209,7 @@
   });
 
   // Scroll Progress, Multi-Layer Parallax, Observatory Spine, and Desktop Fine-Pointer Perspective
+  var navWrapEl = document.querySelector('.lp-nav-wrap');
   var scrollProgEl = document.getElementById('lpScrollProgress');
   var heroSectionEl = document.querySelector('.lp-hero');
   var showcaseSectionEl = document.getElementById('lpShowcase');
@@ -109,8 +221,11 @@
   function updateScrollProgress() {
     scrollTickPending = false;
     var sy = window.scrollY || window.pageYOffset || 0;
+    scrollVelocityBoost = Math.min(1, scrollVelocityBoost + Math.abs(sy - lastScrollY) * 0.008);
+    lastScrollY = sy;
     var docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     var p = Math.max(0, Math.min(1, sy / docH));
+    if (navWrapEl) navWrapEl.classList.toggle('is-scrolled', sy > 12);
     if (scrollProgEl) scrollProgEl.style.setProperty('--lp-scroll-p', p.toFixed(4));
     if (heroSectionEl && !isMotionReduced()) {
       var heroShift = Math.min(34, Math.max(0, sy * 0.055));
@@ -144,6 +259,8 @@
       var rect = heroSectionEl.getBoundingClientRect();
       var nx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) - 0.5;
       var ny = ((ev.clientY - rect.top) / Math.max(1, rect.height)) - 0.5;
+      pointerNx = nx;
+      pointerNy = ny;
       nextRy = Math.max(-2.6, Math.min(2.6, nx * 5.0));
       nextRx = Math.max(-2.0, Math.min(2.0, -ny * 3.8));
       nextBgX = Math.max(-14, Math.min(14, -nx * 24));
@@ -164,6 +281,31 @@
       stageEl.style.setProperty('--lp-tilt-y', '0deg');
       heroSectionEl.style.setProperty('--lp-bg-x', '0px');
       heroSectionEl.style.setProperty('--lp-bg-y', '0px');
+    });
+  }
+
+  if (showcaseSectionEl && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+    var spotRaf = false;
+    var spotX = '50%';
+    var spotY = '35%';
+    showcaseSectionEl.addEventListener('pointermove', function (ev) {
+      if (isMotionReduced()) return;
+      var rect = showcaseSectionEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      spotX = Math.round(ev.clientX - rect.left) + 'px';
+      spotY = Math.round(ev.clientY - rect.top) + 'px';
+      showcaseSectionEl.classList.add('is-pointer-active');
+      if (!spotRaf) {
+        spotRaf = true;
+        requestAnimationFrame(function () {
+          spotRaf = false;
+          showcaseSectionEl.style.setProperty('--lp-spot-x', spotX);
+          showcaseSectionEl.style.setProperty('--lp-spot-y', spotY);
+        });
+      }
+    }, { passive: true });
+    showcaseSectionEl.addEventListener('pointerleave', function () {
+      showcaseSectionEl.classList.remove('is-pointer-active');
     });
   }
 
@@ -297,9 +439,9 @@
         }).join('');
         return '<svg viewBox="0 0 540 230" role="img" aria-label="Ilustrasi chart workstation dan batas rencana">' +
           '<line x1="28" y1="62" x2="508" y2="62" stroke="var(--ac-pos)" stroke-dasharray="5 4" stroke-width="1.3"/>' +
-          '<text x="456" y="55" fill="var(--ac-pos)" font-size="10.5" font-family="var(--ac-font-mono)">TP1 / R:R TERUKUR</text>' +
+          '<text x="508" y="55" text-anchor="end" fill="var(--ac-pos)" font-size="10.5" font-family="var(--ac-font-mono)">TP1 / R:R TERUKUR</text>' +
           '<line x1="28" y1="168" x2="508" y2="168" stroke="var(--ac-neg)" stroke-dasharray="5 4" stroke-width="1.3"/>' +
-          '<text x="456" y="183" fill="var(--ac-neg)" font-size="10.5" font-family="var(--ac-font-mono)">BATAS STOP LOSS</text>' +
+          '<text x="508" y="183" text-anchor="end" fill="var(--ac-neg)" font-size="10.5" font-family="var(--ac-font-mono)">BATAS STOP LOSS</text>' +
           '<polyline class="lp-ema-line" fill="none" stroke="var(--ac-accent-gold)" stroke-width="2" points="44,162 120,148 196,136 272,126 348,108 424,96 462,82"/>' +
           candles +
         '</svg>';
@@ -444,11 +586,14 @@
   }
   setActiveObservatory(0, false);
 
-  // State & Fetch Helpers for Live Snapshot / Chart / Sectors
+  // State & Fetch Helpers for Public Benchmark Chart / Sectors (0 Screener Picks Exposed)
   var snapshotData = null;
-  var activeHorizon = 'swing';
   var activeChartTicker = 'BBCA';
-  var selectedPick = null;
+  var activeChartRange = 45;
+  var chartIndicators = { ema20: true, ema50: true, sr: false };
+  var chartDrawMode = false;
+  var chartDemoPoints = [];
+  var chartCacheByTicker = Object.create(null);
   var sectorLoaded = false;
 
   function fetchJson(url) {
@@ -467,7 +612,7 @@
 
   function formatRp(v) {
     if (v == null || !Number.isFinite(Number(v))) return '-';
-    return 'Rp ' + nfInt.format(Math.round(Number(v)));
+    return (activeChartTicker === 'IHSG' ? '' : 'Rp ') + nfInt.format(Math.round(Number(v)));
   }
 
   function escapeHtml(s) {
@@ -497,8 +642,8 @@
     moveTabIndicator(activeBtn);
 
     var panels = {
-      screener: document.getElementById('deskPanelScreener'),
       chart: document.getElementById('deskPanelChart'),
+      workflow: document.getElementById('deskPanelWorkflow'),
       sector: document.getElementById('deskPanelSector'),
       pillar: document.getElementById('deskPanelPillar')
     };
@@ -520,7 +665,7 @@
 
     if (tabId === 'chart') loadChartPreview(activeChartTicker);
     if (tabId === 'sector' && !sectorLoaded) loadSectors();
-    if (tabId === 'pillar') renderPillarBreakdown(selectedPick);
+    if (tabId === 'pillar') renderConceptualPillarBars();
   }
 
   deskTabs.forEach(function (btn) {
@@ -529,6 +674,7 @@
     });
   });
   window.addEventListener('resize', function () {
+    resizeAmbientCanvas();
     var cur = deskTabs.find(function (b) { return b.getAttribute('aria-selected') === 'true'; });
     moveTabIndicator(cur);
   });
@@ -537,134 +683,96 @@
     moveTabIndicator(cur);
   }, 50);
 
-  function getHorizonList(horizon) {
-    if (!snapshotData) return [];
-    var h = snapshotData.horizons || {};
-    var node = h[horizon];
-    var arr = Array.isArray(node) ? node : (node && Array.isArray(node.top5) ? node.top5 : []);
-    if (!arr.length && Array.isArray(snapshotData.top_picks)) arr = snapshotData.top_picks;
-    return arr.slice(0, 6);
-  }
-
-  function renderScreenerRows() {
-    var tbody = document.getElementById('lpScreenerBody');
-    if (!tbody) return;
-    var rows = getHorizonList(activeHorizon);
-    if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="6" style="padding:20px; text-align:center; color:var(--ac-ink-3);">Data snapshot belum tersedia untuk horizon ini.</td></tr>';
-      return;
-    }
-    if (!selectedPick || rows.indexOf(selectedPick) === -1) {
-      selectedPick = rows[0];
-    }
-    tbody.innerHTML = rows.map(function (r, i) {
-      var code = r.ticker || r.symbol || '-';
-      var name = r.emiten || r.name || 'Emiten BEI';
-      var price = Number(r.last_price || r.price || r.close || 0);
-      var chg = r.change_pct != null ? Number(r.change_pct) : null;
-      var chgHtml = chg != null
-        ? '<span class="' + (chg >= 0 ? 'ac-pos' : 'ac-neg') + '" style="font-size:0.74rem; margin-left:4px;">(' + (chg >= 0 ? '+' : '') + nfDec.format(chg) + '%)</span>'
-        : '';
-      var score = r.score != null ? nfDec.format(Number(r.score)) : '-';
-      var vol = r.volume_ratio != null ? nfDec.format(Number(r.volume_ratio)) + 'x' : '-';
-      var rsi = r.rsi14 != null ? nfDec.format(Number(r.rsi14)) : '-';
-      var status = r.signal_age_label || r.status || r.readiness || 'Siap';
-      var isSel = selectedPick && (selectedPick.ticker || selectedPick.symbol) === code;
-      var badgeCls = String(status).toUpperCase().indexOf('HIST') >= 0 || String(status).toUpperCase().indexOf('ARSIP') >= 0
-        ? 'lp-badge-warn' : 'lp-badge-brand';
-      return (
-        '<tr data-row-idx="' + i + '" class="lp-row-stagger' + (isSel ? ' is-selected' : '') + '" style="--row-i:' + i + '">' +
-          '<td><div class="lp-ticker-cell"><span class="lp-ticker-code">' + escapeHtml(code) + '</span><span class="lp-ticker-sub">' + escapeHtml(name) + '</span></div></td>' +
-          '<td class="ac-num">' + (price > 0 ? 'Rp ' + nfInt.format(Math.round(price)) + chgHtml : '-') + '</td>' +
-          '<td class="ac-num"><strong>' + escapeHtml(score) + '</strong></td>' +
-          '<td class="ac-num lp-hide-sm">' + escapeHtml(vol) + '</td>' +
-          '<td class="ac-num">' + escapeHtml(rsi) + '</td>' +
-          '<td><span class="lp-badge ' + badgeCls + '">' + escapeHtml(status) + '</span></td>' +
-        '</tr>'
-      );
-    }).join('');
-
-    tbody.querySelectorAll('tr[data-row-idx]').forEach(function (tr) {
-      tr.addEventListener('click', function () {
-        var idx = Number(tr.getAttribute('data-row-idx') || 0);
-        var pick = rows[idx];
-        if (!pick) return;
-        selectedPick = pick;
-        activeChartTicker = pick.ticker || pick.symbol || activeChartTicker;
-        renderScreenerRows();
-        syncPickToCalculator(pick);
-        renderPillarBreakdown(pick);
-        loadChartPreview(activeChartTicker);
-      });
-    });
-  }
-
-  document.querySelectorAll('[data-horizon]').forEach(function (pill) {
-    pill.addEventListener('click', function () {
-      activeHorizon = pill.getAttribute('data-horizon') || 'swing';
-      document.querySelectorAll('[data-horizon]').forEach(function (p) {
-        p.setAttribute('aria-pressed', p === pill ? 'true' : 'false');
-      });
-      selectedPick = null;
-      renderScreenerRows();
-      if (selectedPick && (selectedPick.ticker || selectedPick.symbol)) {
-        activeChartTicker = selectedPick.ticker || selectedPick.symbol;
-        loadChartPreview(activeChartTicker);
-      }
-    });
-  });
-
-  function renderPillarBreakdown(pick) {
+  function renderConceptualPillarBars() {
     var box = document.getElementById('lpPillarBars');
-    var titleEl = document.getElementById('lpPillarDeskTitle');
     if (!box) return;
-    var p = pick || (snapshotData && snapshotData.top_picks && snapshotData.top_picks[0]) || null;
-    if (!p) {
-      box.innerHTML = '<div style="padding:20px; text-align:center; color:var(--ac-ink-3);">Pilih salah satu emiten dari Screener untuk membaca ringkasan indikatornya.</div>';
-      return;
-    }
-    var code = p.ticker || p.symbol || 'BEI';
-    var name = p.emiten || '';
-    if (titleEl) titleEl.textContent = code + (name ? ' · ' + name : '') + ' (' + (p.holding_label || activeHorizon) + ')';
-
-    var score = Math.max(0, Math.min(100, Number(p.score) || 0));
-    var rsi = Math.max(0, Math.min(100, Number(p.rsi14) || 50));
-    var volPct = Math.max(5, Math.min(100, Math.round((Number(p.volume_ratio) || 1) * 35)));
-    var metrics = [
-      ['Skor Komposit 8 Pilar', score, nfDec.format(score) + ' / 100'],
-      ['Momentum RSI (14H)', rsi, p.rsi14 != null ? nfDec.format(p.rsi14) : '-'],
-      ['Partisipasi Volume 20H', volPct, p.volume_ratio != null ? nfDec.format(p.volume_ratio) + 'x rata-rata' : '-'],
-      ['Perubahan Harga 1H', Math.max(8, Math.min(100, 50 + (Number(p.change_pct) || 0) * 6)), p.change_pct != null ? ((Number(p.change_pct) >= 0 ? '+' : '') + nfDec.format(p.change_pct) + '%') : '-']
+    var pillars = [
+      ['01 · Tren & Struktur EMA', 92, 'EMA20/50/200'],
+      ['02 · Momentum RSI 14', 84, 'Sehat / Non-Jenuh'],
+      ['03 · Partisipasi Volume 20H', 88, 'Rasio Lonjakan'],
+      ['04 · Bandarmologi D=ALL-F', 94, 'Arus Terpisah'],
+      ['05 · Arus Modal Asing', 80, 'Net Foreign'],
+      ['06 · Fundamental & TTM', 76, 'Laba & Utang'],
+      ['07 · Likuiditas & FCA BEI', 86, 'ADTV & Papan'],
+      ['08 · Risiko & R:R Bersih', 96, 'Tick & Fee BEI']
     ];
-    box.innerHTML = metrics.map(function (item, bIdx) {
+    box.innerHTML = pillars.map(function (item, bIdx) {
       return (
         '<div class="lp-bar-row">' +
           '<span class="lp-bar-label">' + escapeHtml(item[0]) + '</span>' +
           '<div class="lp-bar-track"><div class="lp-bar-fill" style="width:' + Math.round(item[1]) + '%;--bar-i:' + bIdx + '"></div></div>' +
-          '<span class="ac-num" style="font-weight:700; min-width:94px;">' + escapeHtml(item[2]) + '</span>' +
+          '<span class="ac-num" style="font-weight:700; min-width:110px; text-align:right;">' + escapeHtml(item[2]) + '</span>' +
         '</div>'
       );
     }).join('') +
       '<div style="margin-top:8px; padding:10px 12px; border-radius:var(--r-sm); background:var(--ac-surface-sunken); font-size:var(--ac-fs-xs); color:var(--ac-ink-2);">' +
-        'Rincian 8 Pilar penuh (Tren, Bandarmologi, Arus Asing, Fundamental, Likuiditas, R:R) tersedia setelah masuk ke Workspace.' +
+        'Ilustrasi arsitektur 8 Pilar konseptual. Hasil penyaringan &amp; skor tiap emiten hanya dibuka di Workspace terautentikasi.' +
       '</div>';
   }
 
-  document.getElementById('lpPillarSyncCalcBtn')?.addEventListener('click', function () {
-    syncPickToCalculator(selectedPick);
-    document.getElementById('kalkulator-risiko')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-
-  // Synchronized Chart Context SVG (Both Center Tab + Right Stage Satellite!)
+  // Synchronized Public Benchmark Chart Showcase (Center Panel + Right Satellite)
   document.querySelectorAll('[data-chart-ticker]').forEach(function (pill) {
     pill.addEventListener('click', function () {
       var tk = pill.getAttribute('data-chart-ticker') || 'BBCA';
       activeChartTicker = tk;
+      chartDemoPoints = [];
       document.querySelectorAll('[data-chart-ticker]').forEach(function (p) {
         p.setAttribute('aria-pressed', p === pill ? 'true' : 'false');
       });
       loadChartPreview(tk);
     });
+  });
+
+  document.querySelectorAll('[data-chart-range]').forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      var r = Number(pill.getAttribute('data-chart-range') || 45);
+      activeChartRange = Number.isFinite(r) && r > 10 ? r : 45;
+      chartDemoPoints = [];
+      document.querySelectorAll('[data-chart-range]').forEach(function (p) {
+        p.setAttribute('aria-pressed', p === pill ? 'true' : 'false');
+      });
+      renderActiveChartFromCache();
+    });
+  });
+
+  document.querySelectorAll('[data-chart-ind]').forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      var ind = pill.getAttribute('data-chart-ind');
+      if (!ind) return;
+      chartIndicators[ind] = !chartIndicators[ind];
+      pill.setAttribute('aria-pressed', chartIndicators[ind] ? 'true' : 'false');
+      renderActiveChartFromCache();
+    });
+  });
+
+  var drawBtn = document.getElementById('lpChartDrawBtn');
+  var drawClearBtn = document.getElementById('lpChartDrawClearBtn');
+  var drawHintEl = document.getElementById('lpChartDrawHint');
+  function syncDrawDemoUi() {
+    var svg = document.getElementById('lpChartSvg');
+    if (drawBtn) drawBtn.setAttribute('aria-pressed', chartDrawMode ? 'true' : 'false');
+    if (svg) svg.classList.toggle('is-draw-mode', chartDrawMode);
+    if (drawClearBtn) drawClearBtn.hidden = chartDemoPoints.length === 0;
+    if (drawHintEl) {
+      if (chartDrawMode && chartDemoPoints.length === 0) {
+        drawHintEl.textContent = 'Mode DEMO Garis Tren aktif: klik titik pertama pada area grafik.';
+      } else if (chartDrawMode && chartDemoPoints.length === 1) {
+        drawHintEl.textContent = 'Titik awal terkunci. Klik titik kedua untuk menyelesaikan garis demo.';
+      } else if (chartDemoPoints.length === 2) {
+        drawHintEl.textContent = 'Garis tren DEMO terpasang di kanvas (ilustrasi lokal, bukan sinyal order).';
+      } else {
+        drawHintEl.innerHTML = 'Aktifkan <strong>Demo Garis Tren</strong> untuk mencoba alat gambar klik-ke-klik pada kanvas EOD ini (mode ilustrasi).';
+      }
+    }
+  }
+  drawBtn?.addEventListener('click', function () {
+    chartDrawMode = !chartDrawMode;
+    syncDrawDemoUi();
+  });
+  drawClearBtn?.addEventListener('click', function () {
+    chartDemoPoints = [];
+    syncDrawDemoUi();
+    renderActiveChartFromCache();
   });
 
   function renderSatelliteChart(tk, slice, last) {
@@ -709,88 +817,186 @@
       '<circle cx="' + xAt(slice.length - 1).toFixed(1) + '" cy="' + yAt(Number(last.close)).toFixed(1) + '" r="3.5" fill="var(--ac-accent-gold)" />';
   }
 
-  function loadChartPreview(ticker) {
-    var tk = String(ticker || 'BBCA').toUpperCase();
+  function renderChartFromCandles(tk, payload) {
     var svg = document.getElementById('lpChartSvg');
     var titleEl = document.getElementById('lpChartTitle');
     var badgeEl = document.getElementById('lpChartCloseBadge');
     var dateEl = document.getElementById('lpChartDateRange');
     var hoverEl = document.getElementById('lpChartHoverReadout');
+    var candles = (payload && (payload.candles || payload.ohlcv || payload.data)) || [];
+    if (!Array.isArray(candles) || !candles.length) {
+      if (svg) svg.innerHTML = '<text x="320" y="132" text-anchor="middle" fill="var(--ac-ink-3)" font-size="13">Data chart untuk ' + escapeHtml(tk) + ' tidak tersedia.</text>';
+      return;
+    }
 
-    fetchJson('/api/chart?ticker=' + encodeURIComponent(tk)).then(function (res) {
-      var candles = (res.ok && res.data && (res.data.candles || res.data.ohlcv || res.data.data)) || [];
-      if (!Array.isArray(candles) || !candles.length) {
-        if (svg) svg.innerHTML = '<text x="320" y="124" text-anchor="middle" fill="var(--ac-ink-3)" font-size="13">Data chart untuk ' + escapeHtml(tk) + ' tidak tersedia.</text>';
-        return;
-      }
-      var slice = candles.slice(-45);
-      var last = slice[slice.length - 1];
-      renderSatelliteChart(tk, slice.slice(-30), last);
+    var slice = candles.slice(-activeChartRange);
+    var last = slice[slice.length - 1];
+    renderSatelliteChart(tk, slice.slice(-30), last);
+    if (!svg) return;
 
-      if (!svg) return;
-      if (titleEl) titleEl.textContent = tk + ((res.data && res.data.name) ? ' · ' + res.data.name : ' · Emiten BEI');
-      if (badgeEl) badgeEl.textContent = 'Close ' + formatRp(last.close);
-      if (dateEl) dateEl.textContent = (slice[0].date || slice[0].time || '').slice(0, 10) + ' -> ' + (last.date || last.time || '').slice(0, 10);
+    if (titleEl) titleEl.textContent = tk + (tk === 'IHSG' ? ' · Indeks Harga Saham Gabungan' : ((payload && payload.name) ? ' · ' + payload.name : ' · Benchmark Pasar BEI'));
+    if (badgeEl) badgeEl.textContent = 'Close ' + formatRp(last.close);
+    if (dateEl) dateEl.textContent = (slice[0].date || slice[0].time || '').slice(0, 10) + ' -> ' + (last.date || last.time || '').slice(0, 10);
 
-      var minP = Infinity, maxP = -Infinity;
-      slice.forEach(function (c) {
-        if (Number(c.low) < minP) minP = Number(c.low);
-        if (Number(c.high) > maxP) maxP = Number(c.high);
-      });
-      if (!Number.isFinite(minP) || !Number.isFinite(maxP) || maxP <= minP) { minP = 0; maxP = 1; }
-      var pad = (maxP - minP) * 0.08;
-      minP -= pad; maxP += pad;
+    var minP = Infinity, maxP = -Infinity, maxVol = 1;
+    slice.forEach(function (c) {
+      if (Number(c.low) < minP) minP = Number(c.low);
+      if (Number(c.high) > maxP) maxP = Number(c.high);
+      var v = Number(c.volume || 0);
+      if (Number.isFinite(v) && v > maxVol) maxVol = v;
+    });
+    if (!Number.isFinite(minP) || !Number.isFinite(maxP) || maxP <= minP) { minP = 0; maxP = 1; }
+    var rawMin = minP;
+    var rawMax = maxP;
+    var pad = (maxP - minP) * 0.08;
+    minP -= pad; maxP += pad;
 
-      var W = 640, H = 248, pxL = 16, pxR = 54, pyT = 16, pyB = 22;
-      var plotW = W - pxL - pxR;
-      var plotH = H - pyT - pyB;
-      var xAt = function (i) { return pxL + (i + 0.5) * (plotW / slice.length); };
-      var yAt = function (p) { return pyT + (1 - (p - minP) / (maxP - minP)) * plotH; };
-      var barW = Math.max(3, Math.floor((plotW / slice.length) * 0.62));
+    var W = 640, H = 264, pxL = 14, pxR = 58, pyT = 14, pyVolTop = 210, pyVolBot = 250;
+    var plotW = W - pxL - pxR;
+    var plotH = pyVolTop - pyT - 10;
+    var xAt = function (i) { return pxL + (i + 0.5) * (plotW / slice.length); };
+    var yAt = function (p) { return pyT + (1 - (p - minP) / (maxP - minP)) * plotH; };
+    var barW = Math.max(2, Math.floor((plotW / slice.length) * 0.62));
 
-      var emaPts = [];
-      var k = 2 / 21;
-      var ema = Number(slice[0].close);
+    var computeEma = function (period) {
+      var k = 2 / (period + 1);
+      var ema = Number(candles[Math.max(0, candles.length - slice.length)].close);
+      var pts = [];
       slice.forEach(function (c, i) {
         ema = i === 0 ? Number(c.close) : Number(c.close) * k + ema * (1 - k);
-        emaPts.push(xAt(i).toFixed(1) + ',' + yAt(ema).toFixed(1));
+        pts.push(xAt(i).toFixed(1) + ',' + yAt(ema).toFixed(1));
       });
+      return pts;
+    };
 
-      var gridHtml = [0.2, 0.5, 0.8].map(function (ratio) {
-        var val = maxP - ratio * (maxP - minP);
-        var y = (pyT + ratio * plotH).toFixed(1);
-        return '<line x1="' + pxL + '" y1="' + y + '" x2="' + (W - pxR) + '" y2="' + y + '" stroke="var(--ac-border-hairline)" stroke-dasharray="3 4" />' +
-          '<text x="' + (W - pxR + 6) + '" y="' + (Number(y) + 4) + '" fill="var(--ac-ink-3)" font-size="10" font-family="var(--ac-font-mono)">' + nfInt.format(Math.round(val)) + '</text>';
-      }).join('');
+    var gridHtml = [0.2, 0.5, 0.8].map(function (ratio) {
+      var val = maxP - ratio * (maxP - minP);
+      var y = (pyT + ratio * plotH).toFixed(1);
+      return '<line x1="' + pxL + '" y1="' + y + '" x2="' + (W - pxR) + '" y2="' + y + '" stroke="var(--ac-border-hairline)" stroke-dasharray="3 4" />' +
+        '<text x="' + (W - pxR + 6) + '" y="' + (Number(y) + 4) + '" fill="var(--ac-ink-3)" font-size="10" font-family="var(--ac-font-mono)">' + nfInt.format(Math.round(val)) + '</text>';
+    }).join('');
 
-      var candlesHtml = slice.map(function (c, i) {
-        var x = xAt(i);
-        var o = Number(c.open), cl = Number(c.close), hi = Number(c.high), lo = Number(c.low);
-        var up = cl >= o;
-        var col = up ? 'var(--ac-pos)' : 'var(--ac-neg)';
-        var yH = yAt(hi), yL = yAt(lo), yTop = yAt(Math.max(o, cl)), yBot = yAt(Math.min(o, cl));
-        var h = Math.max(1.5, yBot - yTop);
-        return '<g class="lp-c-item" data-idx="' + i + '" style="--candle-i:' + i + '">' +
-          '<line x1="' + x.toFixed(1) + '" y1="' + yH.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + yL.toFixed(1) + '" stroke="' + col + '" stroke-width="1.3"/>' +
-          '<rect x="' + (x - barW / 2).toFixed(1) + '" y="' + yTop.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" fill="' + col + '" rx="1"/>' +
-        '</g>';
-      }).join('');
+    var srHtml = '';
+    if (chartIndicators.sr) {
+      var yRes = yAt(rawMax).toFixed(1);
+      var ySup = yAt(rawMin).toFixed(1);
+      srHtml =
+        '<line x1="' + pxL + '" y1="' + yRes + '" x2="' + (W - pxR) + '" y2="' + yRes + '" stroke="var(--ac-neg)" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7" />' +
+        '<line x1="' + pxL + '" y1="' + ySup + '" x2="' + (W - pxR) + '" y2="' + ySup + '" stroke="var(--ac-pos)" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7" />' +
+        '<text x="' + (pxL + 4) + '" y="' + (Number(yRes) - 3) + '" fill="var(--ac-neg)" font-size="9.5" font-family="var(--ac-font-mono)">Resisten Demo: ' + nfInt.format(Math.round(rawMax)) + '</text>' +
+        '<text x="' + (pxL + 4) + '" y="' + (Number(ySup) - 3) + '" fill="var(--ac-pos)" font-size="9.5" font-family="var(--ac-font-mono)">Support Demo: ' + nfInt.format(Math.round(rawMin)) + '</text>';
+    }
 
-      svg.innerHTML = gridHtml +
-        '<polyline class="lp-ema-line" fill="none" stroke="var(--ac-accent-gold)" stroke-width="1.8" points="' + emaPts.join(' ') + '" />' +
-        candlesHtml;
+    var volHtml = slice.map(function (c, i) {
+      var x = xAt(i);
+      var v = Math.max(0, Number(c.volume || 0));
+      var vh = maxVol > 0 ? Math.max(1.5, (v / maxVol) * (pyVolBot - pyVolTop)) : 1.5;
+      var up = Number(c.close) >= Number(c.open);
+      return '<rect class="lp-vol-bar" style="--candle-i:' + i + '" x="' + (x - barW / 2).toFixed(1) + '" y="' + (pyVolBot - vh).toFixed(1) + '" width="' + barW + '" height="' + vh.toFixed(1) + '" fill="' + (up ? 'var(--ac-pos)' : 'var(--ac-neg)') + '" opacity="0.34" rx="1"/>';
+    }).join('');
 
-      svg.querySelectorAll('.lp-c-item').forEach(function (g) {
-        g.addEventListener('mouseenter', function () {
-          var c = slice[Number(g.getAttribute('data-idx') || 0)];
-          if (!c || !hoverEl) return;
-          hoverEl.textContent = (c.date || c.time || '').slice(0, 10) +
-            ' | O: ' + nfInt.format(Math.round(c.open)) +
-            ' H: ' + nfInt.format(Math.round(c.high)) +
-            ' L: ' + nfInt.format(Math.round(c.low)) +
-            ' C: ' + nfInt.format(Math.round(c.close));
-        });
+    var candlesHtml = slice.map(function (c, i) {
+      var x = xAt(i);
+      var o = Number(c.open), cl = Number(c.close), hi = Number(c.high), lo = Number(c.low);
+      var up = cl >= o;
+      var col = up ? 'var(--ac-pos)' : 'var(--ac-neg)';
+      var yH = yAt(hi), yL = yAt(lo), yTop = yAt(Math.max(o, cl)), yBot = yAt(Math.min(o, cl));
+      var h = Math.max(1.5, yBot - yTop);
+      return '<g class="lp-c-item" data-idx="' + i + '" style="--candle-i:' + i + '">' +
+        '<line x1="' + x.toFixed(1) + '" y1="' + yH.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + yL.toFixed(1) + '" stroke="' + col + '" stroke-width="1.3"/>' +
+        '<rect x="' + (x - barW / 2).toFixed(1) + '" y="' + yTop.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" fill="' + col + '" rx="1"/>' +
+      '</g>';
+    }).join('');
+
+    var emaHtml = '';
+    if (chartIndicators.ema50) {
+      emaHtml += '<polyline class="lp-ema-line" fill="none" stroke="var(--ac-brand)" stroke-width="1.5" stroke-dasharray="4 3" points="' + computeEma(50).join(' ') + '" />';
+    }
+    if (chartIndicators.ema20) {
+      emaHtml += '<polyline class="lp-ema-line" fill="none" stroke="var(--ac-accent-gold)" stroke-width="1.8" points="' + computeEma(20).join(' ') + '" />';
+    }
+
+    var trendHtml = '';
+    if (chartDemoPoints.length >= 1) {
+      var p1 = chartDemoPoints[0];
+      trendHtml += '<circle cx="' + p1.x.toFixed(1) + '" cy="' + p1.y.toFixed(1) + '" r="4" fill="var(--ac-accent-gold)" />';
+    }
+    if (chartDemoPoints.length === 2) {
+      var a = chartDemoPoints[0], b = chartDemoPoints[1];
+      trendHtml += '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="var(--ac-accent-gold)" stroke-width="2" />' +
+        '<circle cx="' + b.x.toFixed(1) + '" cy="' + b.y.toFixed(1) + '" r="4" fill="var(--ac-accent-gold)" />';
+    }
+
+    svg.innerHTML = gridHtml + srHtml + volHtml + emaHtml + candlesHtml +
+      '<line id="lpChartCrossV" x1="0" y1="' + pyT + '" x2="0" y2="' + pyVolBot + '" stroke="var(--ac-ink-3)" stroke-width="1" stroke-dasharray="3 3" opacity="0" pointer-events="none"/>' +
+      trendHtml;
+
+    var crossV = document.getElementById('lpChartCrossV');
+    svg.querySelectorAll('.lp-c-item').forEach(function (g) {
+      g.addEventListener('mouseenter', function () {
+        var idx = Number(g.getAttribute('data-idx') || 0);
+        var c = slice[idx];
+        if (!c || !hoverEl) return;
+        if (crossV) {
+          var cx = xAt(idx).toFixed(1);
+          crossV.setAttribute('x1', cx);
+          crossV.setAttribute('x2', cx);
+          crossV.setAttribute('opacity', '0.55');
+        }
+        hoverEl.textContent = (c.date || c.time || '').slice(0, 10) +
+          ' | O: ' + nfInt.format(Math.round(c.open)) +
+          ' H: ' + nfInt.format(Math.round(c.high)) +
+          ' L: ' + nfInt.format(Math.round(c.low)) +
+          ' C: ' + nfInt.format(Math.round(c.close));
       });
+    });
+    svg.onmouseleave = function () {
+      if (crossV) crossV.setAttribute('opacity', '0');
+    };
+    svg.onclick = function (ev) {
+      if (!chartDrawMode) return;
+      var rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var x = Math.max(pxL, Math.min(W - pxR, ((ev.clientX - rect.left) / rect.width) * W));
+      var y = Math.max(pyT, Math.min(pyVolTop, ((ev.clientY - rect.top) / rect.height) * H));
+      if (chartDemoPoints.length >= 2) chartDemoPoints = [];
+      chartDemoPoints.push({ x: x, y: y });
+      syncDrawDemoUi();
+      renderChartFromCandles(tk, payload);
+    };
+  }
+
+  function renderActiveChartFromCache() {
+    if (chartCacheByTicker[activeChartTicker]) {
+      renderChartFromCandles(activeChartTicker, chartCacheByTicker[activeChartTicker]);
+    } else {
+      loadChartPreview(activeChartTicker);
+    }
+  }
+
+  function loadChartPreview(ticker) {
+    var tk = String(ticker || 'BBCA').toUpperCase();
+    var svg = document.getElementById('lpChartSvg');
+    var titleEl = document.getElementById('lpChartTitle');
+    var badgeEl = document.getElementById('lpChartCloseBadge');
+    if (chartCacheByTicker[tk]) {
+      renderChartFromCandles(tk, chartCacheByTicker[tk]);
+      return;
+    }
+    if (titleEl) titleEl.textContent = tk + ' · Memuat chart benchmark...';
+    if (badgeEl) badgeEl.textContent = '...';
+    var url = tk === 'BBCA' ? '/api/chart?ticker=BBCA' : '/api/chart?ticker=' + encodeURIComponent(tk);
+    fetchJson(url).then(function (res) {
+      if (!res.ok || !res.data) {
+        if (titleEl) titleEl.textContent = tk + ' · Benchmark Pasar BEI';
+        if (badgeEl) badgeEl.textContent = '-';
+        if (svg) svg.innerHTML = '<text x="320" y="132" text-anchor="middle" fill="var(--ac-ink-3)" font-size="13">Data chart untuk ' + escapeHtml(tk) + ' tidak tersedia.</text>';
+        return;
+      }
+      chartCacheByTicker[tk] = res.data;
+      if (activeChartTicker === tk) {
+        renderChartFromCandles(tk, res.data);
+      }
     });
   }
 
@@ -832,10 +1038,9 @@
           var chg = s.avg_change_pct != null ? Number(s.avg_change_pct) : null;
           var clamped = Math.max(8, Math.min(100, Math.round(50 + (chg || 0) * 8)));
           var ret = chg != null ? ((chg >= 0 ? '+' : '') + nfDec.format(chg) + '%') : '-';
-          var topBadge = s.top_ticker ? (' · ' + s.top_ticker) : '';
           return (
             '<div class="lp-bar-row">' +
-              '<span class="lp-bar-label">' + escapeHtml(name + topBadge) + '</span>' +
+              '<span class="lp-bar-label">' + escapeHtml(name) + '</span>' +
               '<div class="lp-bar-track"><div class="lp-bar-fill" style="width:' + clamped + '%;--bar-i:' + sIdx + '"></div></div>' +
               '<span class="ac-num ' + (chg >= 0 ? 'ac-pos' : 'ac-neg') + '" style="font-weight:700;">' + escapeHtml(ret) + '</span>' +
             '</div>'
@@ -928,20 +1133,6 @@
     if (caveatEl) caveatEl.textContent = out.riskCaveat;
   }
 
-  function syncPickToCalculator(pick) {
-    if (!pick) return;
-    var entry = Number(pick.entry || pick.last_price || pick.price || pick.close || 0);
-    if (entry <= 0) return;
-    var sl = Number(pick.sl || pick.stopLoss || Math.round(entry * 0.96));
-    var tp = Number(pick.tp || pick.takeProfit || Math.round(entry * 1.09));
-    document.getElementById('calcEntry').value = Math.round(entry);
-    document.getElementById('calcSl').value = Math.round(sl);
-    document.getElementById('calcTp').value = Math.round(tp);
-    var lbl = document.getElementById('calcScenarioLabel');
-    if (lbl) lbl.textContent = 'Skenario Aktif: ' + (pick.ticker || pick.symbol || 'Emiten BEI');
-    recalcSizing();
-  }
-
   document.getElementById('lpCalcForm')?.addEventListener('input', recalcSizing);
   document.getElementById('lpCalcForm')?.addEventListener('change', recalcSizing);
   document.querySelectorAll('.lp-preset-btn').forEach(function (btn) {
@@ -950,7 +1141,7 @@
       document.getElementById('calcSl').value = btn.getAttribute('data-preset-sl');
       document.getElementById('calcTp').value = btn.getAttribute('data-preset-tp');
       var lbl = document.getElementById('calcScenarioLabel');
-      if (lbl) lbl.textContent = 'Skenario Aktif: ' + (btn.getAttribute('data-preset-ticker') || 'BEI');
+      if (lbl) lbl.textContent = 'Simulasi Ilustrasi: ' + (btn.getAttribute('data-preset-ticker') || 'BEI');
       recalcSizing();
       var outCard = document.getElementById('lpCalcOutputCard');
       if (outCard && !isMotionReduced()) {
@@ -961,7 +1152,7 @@
     });
   });
 
-  // Protected Chart Workstation CTA Auth Gate
+  // Protected Chart Workstation / Screener CTA Auth Gate
   function navigateProtectedFromLanding(routeHash, tickerCode) {
     var tk = tickerCode ? String(tickerCode).toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
     var targetUrl = '/app' + (tk ? ('?ticker=' + encodeURIComponent(tk)) : '') + '#' + String(routeHash || 'analisis-saham');
@@ -995,14 +1186,19 @@
   document.getElementById('lpOpenFullChartBtn')?.addEventListener('click', function (ev) {
     if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     ev.preventDefault();
-    var pickTicker = activeChartTicker || (selectedPick && (selectedPick.ticker || selectedPick.symbol)) || 'BBCA';
-    navigateProtectedFromLanding('analisis-saham', pickTicker);
+    navigateProtectedFromLanding('analisis-saham', activeChartTicker || 'BBCA');
+  });
+  document.getElementById('lpOpenScreenerBtn')?.addEventListener('click', function (ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
+    navigateProtectedFromLanding('screener', '');
   });
 
-  // Boot Real Data Immediately
+  // Boot Real Public Data (Zero Screener Picks Exposed)
   recalcSizing();
   loadSectors();
   loadChartPreview(activeChartTicker);
+  renderConceptualPillarBars();
   Promise.all([
     fetchJson('/api/landing-snapshot'),
     fetchJson('/api/market/eod-status')
@@ -1011,19 +1207,13 @@
     var eodRes = results[1];
     if (snapRes.ok && snapRes.data) {
       snapshotData = snapRes.data.snapshot || snapRes.data;
-      var uCount = (snapshotData.horizons && snapshotData.horizons.swing && snapshotData.horizons.swing.universe_count) ||
-        snapshotData.universeCount || snapshotData.totalSymbols ||
-        (snapshotData.top_picks && snapshotData.top_picks.length);
+      var uCount = snapshotData.universe_count ||
+        (snapshotData.horizons && snapshotData.horizons.swing && snapshotData.horizons.swing.universe_count) ||
+        snapshotData.universeCount || snapshotData.totalSymbols || null;
       var countEl = document.getElementById('lpUniverseCountVal');
       if (countEl && uCount) countEl.textContent = nfInt.format(Number(uCount)) + ' emiten';
       latestObsMeta.uCount = uCount ? Number(uCount) : null;
       if (activeObsIdx === 0) setActiveObservatory(0, false);
-      renderScreenerRows();
-      renderPillarBreakdown(selectedPick);
-      if (selectedPick && (selectedPick.ticker || selectedPick.symbol)) {
-        activeChartTicker = selectedPick.ticker || selectedPick.symbol;
-        loadChartPreview(activeChartTicker);
-      }
     }
     var eod = (eodRes.ok && eodRes.data) || {};
     var eodDateEl = document.getElementById('lpEodDateVal');
@@ -1034,9 +1224,9 @@
     if (eodDateEl) eodDateEl.textContent = String(eodDate).slice(0, 10);
     var statusText = (snapshotData && snapshotData.is_historical_snapshot) ? 'Arsip Historis' : 'EOD Terverifikasi';
     if (freshEl) freshEl.textContent = statusText;
-    if (ctxTagEl) ctxTagEl.textContent = 'EOD ' + String(eodDate).slice(0, 10);
+    if (ctxTagEl) ctxTagEl.textContent = 'Benchmark ' + String(eodDate).slice(0, 10);
     if (footLeftEl && snapshotData && snapshotData.trade_date) {
-      footLeftEl.textContent = 'Tanggal Sinyal: ' + String(snapshotData.trade_date).slice(0, 10) + ' · ' + statusText;
+      footLeftEl.textContent = 'Data EOD Benchmark: ' + String(snapshotData.trade_date).slice(0, 10) + ' · Hasil screener tetap privat';
     }
   });
 })();

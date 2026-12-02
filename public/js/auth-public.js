@@ -46,8 +46,11 @@
     return id;
   }
 
-  async function sha256Hex(raw) {
-    const bytes = new TextEncoder().encode(String(raw || ''));
+  const PASSWORD_PEPPER = '_autocuan_salt_2024';
+
+  // Must match V6.5 client prehash contract so existing accounts in app_users verify cleanly.
+  async function hashPassword(raw) {
+    const bytes = new TextEncoder().encode(String(raw || '') + PASSWORD_PEPPER);
     const buf = await window.crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
@@ -317,8 +320,55 @@
     if (!val || !val.startsWith('/') || val.startsWith('//') || val.startsWith('/\\') || /[\r\n\0\\@]/.test(val) || /:\/\/|%0d|%0a|%5c/i.test(val)) {
       return '/app';
     }
-    const allowedPrefix = /^\/(?:app|chart|analisis-saham|analisis|dashboard|screener|custom-screener|watchlist|portfolio|portofolio|portfolio-command-center|portfolio-planner|bandarmologi|broksum|broker-summary|sinyal-intelijen|broker-hunter|insider|sektor|sektor-hot|ranking|financial|struktur-pasar|market-structure|track-record|trackrecord|kelola-keuangan|money-management|catatan-admin|catatan|pusat-akun|langganan|bantuan|pattern-radar|pattern|review|admin-console|admin)(?:\.html)?(?:[?#\/]|$)/i;
-    return allowedPrefix.test(val) ? val : '/app';
+    const SAFE_BASES = {
+      '/app': '/app',
+      '/chart': '/chart',
+      '/analisis-saham': '/analisis-saham',
+      '/analisis': '/analisis',
+      '/dashboard': '/dashboard',
+      '/screener': '/screener',
+      '/custom-screener': '/custom-screener',
+      '/watchlist': '/watchlist',
+      '/portfolio': '/portfolio',
+      '/portofolio': '/portofolio',
+      '/portfolio-command-center': '/portfolio-command-center',
+      '/portfolio-planner': '/portfolio-planner',
+      '/bandarmologi': '/bandarmologi',
+      '/broksum': '/broksum',
+      '/broker-summary': '/broker-summary',
+      '/sinyal-intelijen': '/sinyal-intelijen',
+      '/broker-hunter': '/broker-hunter',
+      '/insider': '/insider',
+      '/sektor': '/sektor',
+      '/sektor-hot': '/sektor-hot',
+      '/ranking': '/ranking',
+      '/financial': '/financial',
+      '/struktur-pasar': '/struktur-pasar',
+      '/market-structure': '/market-structure',
+      '/track-record': '/track-record',
+      '/trackrecord': '/trackrecord',
+      '/kelola-keuangan': '/kelola-keuangan',
+      '/money-management': '/money-management',
+      '/catatan-admin': '/catatan-admin',
+      '/catatan': '/catatan',
+      '/pusat-akun': '/pusat-akun',
+      '/langganan': '/langganan',
+      '/bantuan': '/bantuan',
+      '/pattern-radar': '/pattern-radar',
+      '/pattern': '/pattern',
+      '/review': '/review',
+      '/admin-console': '/admin-console',
+      '/admin': '/admin'
+    };
+    const m = val.match(/^(\/[a-z0-9-]+)(\.html)?([?#].*)?$/i);
+    if (!m) return '/app';
+    const base = SAFE_BASES[m[1].toLowerCase()];
+    if (!base) return '/app';
+    const ext = m[2] ? '.html' : '';
+    const suffix = m[3] ? m[3].replace(/[^a-zA-Z0-9._~:/?#[\]@!$&'()*+,;=%-]/g, '') : '';
+    if (!suffix) return base + ext;
+    if (/^\/?\s*:|\/\//.test(suffix)) return '/app';
+    return base + ext + suffix;
   }
   window.__AC_SANITIZE_NEXT_URL__ = sanitizeSafeNextUrl;
 
@@ -422,11 +472,105 @@
   const loginForm = document.getElementById('panelMasuk');
   const loginSubmitBtn = document.getElementById('loginSubmitBtn');
   const loginPendingPanel = document.getElementById('loginPendingPanel');
+  const loginDevicePanel = document.getElementById('loginDeviceApprovalPanel');
+  const deviceStatusEl = document.getElementById('deviceApprovalStatusText');
+  const deviceCountdownEl = document.getElementById('deviceApprovalCountdown');
+  let devicePollTimer = null;
+  let deviceCountdownTimer = null;
+
+  function stopDeviceApprovalPolling() {
+    if (devicePollTimer) { clearInterval(devicePollTimer); devicePollTimer = null; }
+    if (deviceCountdownTimer) { clearInterval(deviceCountdownTimer); deviceCountdownTimer = null; }
+  }
+
+  function formatMmSs(totalSeconds) {
+    const rem = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    const m = String(Math.floor(rem / 60)).padStart(2, '0');
+    const s = String(rem % 60).padStart(2, '0');
+    return m + ':' + s;
+  }
+
+  function startDeviceApprovalPolling(data) {
+    const token = data && data.approval_token;
+    if (!token || !loginDevicePanel) return;
+    stopDeviceApprovalPolling();
+    withSmoothStageHeight(() => {
+      loginDevicePanel.hidden = false;
+    });
+    if (deviceStatusEl) {
+      deviceStatusEl.textContent = 'Menunggu respon di Telegram...';
+      deviceStatusEl.style.color = 'var(--ac-warn)';
+    }
+    let rem = Math.max(1, Math.floor(Number(data.expires_in_seconds) || 900));
+    if (deviceCountdownEl) deviceCountdownEl.textContent = formatMmSs(rem);
+
+    deviceCountdownTimer = setInterval(() => {
+      rem -= 1;
+      if (deviceCountdownEl) deviceCountdownEl.textContent = formatMmSs(rem);
+      if (rem <= 0) {
+        stopDeviceApprovalPolling();
+        if (deviceStatusEl) {
+          deviceStatusEl.textContent = 'Waktu konfirmasi habis. Silakan masuk ulang.';
+          deviceStatusEl.style.color = 'var(--ac-neg)';
+        }
+      }
+    }, 1000);
+
+    devicePollTimer = setInterval(async () => {
+      try {
+        const res = await fetch('/api/login-user?action=device-approval-status&token=' + encodeURIComponent(token), {
+          method: 'GET',
+          credentials: 'same-origin'
+        });
+        const json = await res.json().catch(() => ({}));
+        if (json && json.status === 'approved') {
+          stopDeviceApprovalPolling();
+          if (deviceStatusEl) {
+            deviceStatusEl.textContent = 'Disetujui! Mengalihkan ke workspace...';
+            deviceStatusEl.style.color = 'var(--ac-pos)';
+          }
+          try {
+            const approvedUser = String(json.username || 'budi').toLowerCase();
+            localStorage.setItem('autocuan_user', approvedUser);
+            if (json.userId) localStorage.setItem('autocuan_user_id', String(json.userId));
+            localStorage.setItem('autocuan_logged_in', 'true');
+            localStorage.setItem('autocuan_is_admin', json.isAdmin === true ? 'true' : 'false');
+            localStorage.setItem('autocuan_login_time', String(Date.now()));
+          } catch (_) {}
+          setTimeout(() => {
+            const safeDest = sanitizeSafeNextUrl(nextUrlParam);
+            if (safeDest && safeDest.startsWith('/') && !safeDest.startsWith('//')) {
+              window.location.replace(safeDest);
+            } else {
+              window.location.replace('/app');
+            }
+          }, 350);
+        } else if (json && (json.status === 'denied' || json.status === 'expired' || json.status === 'invalid_token')) {
+          stopDeviceApprovalPolling();
+          if (deviceStatusEl) {
+            deviceStatusEl.textContent = json.error || (json.status === 'denied' ? 'Login ditolak melalui Telegram.' : 'Permintaan konfirmasi kedaluwarsa.');
+            deviceStatusEl.style.color = 'var(--ac-neg)';
+          }
+        }
+      } catch (_) {}
+    }, 2000);
+  }
+
+  document.getElementById('cancelDeviceApprovalBtn')?.addEventListener('click', () => {
+    stopDeviceApprovalPolling();
+    if (loginDevicePanel) {
+      withSmoothStageHeight(() => { loginDevicePanel.hidden = true; });
+    }
+  });
+  window.addEventListener('beforeunload', stopDeviceApprovalPolling);
+
   if (loginForm) {
     loginForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       clearAlert();
+      stopDeviceApprovalPolling();
       if (loginPendingPanel) loginPendingPanel.hidden = true;
+      if (loginDevicePanel) loginDevicePanel.hidden = true;
       const identifier = (document.getElementById('loginIdentifier')?.value || '').trim().toLowerCase();
       const password = document.getElementById('loginPassword')?.value || '';
       if (!identifier || identifier.length < 2 || !password) {
@@ -438,7 +582,7 @@
       const t = setTimeout(() => ctrl.abort(), 10000);
       try {
         const [passwordHash, recaptchaToken] = await Promise.all([
-          sha256Hex(password),
+          hashPassword(password),
           optionalRecaptchaToken('login')
         ]);
         const res = await fetch('/api/login-user', {
@@ -456,6 +600,11 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
+          if (data && (data.code === 'DEVICE_APPROVAL_PENDING' || data.approval_token)) {
+            showAlert('warn', data.error || 'Batas perangkat tercapai (3/3). Konfirmasi login melalui Telegram admin.', false, false);
+            startDeviceApprovalPolling(data);
+            return;
+          }
           if (res.status === 403 && data.approval_status === 'pending') {
             showAlert('warn', 'Akun ' + (data.masked_username || identifier) + ' belum disetujui admin. Selesaikan verifikasi Telegram di bawah ini.', false, true);
             if (loginPendingPanel) {
@@ -545,6 +694,7 @@
     regUserEl?.addEventListener('input', saveDraft);
     regMailEl?.addEventListener('input', saveDraft);
     regTermsEl?.addEventListener('change', saveDraft);
+    document.getElementById('regTermsLink')?.addEventListener('click', saveDraft);
 
     regForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -571,7 +721,7 @@
       const t = setTimeout(() => ctrl.abort(), 10000);
       try {
         const [passwordHash, recaptchaToken] = await Promise.all([
-          sha256Hex(password),
+          hashPassword(password),
           optionalRecaptchaToken('register')
         ]);
         const res = await fetch('/api/register-user', {
@@ -704,7 +854,7 @@
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 10000);
       try {
-        const newPasswordHash = await sha256Hex(pw);
+        const newPasswordHash = await hashPassword(pw);
         const res = await fetch('/api/reset-password', {
           method: 'POST',
           credentials: 'same-origin',

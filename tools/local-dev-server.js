@@ -938,7 +938,7 @@ const server = http.createServer(async (req, res) => {
       return res.status(healthy ? 200 : 503).json({
         ok: healthy,
         success: healthy,
-        release: 'Auto-Cuan IDX V6.5',
+        release: 'Auto-Cuan IDX V7',
         status: healthy ? 'NORMAL' : 'DEGRADED',
         api_p95_ms: p95,
         SESSION_SECRET_PRESENT: secretPresent,
