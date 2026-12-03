@@ -643,14 +643,52 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       if (isEditableElement(document.activeElement)) return;
       e.preventDefault();
       if (cmdBackdrop.hidden) openCmd(); else closeCmd();
-    } else if (e.key === 'Escape') {
+      return;
+    }
+    if (e.key === 'Escape') {
       closeCmd();
       closeEduModal();
       toggleTelemetry(false);
+      document.querySelectorAll('.ac-modal-backdrop:not([hidden])').forEach((bd) => {
+        const cancelBtn = bd.querySelector('#admConfCancel, [data-modal-close], .ac-btn-ghost');
+        if (cancelBtn && typeof cancelBtn.click === 'function') cancelBtn.click();
+        else bd.hidden = true;
+      });
+      return;
+    }
+    const activeTab = e.target && e.target.closest ? e.target.closest('[role="tablist"] [role="tab"]') : null;
+    if (activeTab && !isEditableElement(e.target)) {
+      const list = activeTab.closest('[role="tablist"]');
+      const tabs = list ? Array.from(list.querySelectorAll('[role="tab"]:not(:disabled)')) : [];
+      if (tabs.length > 1) {
+        const idx = tabs.indexOf(activeTab);
+        let nextIdx = -1;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        if (nextIdx >= 0 && tabs[nextIdx]) {
+          e.preventDefault();
+          const tablistIdx = Array.from(document.querySelectorAll('[role="tablist"]')).indexOf(list);
+          tabs[nextIdx].focus();
+          tabs[nextIdx].click();
+          if (!document.contains(tabs[nextIdx])) {
+            requestAnimationFrame(() => {
+              const lists = document.querySelectorAll('[role="tablist"]');
+              const freshList = lists[tablistIdx] || lists[0];
+              if (!freshList) return;
+              const freshTabs = Array.from(freshList.querySelectorAll('[role="tab"]:not(:disabled)'));
+              const target = freshTabs[nextIdx] || freshList.querySelector('[role="tab"][aria-selected="true"]');
+              if (target && typeof target.focus === 'function') target.focus();
+            });
+          }
+        }
+      }
     }
   });
 

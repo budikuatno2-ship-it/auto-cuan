@@ -480,12 +480,12 @@
             `</div>` +
             (filteredNodes.length
               ? `<div style="position:relative;">` +
-                  `<div class="ac-cyto-box ${insUi.graphFullscreen ? 'is-fullscreen-graph' : ''}" id="insCytoBox" tabindex="0" role="region" aria-label="Graf jaringan kepemilikan saham ${esc(d.ticker)}" style="min-height:clamp(320px,46vh,430px);height:${insUi.graphFullscreen ? '74vh' : 'clamp(330px,46vh,420px)'};"></div>` +
+                  `<div class="ac-cyto-box ${insUi.graphFullscreen ? 'is-fullscreen-graph' : ''}" id="insCytoBox" tabindex="0" role="region" aria-label="Graf jaringan kepemilikan saham ${esc(d.ticker)}" style="min-height:460px;height:${insUi.graphFullscreen ? '76vh' : 'clamp(460px,54vh,560px)'};"></div>` +
                   `<div id="insGraphHoverTip" hidden style="position:absolute;left:10px;bottom:10px;z-index:5;max-width:calc(100% - 20px);padding:6px 10px;border-radius:var(--r-sm);background:var(--ac-surface);border:1px solid var(--ac-border-strong);font-size:0.78rem;color:var(--ac-ink);box-shadow:0 4px 12px rgba(0,0,0,0.12);pointer-events:none;"></div>` +
                 `</div>` +
                 `<div style="margin-top:8px;display:flex;gap:4px;flex-wrap:wrap;align-items:center;" aria-label="Akses cepat entitas graf via keyboard">` +
                   `<span style="font-size:0.72rem;color:var(--ac-ink-3);margin-right:4px;">Entitas:</span>` +
-                  filteredNodes.slice(0, 12).map((n) => `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-ins-node-pick="${esc(n.id)}" title="${esc(n.fullName || n.label)}">${esc((n.label || n.id).slice(0, 18))}</button>`).join('') +
+                  filteredNodes.slice(0, 12).map((n) => `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-ins-node-pick="${esc(n.id)}" title="${esc(n.fullName || n.label)}">${esc((n.fullName || n.label || n.id).slice(0, 26))}</button>`).join('') +
                 `</div>` +
                 `<div data-testid="ins-graph-legend" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:0.75rem;color:var(--ac-ink-2);">` +
                   `<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;border:1px solid var(--ac-border-strong);"><span style="width:10px;height:10px;border-radius:50%;background:#0E6650;display:inline-block;"></span>Emiten Utama</span>` +
@@ -752,14 +752,14 @@
                 'text-border-width': 0.8,
                 'text-border-color': p.edgeColor,
                 'text-border-opacity': 0.4,
-                'font-size': '11px',
+                'font-size': '11.5px',
                 'font-weight': '600',
                 'text-valign': 'bottom',
-                'text-margin-y': 7,
+                'text-margin-y': 8,
                 'text-wrap': 'wrap',
-                'text-max-width': '135px',
-                width: 26,
-                height: 26
+                'text-max-width': '185px',
+                width: 28,
+                height: 28
               }
             },
             { selector: 'node[entityRole = "emiten"]', style: { 'background-color': p.emitenBg, width: 38, height: 38, 'font-weight': '700', 'font-size': '12px' } },
@@ -791,7 +791,8 @@
                 'text-background-padding': '2px'
               }
             },
-            { selector: 'edge.ins-dimmed', style: { opacity: 0.18 } },
+            { selector: 'edge.ins-dimmed', style: { opacity: 0.16, label: '' } },
+            { selector: 'edge.ins-zoom-quiet', style: { label: '' } },
             { selector: 'edge[relationType = "CONTROLLER_KSEI"]', style: { width: 2.5, 'line-color': p.edgeCtrl, 'target-arrow-color': p.edgeCtrl } },
             { selector: 'edge[relationType = "OWNERSHIP_GE_20"]', style: { width: 2.2, 'line-color': '#D97706', 'target-arrow-color': '#D97706' } },
             { selector: 'edge[relationType = "OWNERSHIP_GE_5"]', style: { width: 1.9, 'line-color': p.edgeSubstantial, 'target-arrow-color': p.edgeSubstantial } },
@@ -889,8 +890,16 @@
           positionRadialTiers(cyInstance);
           separateOverlappingBoxes(cyInstance);
           applyClampedFit(cyInstance);
-          if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(() => applyClampedFit(cyInstance));
-          const initialFitTimer = setTimeout(() => applyClampedFit(cyInstance), 110);
+          const syncEdgeLabelDensity = () => {
+            if (!cyInstance || cyInstance.destroyed()) return;
+            const z = cyInstance.zoom();
+            if (z < 0.72) cyInstance.edges().addClass('ins-zoom-quiet');
+            else cyInstance.edges().removeClass('ins-zoom-quiet');
+          };
+          syncEdgeLabelDensity();
+          cyInstance.on('zoom', syncEdgeLabelDensity);
+          if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(() => { applyClampedFit(cyInstance); syncEdgeLabelDensity(); });
+          const initialFitTimer = setTimeout(() => { applyClampedFit(cyInstance); syncEdgeLabelDensity(); }, 110);
 
           let selectedNodeRef = null;
           const focusSelBtn = container.querySelector('#insFocusSelBtn');

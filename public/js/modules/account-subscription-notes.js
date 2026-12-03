@@ -31,20 +31,37 @@
     quoteVoucherCode: null,
     quoteError: null,
     subBanner: null,
-    subError: null
+    subError: null,
+    accCache: null,
+    accCacheUser: null
   };
 
-  async function renderPusatAkun(container, appState, navigate) {
-    container.innerHTML =
-      '<div class="ac-editorial-head"><div><h1>Pusat Akun</h1><p class="ac-editorial-sub">Memuat identitas, status verifikasi, BYOK pribadi, dan sesi akun...</p></div></div>';
+  const RISK_PROFILE_LABELS = {
+    CONSERVATIVE: 'Konservatif (Risiko Rendah)',
+    MEDIUM: 'Moderat (Seimbang)',
+    AGGRESSIVE: 'Agresif (Risiko Tinggi)'
+  };
 
-    const res = await fetch('/api/workspace/account');
-    if (!res.ok) {
-      container.innerHTML = '<section class="ac-panel"><h1>Pusat Akun</h1><p>Gagal memuat (' + res.status + ').</p></section>';
-      return;
+  async function renderPusatAkun(container, appState, navigate, opts) {
+    const cacheUserKey = appState.user?.username || appState.role || 'anon';
+    const forceRefresh = Boolean(opts && opts.forceRefresh);
+    let d = (!forceRefresh && ui.accCache && ui.accCacheUser === cacheUserKey) ? ui.accCache : null;
+    if (!d) {
+      container.innerHTML =
+        '<div class="ac-editorial-head"><div><h1>Pusat Akun</h1><p class="ac-editorial-sub">Memuat identitas, status verifikasi, BYOK pribadi, dan sesi akun...</p></div></div>';
+      const res = await fetch('/api/workspace/account');
+      if (!res.ok) {
+        container.innerHTML = '<section class="ac-panel"><h1>Pusat Akun</h1><p>Gagal memuat (' + res.status + ').</p></section>';
+        return;
+      }
+      d = await res.json();
+      ui.accCache = d;
+      ui.accCacheUser = cacheUserKey;
     }
-
-    const d = await res.json();
+    if (d.preferences && d.preferences.defaultTimeframe) {
+      appState.defaultTimeframe = d.preferences.defaultTimeframe;
+      try { localStorage.setItem('ac_default_tf', d.preferences.defaultTimeframe); } catch (_) {}
+    }
     const tabs = [
       { id: 'profile', label: 'Profil & Email' },
       { id: 'security', label: 'Keamanan & Sesi' },
@@ -116,18 +133,28 @@
           '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="accOpenChartAiBtn">Kelola BYOK di Analisis Saham</button>' +
         '</section>';
     } else if (activeTab === 'prefs') {
+      const curTf = prefs.defaultTimeframe || '1D';
+      const curRisk = prefs.riskProfile || 'MEDIUM';
       bodyHtml =
-        '<section class="ac-panel"><h2>Preferensi Workspace</h2>' +
-          '<form id="accPrefsForm" style="display:grid; gap:10px; max-width:440px;">' +
-            '<div class="ac-field"><label for="prefTf">Timeframe Bawaan Chart</label><select class="ac-select" id="prefTf">' +
-              ['1D', '1W', '15m', '1H'].map((tf) => '<option value="' + tf + '"' + (prefs.defaultTimeframe === tf ? ' selected' : '') + '>' + tf + '</option>').join('') +
-            '</select></div>' +
-            '<div class="ac-field"><label for="prefRisk">Profil Disiplin Risiko</label><select class="ac-select" id="prefRisk">' +
-              ['CONSERVATIVE', 'MEDIUM', 'AGGRESSIVE'].map((rk) => '<option value="' + rk + '"' + (prefs.riskProfile === rk ? ' selected' : '') + '>' + rk + '</option>').join('') +
-            '</select></div>' +
-            '<button type="submit" class="ac-btn ac-btn-primary" id="accSavePrefBtn">Simpan Preferensi</button>' +
-          '</form>' +
-        '</section>';
+        '<div class="ac-split-55-45">' +
+          '<section class="ac-panel"><h2>Preferensi Workspace</h2>' +
+            '<form id="accPrefsForm" style="display:grid; gap:12px;">' +
+              '<div class="ac-field"><label for="prefTf">Timeframe Bawaan Chart</label><select class="ac-select" id="prefTf">' +
+                ['1D', '1W', '15m', '1H'].map((tf) => '<option value="' + tf + '"' + (curTf === tf ? ' selected' : '') + '>' + tf + '</option>').join('') +
+              '</select></div>' +
+              '<div class="ac-field"><label for="prefRisk">Profil Disiplin Risiko</label><select class="ac-select" id="prefRisk">' +
+                ['CONSERVATIVE', 'MEDIUM', 'AGGRESSIVE'].map((rk) => '<option value="' + rk + '"' + (curRisk === rk ? ' selected' : '') + '>' + esc(RISK_PROFILE_LABELS[rk] || rk) + '</option>').join('') +
+              '</select></div>' +
+              '<div><button type="submit" class="ac-btn ac-btn-primary" id="accSavePrefBtn">Simpan Preferensi</button></div>' +
+            '</form>' +
+          '</section>' +
+          '<section class="ac-panel"><h2>Penerapan Preferensi Aktif</h2>' +
+            '<dl style="display:grid; gap:10px; margin:0; font-size:0.86rem;">' +
+              '<div><dt style="color:var(--ac-ink-3); font-size:0.75rem;">Timeframe Awal Analisis Saham</dt><dd style="margin:2px 0 0; font-weight:700;">' + esc(curTf) + ' <span style="font-weight:400; color:var(--ac-ink-2);">(otomatis diterapkan saat membuka Chart Workstation tanpa parameter TF khusus)</span></dd></div>' +
+              '<div><dt style="color:var(--ac-ink-3); font-size:0.75rem;">Profil Disiplin Risiko</dt><dd style="margin:2px 0 0; font-weight:700;">' + esc(RISK_PROFILE_LABELS[curRisk] || curRisk) + '</dd></div>' +
+            '</dl>' +
+          '</section>' +
+        '</div>';
     } else {
       bodyHtml =
         '<section class="ac-panel"><h2>Syarat, Ketentuan &amp; Batasan Edukasi</h2>' +
@@ -169,7 +196,7 @@
       const out = await r.json().catch(() => ({}));
       if (r.ok) ui.accBanner = 'Alamat email pemulihan berhasil diperbarui.';
       else ui.accError = out.message || out.error || 'Gagal memperbarui email.';
-      renderPusatAkun(container, appState, navigate);
+      renderPusatAkun(container, appState, navigate, { forceRefresh: r.ok });
     });
 
     container.querySelector('#accRevokeOthersBtn')?.addEventListener('click', async () => {
@@ -179,7 +206,7 @@
       const out = await r.json().catch(() => ({}));
       if (r.ok) ui.accBanner = out.message || 'Sesi perangkat lain ditandai untuk dicabut.';
       else ui.accError = out.error || 'Gagal mencabut sesi.';
-      renderPusatAkun(container, appState, navigate);
+      renderPusatAkun(container, appState, navigate, { forceRefresh: r.ok });
     });
 
     container.querySelector('#accTgTestBtn')?.addEventListener('click', async () => {
@@ -200,17 +227,24 @@
       e.preventDefault();
       ui.accBanner = null;
       ui.accError = null;
+      const nextTf = container.querySelector('#prefTf')?.value;
+      const nextRisk = container.querySelector('#prefRisk')?.value;
       const r = await fetch('/api/workspace/account/preferences', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          defaultTimeframe: container.querySelector('#prefTf')?.value,
-          riskProfile: container.querySelector('#prefRisk')?.value
+          defaultTimeframe: nextTf,
+          riskProfile: nextRisk
         })
       });
-      ui.accBanner = r.ok ? 'Preferensi akun tersimpan.' : null;
-      if (!r.ok) ui.accError = 'Gagal menyimpan preferensi.';
-      renderPusatAkun(container, appState, navigate);
+      if (r.ok) {
+        ui.accBanner = 'Preferensi akun tersimpan.';
+        appState.defaultTimeframe = nextTf;
+        try { localStorage.setItem('ac_default_tf', nextTf); } catch (_) {}
+      } else {
+        ui.accError = 'Gagal menyimpan preferensi.';
+      }
+      renderPusatAkun(container, appState, navigate, { forceRefresh: r.ok });
     });
   }
 

@@ -102,19 +102,24 @@
   --z-tooltip: 140;
 
   --dur-instant: 90ms;
-  --dur-fast: 160ms;
-  --dur-norm: 240ms;
-  --dur-drawer: 280ms;
+  --dur-fast: 150ms;
+  --dur-norm: 210ms;
+  --dur-drawer: 220ms;
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
   --ac-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ac-ease-std: cubic-bezier(0.2, 0, 0, 1);
   --ac-ease-spring: cubic-bezier(0.16, 1.12, 0.3, 1);
-  --ac-dur-micro: 150ms;
-  --ac-dur-comp: 240ms;
-  --ac-dur-overlay: 280ms;
-  --ac-dur-route: 280ms;
+  --ac-dur-hover: 100ms;
+  --ac-dur-micro: 120ms;
+  --ac-dur-dropdown: 150ms;
+  --ac-dur-tab: 165ms;
+  --ac-dur-comp: 190ms;
+  --ac-dur-modal: 190ms;
+  --ac-dur-overlay: 210ms;
+  --ac-dur-sidebar: 210ms;
+  --ac-dur-route: 200ms;
   --ac-dur-hero: 680ms;
-  --ac-stagger-step: 58ms;
+  --ac-stagger-step: 42ms;
   --ac-disabled-opacity: 0.48;
 
   --ac-row-h: 40px;

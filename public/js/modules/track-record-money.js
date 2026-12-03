@@ -84,24 +84,25 @@
                 '</form>' +
               '</section>' +
               '<section class="ac-panel">' +
-                '<div class="ac-panel-head"><h2>Baris Formula Aman &amp; Tujuan</h2><span class="ac-pill ac-pill-info">Whitelist SUM/AVG/MIN/MAX</span></div>' +
+                '<div class="ac-panel-head"><h2>Baris Formula Aman &amp; Tujuan</h2><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span class="ac-pill ac-pill-warn" id="mmDirtyBadge"' + (mmUi.draftRows ? '' : ' hidden') + '>Perubahan belum disimpan</span><span class="ac-pill ac-pill-info">Whitelist SUM/AVG/MIN/MAX</span></div></div>' +
                 (isMob
                   ? '<div style="display:flex; flex-direction:column; gap:8px;" data-testid="mm-mobile-cards">' +
                       rowsList.map((r, i) =>
                         '<div class="ac-mob-card" style="display:block;">' +
-                          '<div style="font-size:0.75rem; color:var(--ac-ink-3);">Baris D' + (i + 1) + '</div>' +
+                          '<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:0.75rem; color:var(--ac-ink-3);">Baris D' + (i + 1) + '</span><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-mm-del-row="' + i + '"' + (rowsList.length <= 1 ? ' disabled' : '') + '>Hapus</button></div>' +
                           '<input class="ac-input" data-mm-row-label="' + i + '" value="' + esc(r.label) + '" aria-label="Nama baris ' + (i + 1) + '" style="margin:4px 0;">' +
                           '<input class="ac-input ac-num" data-mm-row-raw="' + i + '" value="' + esc(r.rawValue) + '" aria-label="Rumus atau nilai baris ' + (i + 1) + '" style="font-family:var(--ac-font-mono); margin-bottom:6px;">' +
                           '<div class="ac-kpi-num">' + fmtRp(r.evaluated) + '</div>' +
                         '</div>'
                       ).join('') +
                     '</div>'
-                  : '<div class="ac-data-grid-wrap"><table class="ac-data-grid is-compact" data-testid="mm-formula-table"><thead><tr><th>Baris</th><th>Formula / Input</th><th class="ac-num">Hasil Evaluasi</th></tr></thead><tbody>' +
+                  : '<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Tabel baris formula keuangan"><table class="ac-data-grid is-compact" data-testid="mm-formula-table"><thead><tr><th>Baris &amp; Label</th><th>Formula / Input</th><th class="ac-num">Hasil</th><th></th></tr></thead><tbody>' +
                       rowsList.map((r, i) =>
                         '<tr>' +
-                          '<td>D' + (i + 1) + ' · <input class="ac-input" data-mm-row-label="' + i + '" value="' + esc(r.label) + '" aria-label="Nama baris D' + (i + 1) + '" style="width:150px; padding:4px 8px; min-height:32px;"></td>' +
-                          '<td><input class="ac-input" data-mm-row-raw="' + i + '" value="' + esc(r.rawValue) + '" aria-label="Nilai atau formula baris D' + (i + 1) + '" style="width:150px; padding:4px 8px; min-height:32px; font-family:var(--ac-font-mono);"></td>' +
-                          '<td class="ac-num"><strong>' + fmtRp(r.evaluated) + '</strong></td>' +
+                          '<td><div style="display:flex;align-items:center;gap:5px;"><span style="font-weight:700;color:var(--ac-ink-3);min-width:22px;">D' + (i + 1) + '</span><input class="ac-input" data-mm-row-label="' + i + '" value="' + esc(r.label) + '" title="' + esc(r.label) + '" aria-label="Nama baris D' + (i + 1) + '" style="width:100%; min-width:155px; padding:4px 7px; min-height:32px; font-size:0.82rem;"></div></td>' +
+                          '<td><input class="ac-input" data-mm-row-raw="' + i + '" value="' + esc(r.rawValue) + '" aria-label="Nilai atau formula baris D' + (i + 1) + '" style="width:100%; min-width:96px; max-width:130px; padding:4px 7px; min-height:32px; font-size:0.82rem; font-family:var(--ac-font-mono);"></td>' +
+                          '<td class="ac-num" style="white-space:nowrap;"><strong>' + fmtRp(r.evaluated) + '</strong></td>' +
+                          '<td><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-mm-del-row="' + i + '" aria-label="Hapus baris D' + (i + 1) + '" style="padding:4px 8px;min-height:30px;"' + (rowsList.length <= 1 ? ' disabled' : '') + '>Hapus</button></td>' +
                         '</tr>'
                       ).join('') +
                     '</tbody></table></div>') +
@@ -131,6 +132,28 @@
 
     container.querySelectorAll('[data-mm-tab]').forEach((b) => {
       b.addEventListener('click', () => { mmUi.tab = b.getAttribute('data-mm-tab'); mmUi.banner = null; mmUi.error = null; renderKelolaKeuangan(container, appState, navigate); });
+    });
+
+    container.querySelectorAll('[data-mm-row-label], [data-mm-row-raw]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const badge = container.querySelector('#mmDirtyBadge');
+        if (badge) badge.hidden = false;
+      });
+    });
+
+    container.querySelectorAll('[data-mm-del-row]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (rowsList.length <= 1) return;
+        const delIdx = Number(btn.getAttribute('data-mm-del-row'));
+        const next = rowsList.map((r, i) => ({
+          id: r.id || 'r' + (i + 1),
+          label: container.querySelector('[data-mm-row-label="' + i + '"]')?.value || r.label,
+          rawValue: container.querySelector('[data-mm-row-raw="' + i + '"]')?.value || r.rawValue,
+          evaluated: r.evaluated || 0
+        })).filter((_, i) => i !== delIdx);
+        mmUi.draftRows = next;
+        renderKelolaKeuangan(container, appState, navigate);
+      });
     });
 
     container.querySelector('#mmAddRowBtn')?.addEventListener('click', () => {

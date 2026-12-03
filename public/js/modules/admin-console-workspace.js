@@ -40,8 +40,17 @@
     userSearch: '',
     confirmModal: null,
     couponDrawerData: null,
-    maintPreviewOpen: false
+    maintPreviewOpen: false,
+    overviewCache: null
   };
+
+  function formatAdminStatusLabel(code) {
+    if (code === 'OPERASIONAL' || code === 'NORMAL' || code === 'OK') return 'Operasional';
+    if (code === 'PERLU_PERHATIAN') return 'Perlu Perhatian';
+    if (code === 'STALE') return 'Perlu Sinkronisasi';
+    if (code === 'UNAVAILABLE' || code === 'DATA_UNAVAILABLE_UPSTREAM') return 'Belum Tersinkron';
+    return code || '-';
+  }
 
   async function postAdminAction(payload) {
     const controller = new AbortController();
@@ -104,7 +113,7 @@
       backdrop.hidden = true;
       ui.bannerTone = res.ok ? 'ok' : 'bad';
       ui.banner = res.ok ? (modal.onDone || 'Aksi berhasil dicatat.') : (`Gagal (${res.status}): ${res.data?.message || res.data?.error || 'Ditolak.'}`);
-      render(container, appState);
+      render(container, appState, { forceRefresh: true });
     });
   }
 
@@ -120,8 +129,8 @@
       `<div class="ac-kpi-grid" style="margin-bottom:14px;">` +
         `<div class="ac-kpi-card"><div class="ac-kpi-label">Pengguna Aktif</div><div class="ac-kpi-num">${sum.activeUsers7d ?? 0}</div><div class="ac-kpi-sub">Online sekarang: <strong>${sum.onlineCount ?? 0}</strong> · Total terdaftar: ${sum.totalUsers ?? 0}</div></div>` +
         `<div class="ac-kpi-card"><div class="ac-kpi-label">Menunggu Persetujuan</div><div class="ac-kpi-num">${sum.pendingApprovals ?? 0}</div><div class="ac-kpi-sub">Akun berstatus pending</div></div>` +
-        `<div class="ac-kpi-card"><div class="ac-kpi-label">Status Layanan &amp; Kupon</div><div class="ac-kpi-num" style="font-size:1rem;">${esc(q.serviceStatus || 'OPERASIONAL')}</div><div class="ac-kpi-sub">Kupon aktif: ${sum.activeCoupons ?? 0} (${esc(ov.canonicalAuthorities?.coupons || '-')}) · Maintenance: ${sum.maintenanceEnabled ? 'AKTIF' : 'Normal'}</div></div>` +
-        `<div class="ac-kpi-card"><div class="ac-kpi-label">Status Keamanan</div><div class="ac-kpi-num" style="font-size:0.96rem;">${esc(sum.securityStatus || 'UNAVAILABLE')}</div><div class="ac-kpi-sub">${esc(sum.securityBanner || '')}</div></div>` +
+        `<div class="ac-kpi-card"><div class="ac-kpi-label">Status Layanan &amp; Kupon</div><div class="ac-kpi-num" style="font-size:1rem;" title="${esc(q.serviceStatus || 'OPERASIONAL')}">${esc(formatAdminStatusLabel(q.serviceStatus || 'OPERASIONAL'))}</div><div class="ac-kpi-sub">Kupon aktif: ${sum.activeCoupons ?? 0} (${esc(ov.canonicalAuthorities?.coupons || '-')}) · Maintenance: ${sum.maintenanceEnabled ? 'AKTIF' : 'Normal'}</div></div>` +
+        `<div class="ac-kpi-card"><div class="ac-kpi-label">Status Keamanan</div><div class="ac-kpi-num" style="font-size:0.96rem;" title="${esc(sum.securityStatus || 'UNAVAILABLE')}">${esc(formatAdminStatusLabel(sum.securityStatus || 'UNAVAILABLE'))}</div><div class="ac-kpi-sub">${esc(sum.securityBanner || '')}</div></div>` +
       `</div>` +
 
       (opIssues.length
@@ -189,7 +198,7 @@
     });
   }
 
-  async function render(container, appState) {
+  async function render(container, appState, opts) {
     const activeTab = Number.isInteger(appState.adminTab) && appState.adminTab >= 0 && appState.adminTab < TABS.length ? appState.adminTab : 0;
     const activeMeta = TABS[activeTab] || TABS[0];
     const visibleTabs = ui.iaMode === 'grouped' ? TABS.filter((t) => t.group === activeMeta.group) : TABS;
@@ -202,18 +211,20 @@
           `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">` +
             `<button type="button" class="ac-btn ac-btn-sm ${ui.iaMode === 'grouped' ? 'ac-btn-primary' : 'ac-btn-ghost'}" data-adm-ia="grouped">Mode Terkelompok</button>` +
             `<button type="button" class="ac-btn ac-btn-sm ${ui.iaMode === 'compact' ? 'ac-btn-primary' : 'ac-btn-ghost'}" data-adm-ia="compact">Semua Tab (11)</button>` +
+            `<button type="button" class="ac-btn ac-btn-sm ac-btn-ghost" id="admRefreshBtn" title="Muat ulang data konsol admin">Segarkan</button>` +
           `</div>` +
         `</div>` +
         (ui.banner ? `<div class="ac-banner-warn" style="margin-bottom:12px;" data-testid="adm-banner"><span class="ac-pill ${bannerCls}" style="margin-right:8px;">${ui.bannerTone === 'bad' ? 'DITOLAK' : 'INFO'}</span>${esc(ui.banner)}</div>` : '') +
         (ui.iaMode === 'grouped'
           ? `<div class="ac-admin-group-bar" role="group" aria-label="Kelompok Tugas Admin">${GROUPS.map((g) => `<button type="button" class="ac-admin-group-pill" data-adm-grp="${esc(g)}" aria-pressed="${activeMeta.group === g}">${esc(g)}</button>`).join('')}</div>`
           : '') +
-        `<div class="ac-tabs-row" role="tablist" aria-label="Sub-tab Konsol Admin" style="flex-wrap:wrap;">` +
+        `<div class="ac-tabs-row ${ui.iaMode === 'compact' ? 'ac-admin-tabs-all' : ''}" role="tablist" aria-label="Sub-tab Konsol Admin" style="flex-wrap:wrap;">` +
           visibleTabs.map((t) => `<button type="button" class="ac-tab-btn" role="tab" data-adm-tab="${t.id}" aria-selected="${activeTab === t.id}">${esc(t.label)}</button>`).join('') +
         `</div>` +
-        `<div id="adminTabBody"><section class="ac-panel">Memuat data konsol admin...</section></div>` +
+        `<div id="adminTabBody">${ui.overviewCache ? '' : '<section class="ac-panel">Memuat data konsol admin...</section>'}</div>` +
       `</div>`;
 
+    container.querySelector('#admRefreshBtn')?.addEventListener('click', () => { ui.overviewCache = null; render(container, appState, { forceRefresh: true }); });
     container.querySelectorAll('[data-adm-ia]').forEach((b) => b.addEventListener('click', () => { ui.iaMode = b.getAttribute('data-adm-ia'); render(container, appState); }));
     container.querySelectorAll('[data-adm-grp]').forEach((b) => b.addEventListener('click', () => {
       const grp = b.getAttribute('data-adm-grp');
@@ -238,13 +249,16 @@
       return;
     }
 
-    const res = await fetch('/api/workspace/admin-console/overview');
-    if (!res.ok) {
-      body.innerHTML = `<section class="ac-panel"><h2>Akses Admin Diperlukan</h2><p>Status server: ${res.status} (hanya Administrator aktif).</p></section>`;
-      return;
+    let ov = (!opts?.forceRefresh && ui.overviewCache) ? ui.overviewCache : null;
+    if (!ov) {
+      const res = await fetch('/api/workspace/admin-console/overview');
+      if (!res.ok) {
+        body.innerHTML = `<section class="ac-panel"><h2>Akses Admin Diperlukan</h2><p>Status server: ${res.status} (hanya Administrator aktif).</p></section>`;
+        return;
+      }
+      ov = await res.json();
+      ui.overviewCache = ov;
     }
-
-    const ov = await res.json();
     const d = ov.data || {};
 
     if (activeTab === 0) renderRingkasan(body, ov, container, appState);

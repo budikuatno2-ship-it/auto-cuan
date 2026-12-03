@@ -3,9 +3,9 @@
   --ac-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ac-ease-std: cubic-bezier(0.2, 0, 0, 1);
   --ac-ease-spring: cubic-bezier(0.16, 1.12, 0.3, 1);
-  --ac-dur-fast: 155ms;
-  --ac-dur-med: 240ms;
-  --ac-dur-enter: 280ms;
+  --ac-dur-fast: 120ms;
+  --ac-dur-med: 185ms;
+  --ac-dur-enter: 200ms;
 }
 
 @keyframes acRouteReveal {
@@ -133,7 +133,20 @@
 .ac-btn,
 .ac-tab-btn,
 .ac-seg-btn {
-  transition: transform var(--ac-dur-fast) var(--ac-ease-std), opacity var(--ac-dur-fast) var(--ac-ease-std);
+  transition: background-color var(--ac-dur-hover, 100ms) var(--ac-ease-std), border-color var(--ac-dur-tab, 165ms) var(--ac-ease-std), color var(--ac-dur-tab, 165ms) var(--ac-ease-std), box-shadow var(--ac-dur-tab, 165ms) var(--ac-ease-std), transform var(--ac-dur-hover, 100ms) var(--ac-ease-std), opacity var(--ac-dur-fast) var(--ac-ease-std);
+}
+.ac-tab-btn[aria-selected="true"] {
+  box-shadow: inset 0 -2px 0 var(--ac-brand);
+}
+.ac-btn:focus-visible,
+.ac-tab-btn:focus-visible,
+.ac-subtab-btn:focus-visible,
+.ac-seg-btn:focus-visible,
+.ac-admin-group-pill:focus-visible,
+.ac-data-grid-wrap:focus-visible,
+.ac-nav-item:focus-visible {
+  outline: 2px solid var(--ac-brand);
+  outline-offset: 2px;
 }
 .ac-btn:active:not(:disabled),
 .ac-tab-btn:active:not(:disabled),

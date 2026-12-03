@@ -2192,6 +2192,16 @@
       lastCacheIdentity = nextIdent;
       if (appState?.ticker) state.ticker = normalizeChartTicker(appState.ticker, state.ticker);
       loadPreferences();
+      if (!appState?.initialTf) {
+        let userDefaultTf = appState?.defaultTimeframe || null;
+        if (!userDefaultTf) {
+          try { userDefaultTf = localStorage.getItem('ac_default_tf'); } catch (_) {}
+        }
+        if (userDefaultTf && root.ACTimeframeUtils) {
+          const normUserTf = root.ACTimeframeUtils.normalizeTimeframe(userDefaultTf);
+          if (normUserTf) state.tf = normUserTf;
+        }
+      }
       if (appState?.initialTf && root.ACTimeframeUtils) {
         const normTf = root.ACTimeframeUtils.normalizeTimeframe(appState.initialTf);
         if (normTf) state.tf = normTf;

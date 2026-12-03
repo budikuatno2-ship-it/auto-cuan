@@ -138,7 +138,7 @@
         box.hidden = false;
         const replies = Array.isArray(inq.replies) ? inq.replies : [];
         box.innerHTML =
-          '<div><strong>' + escHtml(inq.refId) + ' · ' + escHtml(inq.topic) + '</strong> — Status: <strong>' + escHtml(inq.status) + '</strong></div>' +
+          '<div><strong>' + escHtml(inq.refId) + ' · ' + escHtml(inq.topic) + '</strong> · Status: <strong>' + escHtml(inq.status) + '</strong></div>' +
           '<div style="margin-top:6px;padding:8px;border:1px solid var(--ac-border-strong);border-radius:var(--r-sm);"><strong>Anda:</strong> ' + escHtml(inq.message) + '</div>' +
           replies.map((rp) => '<div style="margin-top:6px;padding:8px;border:1px solid var(--ac-border-strong);border-radius:var(--r-sm);"><strong>' + escHtml(rp.author || 'Admin') + ':</strong> ' + escHtml(rp.body) + '</div>').join('');
         if (fForm) fForm.hidden = false;
