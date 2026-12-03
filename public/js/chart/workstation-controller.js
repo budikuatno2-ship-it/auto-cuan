@@ -2182,7 +2182,8 @@
       containerRef = container.querySelector('#cwWorkstationHost');
       belowHostRef = container.querySelector('#cwBelowAnalysisHost');
       hostNavigate = navigateFn;
-      if (appState?.user?.id) state.userId = appState.user.id;
+      const nextUid = appState?.user?.userId || appState?.user?.id;
+      if (nextUid) state.userId = nextUid;
       if (appState?.role) state.userRole = appState.role;
       const nextIdent = cacheIdentity();
       if (lastCacheIdentity && lastCacheIdentity !== nextIdent) {
@@ -2321,6 +2322,9 @@
     },
     clearCache: function () {
       clearAllCaches();
+    },
+    fetchCandles: function (ticker, tf, opts) {
+      return fetchCandlesCached(ticker, tf, undefined, opts);
     },
     getCacheStats: function () {
       return {

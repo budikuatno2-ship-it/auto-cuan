@@ -348,6 +348,7 @@
 
         ev.preventDefault();
         ev.stopPropagation();
+        const prevSelected = selectedId;
         selectedId = drawId;
         const rect = svgEl.getBoundingClientRect();
         dragState = {
@@ -364,8 +365,10 @@
         window.addEventListener('pointermove', handleWindowDragMove);
         window.addEventListener('pointerup', finishDrag);
         window.addEventListener('pointercancel', finishDrag);
-        render();
-        notify();
+        if (prevSelected !== selectedId) {
+          render();
+          notify();
+        }
         return;
       }
 
