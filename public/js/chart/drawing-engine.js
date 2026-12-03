@@ -251,8 +251,8 @@
       try { chart.applyOptions({ handleScroll: true, handleScale: true }); } catch (_) {}
       if (moved) {
         persist();
+        render();
       }
-      render();
     }
 
     function handleWindowDragMove(ev) {
