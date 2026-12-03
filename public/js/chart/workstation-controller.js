@@ -11,6 +11,17 @@
     { id: 'investor', label: 'Investor', tfDefault: '1W', layers: ['sr_levels', 'ma50', 'ma100', 'ma200', 'volume_bars', 'bandar_foreign', 'obv'], patterns: ['sr_auto', 'trendline_gap'] },
     { id: 'pro', label: 'Pro', tfDefault: '1H', layers: ['sr_levels', 'trading_plan', 'ema20', 'ma50', 'bollinger', 'supertrend', 'vol_profile', 'volume_bars', 'vol_avg20', 'rsi14', 'macd'], patterns: ['sr_auto', 'smc_bos_choch_fvg_ob', 'fibonacci_auto', 'divergence', 'abcd_harmonic'] }
   ];
+  const PRO_ORIGINAL_LAYERS = [
+    'sr_levels', 'trading_plan', 'ema20', 'ma50', 'bollinger', 'supertrend', 'vol_profile',
+    'volume_bars', 'vol_avg20', 'rsi14', 'macd', 'atr14', 'adx14', 'rvol_rolling', 'bandar_lpm'
+  ];
+
+  function normalizeChartTicker(raw, fallback = 'BBCA') {
+    const s = String(raw == null ? '' : raw).trim().toUpperCase();
+    if (!s) return fallback;
+    if (s === 'IHSG' || s === '^JKSE' || s === 'JKSE' || s === 'JCI' || s === 'COMPOSITE' || s === '^IHSG' || s === 'IDX:COMPOSITE') return 'IHSG';
+    return s.replace(/\.JK$/i, '');
+  }
 
   const TOOL_SVGS = {
     magnet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15v-5a6 6 0 1 1 12 0v5"/><path d="M6 15h3v4H6z"/><path d="M15 15h3v4h-3z"/></svg>',
@@ -97,7 +108,10 @@
   let fullscreenHandler = null, keyHandler = null, outsideClickHandler = null;
   const indPatCache = new Map();
   const candlesCache = new Map();
+  const inFlightCandleFetches = new Map();
   const MAX_CANDLES_CACHE = 16;
+  const cacheStats = { hits: 0, misses: 0, evictions: 0, coalesced: 0, staleRefreshes: 0, manualRefreshes: 0 };
+  let lastCacheIdentity = '';
   let deferredBelowRaf = 0;
   let secondaryChartRaf = 0;
   let lastMainBoxSize = { w: 0, h: 0 };
@@ -244,30 +258,148 @@
     return out;
   }
 
+  function todayWibKey() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    } catch (_) {
+      return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    }
+  }
+
+  function ttlForTf(tf) {
+    return ['5m', '15m', '30m', '1H'].includes(tf) ? 60000 : 180000;
+  }
+
+  function cacheIdentity() {
+    return `${state.userId || 'anon'}:${state.userRole || 'GUEST'}`;
+  }
+
+  function makeCandleCacheKey(ticker, tf) {
+    return `${cacheIdentity()}|${normalizeChartTicker(ticker, '')}|${tf}`;
+  }
+
+  function clearAllCaches() {
+    candlesCache.clear();
+    indPatCache.clear();
+    for (const entry of inFlightCandleFetches.values()) {
+      try { entry.ctrl.abort(); } catch (_) {}
+    }
+    inFlightCandleFetches.clear();
+  }
+
   function cacheCandlesEntry(ticker, tf, status, cData) {
-    const key = `${String(ticker || '').toUpperCase()}|${tf}`;
+    const key = makeCandleCacheKey(ticker, tf);
     if (candlesCache.has(key)) candlesCache.delete(key);
-    if (candlesCache.size >= MAX_CANDLES_CACHE) {
+    while (candlesCache.size >= MAX_CANDLES_CACHE) {
       const oldest = candlesCache.keys().next().value;
       candlesCache.delete(oldest);
+      cacheStats.evictions++;
     }
-    candlesCache.set(key, { status, data: cData, ts: Date.now() });
+    candlesCache.set(key, {
+      status,
+      data: cData,
+      ts: Date.now(),
+      wibDateKey: todayWibKey(),
+      source: cData?.source || 'api'
+    });
   }
 
-  async function fetchCandlesCached(ticker, tf, signal) {
-    const key = `${String(ticker || '').toUpperCase()}|${tf}`;
-    const cached = candlesCache.get(key);
-    if (cached && cached.status >= 200 && cached.status < 300 && (Date.now() - cached.ts) < 180000) {
-      return { ok: true, status: cached.status, data: cached.data, fromCache: true };
+  function raceSignal(promise, signal, onEnter, onAbortOrLeave) {
+    if (signal?.aborted) {
+      return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
     }
+    onEnter();
+    if (!signal) {
+      return promise.finally(() => onAbortOrLeave(false));
+    }
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        onAbortOrLeave(true);
+        reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      promise.then((val) => {
+        signal.removeEventListener('abort', onAbort);
+        if (settled) return;
+        settled = true;
+        onAbortOrLeave(false);
+        resolve(val);
+      }, (err) => {
+        signal.removeEventListener('abort', onAbort);
+        if (settled) return;
+        settled = true;
+        onAbortOrLeave(false);
+        reject(err);
+      });
+    });
+  }
+
+  async function fetchCandlesCached(ticker, tf, signal, opts = {}) {
+    const forceRefresh = Boolean(opts && opts.forceRefresh);
+    const key = makeCandleCacheKey(ticker, tf);
+    if (!forceRefresh) {
+      const cached = candlesCache.get(key);
+      if (cached) {
+        const ageMs = Date.now() - cached.ts;
+        const fresh = cached.status >= 200 && cached.status < 300 && ageMs < ttlForTf(tf) && cached.wibDateKey === todayWibKey();
+        if (fresh) {
+          candlesCache.delete(key);
+          candlesCache.set(key, cached);
+          cacheStats.hits++;
+          return { ok: true, status: cached.status, data: cached.data, fromCache: true };
+        }
+        candlesCache.delete(key);
+        cacheStats.staleRefreshes++;
+      }
+    } else {
+      candlesCache.delete(key);
+      cacheStats.manualRefreshes++;
+    }
+    if (signal?.aborted) {
+      return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    }
+
+    let entry = !forceRefresh ? inFlightCandleFetches.get(key) : null;
+    if (entry) {
+      cacheStats.coalesced++;
+      return raceSignal(entry.promise, signal, () => { entry.waiters++; }, (aborted) => {
+        entry.waiters--;
+        if (aborted && entry.waiters <= 0) {
+          try { entry.ctrl.abort(); } catch (_) {}
+          if (inFlightCandleFetches.get(key) === entry) inFlightCandleFetches.delete(key);
+        }
+      });
+    }
+
+    const ctrl = new AbortController();
     state.fetchCount++;
-    const res = await fetch(`/api/chart/candles?ticker=${encodeURIComponent(ticker)}&tf=${encodeURIComponent(tf)}`, { signal });
-    const cData = await res.json();
-    if (res.ok) cacheCandlesEntry(ticker, tf, res.status, cData);
-    return { ok: res.ok, status: res.status, data: cData, fromCache: false };
+    cacheStats.misses++;
+    const p = (async () => {
+      try {
+        const qs = `ticker=${encodeURIComponent(ticker)}&tf=${encodeURIComponent(tf)}${forceRefresh ? '&refresh=1' : ''}`;
+        const res = await fetch(`/api/chart/candles?${qs}`, { signal: ctrl.signal });
+        const cData = await res.json();
+        if (res.ok) cacheCandlesEntry(ticker, tf, res.status, cData);
+        return { ok: res.ok, status: res.status, data: cData, fromCache: false };
+      } finally {
+        if (inFlightCandleFetches.get(key) === entry) inFlightCandleFetches.delete(key);
+      }
+    })();
+    entry = { ctrl, promise: p, waiters: 0 };
+    inFlightCandleFetches.set(key, entry);
+    return raceSignal(p, signal, () => { entry.waiters++; }, (aborted) => {
+      entry.waiters--;
+      if (aborted && entry.waiters <= 0) {
+        try { entry.ctrl.abort(); } catch (_) {}
+        if (inFlightCandleFetches.get(key) === entry) inFlightCandleFetches.delete(key);
+      }
+    });
   }
 
-  async function fetchMarketPayload(ticker, tf, mode) {
+  async function fetchMarketPayload(ticker, tf, mode, opts = {}) {
     const myGen = ++state.requestGen;
     if (fetchController) { try { fetchController.abort(); } catch (_) {} }
     fetchController = new AbortController();
@@ -280,7 +412,7 @@
       const signalQs = state.signalId ? `&signalId=${encodeURIComponent(state.signalId)}` : '';
       const horizonQs = state.horizon ? `&horizon=${encodeURIComponent(state.horizon)}` : '';
       const [cWrap, pRes] = await Promise.all([
-        fetchCandlesCached(ticker, tf, signal),
+        fetchCandlesCached(ticker, tf, signal, opts),
         fetch(`/api/chart/trade-plan?ticker=${encodeURIComponent(ticker)}&mode=${encodeURIComponent(mode)}&tf=${encodeURIComponent(tf)}${expFlag}${signalQs}${horizonQs}`, { signal })
       ]);
       const cData = cWrap.data;
@@ -453,9 +585,17 @@
         `<div class="ac-cw-unavailable" data-testid="chart-error">` +
           `<h3>Akses / Muat Data Terbatas (${state.loadError.status || 'ERR'})</h3>` +
           `<p style="color:var(--ac-ink-2);">${escapeHtml(state.loadError.message)}</p>` +
-          `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwRetryBtn">Muat Ulang Data</button>` +
+          `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">` +
+            `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwRetryBtn">Muat Ulang Data</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwResetBbcaBtn">Kembali ke BBCA</button>` +
+          `</div>` +
         `</div>`;
-      box.querySelector('#cwRetryBtn')?.addEventListener('click', () => redrawAll());
+      box.querySelector('#cwRetryBtn')?.addEventListener('click', () => redrawAll({ forceRefresh: true }));
+      box.querySelector('#cwResetBbcaBtn')?.addEventListener('click', () => {
+        state.ticker = 'BBCA';
+        try { root.__AC_SET_APP_TICKER?.('BBCA'); } catch (_) {}
+        redrawAll();
+      });
       return;
     }
     if (state.meta?.availabilityStatus !== 'AVAILABLE' || !state.fullCandles.length) {
@@ -1011,7 +1151,7 @@
     return `${formatWibLabel(c.time, isIntraday)} · O:${nfInt.format(c.open)} H:${nfInt.format(c.high)} L:${nfInt.format(c.low)} C:<strong>${nfInt.format(c.close)}</strong> (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%)`;
   }
 
-  async function renderDualCharts(hostEl) {
+  async function renderDualCharts(hostEl, opts = {}) {
     const elA = hostEl.querySelector('#acCwDual1D'), elB = hostEl.querySelector('#acCwDual1H');
     if (!elA || !elB || !state.dualMode) return;
     destroyCharts();
@@ -1025,8 +1165,8 @@
     let w1d, w1h;
     try {
       [w1d, w1h] = await Promise.all([
-        fetchCandlesCached(state.ticker, '1D', signal),
-        fetchCandlesCached(state.ticker, '1H', signal)
+        fetchCandlesCached(state.ticker, '1D', signal, opts),
+        fetchCandlesCached(state.ticker, '1H', signal, opts)
       ]);
     } catch (err) {
       if (err && err.name === 'AbortError') return;
@@ -1327,7 +1467,7 @@
     return `<section class="ac-cw-ind-modal" id="acCwIndModal" role="dialog" aria-label="Indicator Manager dan Pengatur Pola">` +
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">` +
         `<strong>Indicator &amp; Pattern Manager (Konfigurasi Live)</strong>` +
-        `<div style="display:flex;gap:6px;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndResetBtn">Reset Default</button><button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwIndCloseBtn">Selesai</button></div>` +
+        `<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndProClassicBtn" title="Aktifkan semua 15 indikator Pro lengkap">Pro Klasik (15)</button><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndResetBtn">Reset Default</button><button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwIndCloseBtn">Selesai</button></div>` +
       `</div>` +
       `<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">` +
         `<input type="search" class="ac-input" id="cwIndSearchInp" value="${state.indSearch.replace(/"/g, '&quot;')}" placeholder="Cari RSI, VWAP, MACD, Supertrend, LPM..." style="flex:1;min-width:180px;">` +
@@ -1425,7 +1565,8 @@
     }).join('');
     listEl.querySelectorAll('[data-pick-ticker]').forEach((b) => {
       b.addEventListener('click', async () => {
-        state.ticker = b.getAttribute('data-pick-ticker');
+        state.ticker = normalizeChartTicker(b.getAttribute('data-pick-ticker'), state.ticker);
+        try { root.__AC_SET_APP_TICKER?.(state.ticker); } catch (_) {}
         state.universeOpen = false;
         renderUniversePopover(hostEl);
         await redrawAll();
@@ -1473,7 +1614,8 @@
         e.preventDefault();
         const pick = state.universeItems[state.univActiveIdx] || state.universeItems[0];
         if (pick) {
-          state.ticker = pick.ticker;
+          state.ticker = normalizeChartTicker(pick.ticker, state.ticker);
+          try { root.__AC_SET_APP_TICKER?.(state.ticker); } catch (_) {}
           state.universeOpen = false;
           renderUniversePopover(hostEl);
           await redrawAll();
@@ -1506,6 +1648,16 @@
       state.indManagerOpen = false;
       renderIndicatorManager(hostEl);
       hostEl.querySelector('#cwIndMgrBtn')?.focus();
+    });
+    slot.querySelector('#cwIndProClassicBtn')?.addEventListener('click', () => {
+      state.mode = 'pro';
+      state.activeLayers = new Set(PRO_ORIGINAL_LAYERS);
+      state.paramOverrides = {};
+      state.hiddenLayers.clear();
+      savePreferences();
+      syncToolbarUi(hostEl);
+      renderIndicatorManager(hostEl);
+      if (!state.dualMode) renderMainChart(hostEl);
     });
     slot.querySelector('#cwIndResetBtn')?.addEventListener('click', () => {
       const m = PRESET_MODES.find((x) => x.id === state.mode) || PRESET_MODES[2];
@@ -1679,6 +1831,7 @@
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwResetZoomBtn" title="Reset Rentang Zoom">Reset</button>` +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwLatestBtn" title="Lompat ke Candle Terbaru">Terbaru</button>` +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwAutoFitBtn" title="Auto-Fit Skala Harga">Fit Y</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwRefreshBtn" title="Segarkan Data Pasar (Lewati Cache)">Segarkan</button>` +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndMgrBtn" aria-pressed="false">Indikator &amp; Pola</button>` +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwDualBtn" aria-pressed="false">Dual 1D+1H</button>` +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwReplayBtn" aria-pressed="false">Replay</button>` +
@@ -1806,6 +1959,7 @@
     hostEl.querySelector('#cwAutoFitBtn')?.addEventListener('click', () => {
       for (const ch of [mainChart, dualChartA, dualChartB].filter(Boolean)) ch.priceScale('right').applyOptions({ autoScale: true });
     });
+    hostEl.querySelector('#cwRefreshBtn')?.addEventListener('click', () => redrawAll({ forceRefresh: true }));
     hostEl.querySelector('#cwResetZoomBtn')?.addEventListener('click', () => {
       if (mainChart) {
         const cLen = getVisibleCandles().length;
@@ -1881,19 +2035,19 @@
     hostEl.querySelector('#cwClearDrawBtn')?.addEventListener('click', () => { drawingSession?.clearAll(); updateToolbarStates(hostEl); });
   }
 
-  async function redrawAll() {
+  async function redrawAll(opts = {}) {
     await ensureChartVendorLoaded();
     if (!containerRef) return;
     if (deferredBelowRaf) { clearTimeout(deferredBelowRaf); deferredBelowRaf = 0; }
     ensureShellMounted(containerRef);
     const stageEl = containerRef.querySelector('.ac-cw-stage');
     if (stageEl) stageEl.classList.add('is-loading');
-    const ok = await fetchMarketPayload(state.ticker, state.tf, state.mode);
+    const ok = await fetchMarketPayload(state.ticker, state.tf, state.mode, opts);
     if (stageEl) stageEl.classList.remove('is-loading');
     if (!ok || !containerRef) return;
     destroyCharts();
     const genSnapshot = state.requestGen;
-    paintShell(containerRef);
+    paintShell(containerRef, opts);
     if (belowHostRef && root.ACStockAiPanel) {
       deferredBelowRaf = setTimeout(() => {
         deferredBelowRaf = 0;
@@ -2010,14 +2164,14 @@
     }
   }
 
-  function paintShell(hostEl) {
+  function paintShell(hostEl, opts = {}) {
     ensureShellMounted(hostEl);
     syncToolbarUi(hostEl);
     renderUniversePopover(hostEl);
     renderIndicatorManager(hostEl);
     renderFocusBanners(hostEl);
     syncViewModeDom();
-    if (state.dualMode) renderDualCharts(hostEl);
+    if (state.dualMode) renderDualCharts(hostEl, opts);
     else renderMainChart(hostEl);
   }
 
@@ -2030,7 +2184,12 @@
       hostNavigate = navigateFn;
       if (appState?.user?.id) state.userId = appState.user.id;
       if (appState?.role) state.userRole = appState.role;
-      if (appState?.ticker) state.ticker = appState.ticker;
+      const nextIdent = cacheIdentity();
+      if (lastCacheIdentity && lastCacheIdentity !== nextIdent) {
+        clearAllCaches();
+      }
+      lastCacheIdentity = nextIdent;
+      if (appState?.ticker) state.ticker = normalizeChartTicker(appState.ticker, state.ticker);
       loadPreferences();
       if (appState?.initialTf && root.ACTimeframeUtils) {
         const normTf = root.ACTimeframeUtils.normalizeTimeframe(appState.initialTf);
@@ -2153,11 +2312,39 @@
       rootContainerRef = containerRef = belowHostRef = null;
     },
     selectTickerAndTf: async function (ticker, tf, opts = {}) {
-      state.ticker = ticker;
+      state.ticker = normalizeChartTicker(ticker, '') || state.ticker;
+      try { root.__AC_SET_APP_TICKER?.(state.ticker); } catch (_) {}
       state.tf = root.ACTimeframeUtils?.normalizeTimeframe(tf) || tf;
       state.signalId = opts.signalId || null;
       state.horizon = opts.horizon || null;
-      await redrawAll();
+      await redrawAll(opts);
+    },
+    clearCache: function () {
+      clearAllCaches();
+    },
+    getCacheStats: function () {
+      return {
+        ...cacheStats,
+        size: candlesCache.size,
+        maxSize: MAX_CANDLES_CACHE,
+        indPatSize: indPatCache.size,
+        inFlight: inFlightCandleFetches.size,
+        identity: cacheIdentity(),
+        keys: Array.from(candlesCache.keys())
+      };
+    },
+    applyProOriginalPreset: function () {
+      state.mode = 'pro';
+      state.activeLayers = new Set(PRO_ORIGINAL_LAYERS);
+      state.paramOverrides = {};
+      state.hiddenLayers.clear();
+      savePreferences();
+      if (containerRef) {
+        syncToolbarUi(containerRef);
+        renderIndicatorManager(containerRef);
+        if (!state.dualMode) renderMainChart(containerRef);
+      }
+      return Array.from(state.activeLayers);
     },
     enterFullscreen,
     exitFullscreen,

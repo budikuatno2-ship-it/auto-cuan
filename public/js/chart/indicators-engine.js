@@ -370,15 +370,16 @@
   // Rolling RVOL: strictly compares vol[i] vs mean(vol[i-period .. i-1]) excluding current bar
   function rvolRolling(candles, period = 20) {
     const p = Math.max(2, Math.floor(Number(period) || 20));
+    const minValidPrior = Math.max(3, Math.ceil(p * 0.5));
     const out = new Array(candles.length).fill(null);
     for (let i = p; i < candles.length; i++) {
       const curV = candles[i].volume;
-      if (!isNum(curV)) continue;
+      if (!isNum(curV) || !(curV > 0)) continue;
       let sum = 0, cnt = 0;
       for (let j = i - p; j < i; j++) {
         if (isNum(candles[j].volume) && candles[j].volume > 0) { sum += candles[j].volume; cnt++; }
       }
-      if (cnt === p && sum > 0) {
+      if (cnt >= minValidPrior && sum > 0) {
         out[i] = Math.round((curV / (sum / cnt)) * 100) / 100;
       }
     }

@@ -123,6 +123,7 @@
       if (activeTool !== 'cursor') selectedId = null;
       const interactive = activeTool !== 'cursor' && !locked && !hidden;
       svgEl.style.pointerEvents = interactive ? 'auto' : 'none';
+      svgEl.style.touchAction = interactive ? 'none' : 'auto';
       svgEl.style.cursor = interactive ? 'crosshair' : 'default';
       svgEl.setAttribute('data-active-tool', activeTool);
       render();

@@ -142,13 +142,24 @@
     '/admin-console.html': 'admin-console'
   };
 
+  function normalizeAppTicker(nextTk, fallback = 'BBCA') {
+    if (nextTk == null || String(nextTk).trim() === '') return fallback;
+    const raw = String(nextTk).trim().toUpperCase().replace(/\.JK$/i, '');
+    if (/^(\^?JKSE|JCI|COMPOSITE|\^?IHSG|IDX:?COMPOSITE)$/.test(raw)) return 'IHSG';
+    const clean = raw.replace(/[^A-Z0-9^]/g, '');
+    return clean || fallback;
+  }
+
   function parseRouteFromLocation() {
     const qs = new URLSearchParams(window.location.search || '');
-    const qTicker = qs.get('ticker');
+    const rawHashFull = (window.location.hash || '').replace(/^#/, '').trim();
+    const [rawHashPath, rawHashQs] = rawHashFull.split('?');
+    const hashQs = rawHashQs ? new URLSearchParams(rawHashQs) : null;
+    const qTicker = (hashQs && hashQs.get('ticker')) || qs.get('ticker');
     if (qTicker) setTicker(qTicker);
-    const qTf = qs.get('tf');
+    const qTf = (hashQs && hashQs.get('tf')) || qs.get('tf');
     if (qTf && ['5m', '15m', '30m', '1H', '1D', '1W'].includes(qTf)) state.initialTf = qTf;
-    const rawHash = (window.location.hash || '').replace(/^#/, '').trim();
+    const rawHash = (rawHashPath || '').trim();
     if (rawHash === 'custom-screener') {
       state.routeOpts = { tab: 'custom' };
       return 'screener';
@@ -216,6 +227,7 @@
     ['autocuan_user', 'autocuan_user_id', 'autocuan_logged_in', 'autocuan_is_admin', 'autocuan_is_review', 'autocuan_login_time'].forEach((k) => {
       try { localStorage.removeItem(k); } catch (_) {}
     });
+    try { root.ACChartWorkstation?.clearCache?.(); } catch (_) {}
     window.location.href = '/masuk';
   });
 
@@ -254,8 +266,17 @@
     state.routeOpts = o;
     if (o.view) state.supportView = o.view;
     const nextHash = '#' + state.route;
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
+    try {
+      const nextUrl = new URL(window.location.href);
+      if (nextRoute === 'analisis-saham') nextUrl.searchParams.set('ticker', state.ticker);
+      nextUrl.hash = nextHash;
+      const targetStr = nextUrl.pathname + nextUrl.search + nextUrl.hash;
+      const curStr = window.location.pathname + window.location.search + window.location.hash;
+      if (curStr !== targetStr) {
+        window.history.pushState(null, '', targetStr);
+      }
+    } catch (_) {
+      if (window.location.hash !== nextHash) window.history.pushState(null, '', nextHash);
     }
     syncNavActive();
     closeMobileDrawer();
@@ -380,6 +401,7 @@
     const tk = String(row.ticker || row.code || '').toLowerCase();
     const nm = String(row.name || row.emiten || '').toLowerCase();
     if (!q) return 5;
+    if (tk === 'ihsg' && /^(\^?jkse|jkse|jci|composite|\^?ihsg)$/.test(q)) return 0;
     if (tk === q) return 0;
     if (tk.startsWith(q)) return 1;
     if (tk.includes(q)) return 2;
@@ -444,6 +466,9 @@
     };
     pushRows(remoteRows);
     pushRows(state.ctrlkIndex);
+    if (!mergedMap.has('IHSG')) {
+      mergedMap.set('IHSG', { ticker: 'IHSG', name: 'Indeks Harga Saham Gabungan (^JKSE)', sector: 'Indeks BEI', board: 'INDEX' });
+    }
 
     const rankedTickers = Array.from(mergedMap.values())
       .map((r) => ({ r, score: scoreTickerMatch(r, q) }))
@@ -452,8 +477,15 @@
       .slice(0, q ? 8 : 6)
       .map((x) => x.r);
 
-    const exactTickers = q ? rankedTickers.filter((r) => String(r.ticker || r.code || '').toLowerCase() === q) : [];
-    const otherTickers = q ? rankedTickers.filter((r) => String(r.ticker || r.code || '').toLowerCase() !== q) : rankedTickers;
+    const isExactIhsgQ = /^(\^?jkse|jkse|jci|composite|\^?ihsg)$/.test(q);
+    const exactTickers = q
+      ? rankedTickers.filter((r) => {
+          const tLow = String(r.ticker || r.code || '').toLowerCase();
+          return tLow === q || (tLow === 'ihsg' && isExactIhsgQ);
+        })
+      : [];
+    const exactSet = new Set(exactTickers.map((r) => String(r.ticker || r.code || '').toUpperCase()));
+    const otherTickers = q ? rankedTickers.filter((r) => !exactSet.has(String(r.ticker || r.code || '').toUpperCase())) : rankedTickers;
 
     const menuItems = visibleMenus.slice(0, 6).map((m) => ({
       kind: 'route',
@@ -649,9 +681,17 @@
   });
 
   function setTicker(nextTk) {
-    const clean = String(nextTk || 'BBCA').trim().toUpperCase().replace(/[^A-Z0-9^]/g, '') || 'BBCA';
+    const clean = normalizeAppTicker(nextTk, 'BBCA');
     state.ticker = clean;
+    if (state.route === 'analisis-saham') {
+      try {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('ticker', clean);
+        window.history.replaceState(null, '', nextUrl.pathname + nextUrl.search + nextUrl.hash);
+      } catch (_) {}
+    }
   }
+  root.__AC_SET_APP_TICKER = setTicker;
 
   function renderDashboardView() {
     const snap = state.landingSnap;

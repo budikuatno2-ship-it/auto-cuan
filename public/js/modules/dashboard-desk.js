@@ -242,7 +242,10 @@
       '<section class="ac-panel" style="margin-bottom:16px;">' +
         '<div class="ac-panel-head">' +
           '<div><h2>Grafik Pergerakan IHSG (Non-Sinyal)</h2><div style="font-size:0.78rem; color:var(--ac-ink-3);">Konteks indeks BEI, tanpa rekomendasi beli/jual otomatis.</div></div>' +
-          '<span class="ac-pill ac-pill-info">' + esc(ihsg.trendLabel || 'IHSG') + '</span>' +
+          '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">' +
+            '<span class="ac-pill ac-pill-info">' + esc(ihsg.trendLabel || 'IHSG') + '</span>' +
+            '<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="dashGoIhsgChartBtn" data-dash-chart="IHSG">Buka Chart IHSG</button>' +
+          '</div>' +
         '</div>' +
         (ihsg.available && (ihsg.candles || []).length
           ? '<div class="ac-viz-box" id="dashIhsgChartBox" role="region" aria-label="Grafik garis IHSG harian non-sinyal"></div>'
