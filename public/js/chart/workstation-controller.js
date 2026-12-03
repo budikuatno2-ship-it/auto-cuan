@@ -2310,6 +2310,9 @@
       if (themeObserver) { try { themeObserver.disconnect(); } catch (_) {} themeObserver = null; }
       root.ACStockAiPanel?.unmount();
       destroyCharts();
+      if (containerRef) { try { containerRef.innerHTML = ''; } catch (_) {} }
+      if (belowHostRef) { try { belowHostRef.innerHTML = ''; } catch (_) {} }
+      if (rootContainerRef) { try { rootContainerRef.innerHTML = ''; } catch (_) {} }
       rootContainerRef = containerRef = belowHostRef = null;
     },
     selectTickerAndTf: async function (ticker, tf, opts = {}) {

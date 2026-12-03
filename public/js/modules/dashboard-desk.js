@@ -80,13 +80,14 @@
       state.error = String((err && err.message) || err);
     }
     state.loading = false;
+    if (!hostRef || !hostRef.isConnected) return;
     render();
   }
 
   async function switchHorizon(nextHorizon) {
     state.horizon = nextHorizon;
     const r = await fetch('/api/workspace/top5?horizon=' + encodeURIComponent(nextHorizon));
-    if (r.ok) {
+    if (r.ok && hostRef && hostRef.isConnected) {
       state.top5 = await r.json();
       render();
     }
@@ -99,7 +100,7 @@
     if (root.ACVendorLoader?.loadECharts) {
       await root.ACVendorLoader.loadECharts();
     }
-    if (!root.echarts) return;
+    if (!root.echarts || !hostRef || !hostRef.isConnected || !box.isConnected) return;
     destroyChart();
 
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -411,6 +412,7 @@
     },
     unmount: function () {
       destroyChart();
+      if (hostRef) { try { hostRef.innerHTML = ''; } catch (_) {} }
       hostRef = null;
     }
   };

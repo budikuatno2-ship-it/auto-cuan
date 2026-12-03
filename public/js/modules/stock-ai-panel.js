@@ -440,6 +440,7 @@
       if (ctxAbort) { try { ctxAbort.abort(); } catch (_) {} ctxAbort = null; }
       state.replayLocked = false;
       state.replayCutoffDate = '';
+      if (hostRef) { try { hostRef.innerHTML = ''; } catch (_) {} }
       hostRef = null;
     },
     setTab: function (tab) {
