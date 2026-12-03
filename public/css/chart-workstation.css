@@ -67,8 +67,9 @@ body.ac-route-chart .ac-workspace {
   position: absolute;
   top: 40px;
   left: 0;
-  width: 310px;
-  max-height: 340px;
+  width: clamp(320px, 34vw, 400px);
+  max-width: calc(100vw - 24px);
+  max-height: 360px;
   overflow-y: auto;
   z-index: 45;
   background: var(--ac-surface);
@@ -76,6 +77,45 @@ body.ac-route-chart .ac-workspace {
   border-radius: 8px;
   padding: 8px;
   box-shadow: 0 10px 26px rgba(14, 25, 34, 0.16);
+}
+.ac-cw-univ-item {
+  width: 100%;
+  justify-content: space-between;
+  margin-bottom: 3px;
+  gap: 8px;
+  text-align: left;
+}
+.ac-cw-univ-item.is-active {
+  background: var(--ac-surface-hover);
+  box-shadow: inset 3px 0 0 var(--ac-brand);
+}
+.ac-cw-univ-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-cw-univ-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ac-ink-2);
+  font-size: 0.78rem;
+}
+.ac-cw-replay-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--ac-surface);
+  border: 1px solid var(--ac-border-strong);
+  border-radius: 7px;
+  font-size: 0.79rem;
 }
 
 .ac-cw-seg {
@@ -282,12 +322,31 @@ body.ac-route-chart .ac-workspace {
 .ac-cw-chart-box {
   position: relative;
   width: 100%;
-  height: 540px;
+  height: var(--ac-cw-chart-h, 540px);
   min-height: 360px;
   border: 1px solid var(--ac-border-hairline);
   border-radius: 6px;
   overflow: hidden;
   background: var(--ac-bg);
+}
+
+.ac-cw-note-pop {
+  position: absolute;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--ac-surface);
+  border: 1px solid var(--ac-border-strong);
+  border-radius: 7px;
+  box-shadow: 0 8px 22px rgba(14, 25, 34, 0.22);
+}
+.ac-cw-note-pop input {
+  min-width: 160px;
+  max-width: 240px;
+  padding: 4px 8px;
+  font-size: 0.78rem;
 }
 
 .ac-cw-dual-pane {
@@ -297,6 +356,23 @@ body.ac-route-chart .ac-workspace {
   padding: 6px;
   background: var(--ac-bg);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ac-cw-dual-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 0.74rem;
+}
+.ac-cw-dual-ohlcv {
+  font-family: var(--ac-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  color: var(--ac-ink-2);
 }
 
 .ac-cw-dual-canvas {
@@ -341,15 +417,22 @@ body.ac-route-chart .ac-workspace {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  max-height: 640px;
+  max-height: 760px;
   overflow-y: auto;
 }
+.ac-cw-inspector[hidden] {
+  display: none;
+}
 .ac-cw-inspector .ac-pill {
-  white-space: normal;
-  word-break: break-word;
+  white-space: nowrap;
+  flex-shrink: 0;
   max-width: 100%;
   text-align: left;
   line-height: 1.3;
+}
+.ac-cw-inspector .ac-cw-pill-wrap {
+  white-space: normal;
+  word-break: break-word;
 }
 
 .ac-cw-card {
@@ -696,5 +779,31 @@ body.ac-route-chart .ac-workspace {
   .ac-cw-shell.is-fullscreen .ac-cw-toolbtn {
     min-width: 40px;
     min-height: 40px;
+  }
+}
+
+.ac-cw-canvas-grid[hidden],
+.ac-cw-chart-box[hidden],
+.ac-cw-replay-bar[hidden],
+.ac-cw-ind-modal[hidden],
+.ac-cw-universe-pop[hidden] {
+  display: none !important;
+}
+
+.ac-cw-shell.is-fullscreen .ac-cw-replay-bar {
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+  padding: 3px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-cw-body,
+  .ac-cw-btn,
+  .ac-cw-toolbtn,
+  .ac-cw-inspector .ac-cw-card,
+  .ac-cw-stage.is-loading::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

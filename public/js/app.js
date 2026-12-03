@@ -82,6 +82,11 @@
 
   async function fetchJsonWithTimeout(url, options, timeoutMs = 10000) {
     const ctrl = new AbortController();
+    const extSignal = options && options.signal;
+    if (extSignal) {
+      if (extSignal.aborted) ctrl.abort();
+      else extSignal.addEventListener('abort', () => ctrl.abort(), { once: true });
+    }
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}, { signal: ctrl.signal }));
@@ -360,75 +365,248 @@
   const cmdResults = document.getElementById('cmdResultsHost');
   let cmdTrap = null;
   let cmdSearchTimer = null;
+  let cmdSearchGen = 0;
+  let cmdAbortCtrl = null;
+  let cmdActiveIdx = 0;
+  let cmdLastTriggerEl = null;
 
-  function renderCmdResults(query, remoteRows) {
+  if (cmdResults) cmdResults.setAttribute('role', 'listbox');
+  if (cmdInput) {
+    cmdInput.setAttribute('aria-autocomplete', 'list');
+    cmdInput.setAttribute('aria-controls', 'cmdResultsHost');
+  }
+
+  function scoreTickerMatch(row, q) {
+    const tk = String(row.ticker || row.code || '').toLowerCase();
+    const nm = String(row.name || row.emiten || '').toLowerCase();
+    if (!q) return 5;
+    if (tk === q) return 0;
+    if (tk.startsWith(q)) return 1;
+    if (tk.includes(q)) return 2;
+    if (nm.startsWith(q)) return 3;
+    if (nm.includes(q)) return 4;
+    return 99;
+  }
+
+  function syncCmdActiveVisual() {
+    if (!cmdResults) return;
+    const opts = Array.from(cmdResults.querySelectorAll('.ac-cmd-result'));
+    if (!opts.length) {
+      cmdActiveIdx = 0;
+      cmdInput?.removeAttribute('aria-activedescendant');
+      return;
+    }
+    if (cmdActiveIdx < 0) cmdActiveIdx = opts.length - 1;
+    if (cmdActiveIdx >= opts.length) cmdActiveIdx = 0;
+    opts.forEach((btn, idx) => {
+      const isAct = idx === cmdActiveIdx;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      if (isAct) {
+        if (btn.id) cmdInput?.setAttribute('aria-activedescendant', btn.id);
+        try { btn.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+      }
+    });
+  }
+
+  function executeCmdElement(btn) {
+    if (!btn) return false;
+    const route = btn.getAttribute('data-cmd-route');
+    const tk = btn.getAttribute('data-cmd-ticker');
+    if (route) {
+      closeCmd();
+      navigate(route);
+      return true;
+    }
+    if (tk) {
+      setTicker(tk);
+      closeCmd();
+      navigate('analisis-saham');
+      return true;
+    }
+    return false;
+  }
+
+  function renderCmdResults(query, remoteRows, preserveIdx) {
     if (!cmdResults) return;
     const q = String(query || '').trim().toLowerCase();
     const visibleMenus = MENU_META.filter((m) => (!m.adminOnly || state.isAdmin) && (!q || m.title.toLowerCase().includes(q)));
-    const sourceRows = Array.isArray(remoteRows) && remoteRows.length ? remoteRows : state.ctrlkIndex;
-    const matchedTickers = q
-      ? sourceRows.filter((r) => {
-          const tk = String(r.ticker || r.code || '').toLowerCase();
-          const nm = String(r.name || r.emiten || '').toLowerCase();
-          return tk.includes(q) || nm.includes(q);
-        }).slice(0, 8)
-      : sourceRows.slice(0, 6);
 
-    const html =
-      visibleMenus.slice(0, 6).map((m) =>
-        '<button type="button" class="ac-cmd-result" data-cmd-route="' + m.id + '"><span>' + escapeHtml(m.title) + '</span><span class="ac-pill ac-pill-neutral">Halaman</span></button>'
-      ).join('') +
-      matchedTickers.map((r) => {
-        const tk = r.ticker || r.code || '-';
-        const nm = r.name || r.emiten || '';
-        const px = r.close != null ? r.close : r.last_price;
-        return '<button type="button" class="ac-cmd-result" data-cmd-ticker="' + escapeHtml(tk) + '"><span><strong>' + escapeHtml(tk) + '</strong>' + (nm ? ' · ' + escapeHtml(nm) : '') + '</span><span class="ac-num">' + fmtRp(px) + '</span></button>';
-      }).join('');
+    // Deduplicate local index + remote rows preserving richest metadata
+    const mergedMap = new Map();
+    const pushRows = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (const r of arr) {
+        const key = String(r && (r.ticker || r.code) || '').toUpperCase();
+        if (!key) continue;
+        if (!mergedMap.has(key)) mergedMap.set(key, r);
+      }
+    };
+    pushRows(remoteRows);
+    pushRows(state.ctrlkIndex);
 
-    cmdResults.innerHTML = html || '<div style="padding:10px; color:var(--ac-ink-3);">Tidak ada hasil yang cocok.</div>';
-    cmdResults.querySelectorAll('[data-cmd-route]').forEach((b) => {
-      b.addEventListener('click', () => { closeCmd(); navigate(b.getAttribute('data-cmd-route')); });
-    });
-    cmdResults.querySelectorAll('[data-cmd-ticker]').forEach((b) => {
-      b.addEventListener('click', () => {
-        setTicker(b.getAttribute('data-cmd-ticker'));
-        closeCmd();
-        navigate('analisis-saham');
+    const rankedTickers = Array.from(mergedMap.values())
+      .map((r) => ({ r, score: scoreTickerMatch(r, q) }))
+      .filter((x) => !q || x.score < 99)
+      .sort((a, b) => a.score - b.score || String(a.r.ticker || '').localeCompare(String(b.r.ticker || '')))
+      .slice(0, q ? 8 : 6)
+      .map((x) => x.r);
+
+    const exactTickers = q ? rankedTickers.filter((r) => String(r.ticker || r.code || '').toLowerCase() === q) : [];
+    const otherTickers = q ? rankedTickers.filter((r) => String(r.ticker || r.code || '').toLowerCase() !== q) : rankedTickers;
+
+    const menuItems = visibleMenus.slice(0, 6).map((m) => ({
+      kind: 'route',
+      route: m.id,
+      html: '<span>' + escapeHtml(m.title) + '</span><span class="ac-pill ac-pill-neutral">Halaman</span>'
+    }));
+    const toTickerItem = (r) => {
+      const tk = r.ticker || r.code || '-';
+      const nm = r.name || r.emiten || '';
+      const px = r.close != null ? r.close : r.last_price;
+      return {
+        kind: 'ticker',
+        ticker: tk,
+        html: '<span><strong>' + escapeHtml(tk) + '</strong>' + (nm ? ' · ' + escapeHtml(nm) : '') + '</span><span class="ac-num">' + fmtRp(px) + '</span>'
+      };
+    };
+
+    const orderedItems = exactTickers.length
+      ? [...exactTickers.map(toTickerItem), ...otherTickers.map(toTickerItem), ...menuItems]
+      : [...menuItems, ...otherTickers.map(toTickerItem)];
+
+    if (!orderedItems.length) {
+      cmdActiveIdx = 0;
+      cmdResults.innerHTML = '<div style="padding:10px; color:var(--ac-ink-3);">Tidak ada hasil yang cocok.</div>';
+      cmdInput?.removeAttribute('aria-activedescendant');
+      return;
+    }
+
+    if (!preserveIdx || cmdActiveIdx >= orderedItems.length) cmdActiveIdx = 0;
+
+    const listHtml = orderedItems.map((it, idx) => {
+      const attr = it.kind === 'route'
+        ? 'data-cmd-route="' + escapeHtml(it.route) + '"'
+        : 'data-cmd-ticker="' + escapeHtml(it.ticker) + '"';
+      const activeCls = idx === cmdActiveIdx ? ' is-active' : '';
+      return '<button type="button" id="cmdOpt-' + idx + '" role="option" aria-selected="' + (idx === cmdActiveIdx ? 'true' : 'false') + '" class="ac-cmd-result' + activeCls + '" ' + attr + '>' + it.html + '</button>';
+    }).join('');
+
+    const hintHtml = '<div class="ac-cmd-hint"><span>Navigasi: ↑ / ↓</span><span>Buka: Enter</span><span>Tutup: Esc</span></div>';
+    cmdResults.innerHTML = listHtml + hintHtml;
+
+    cmdResults.querySelectorAll('.ac-cmd-result').forEach((b, idx) => {
+      b.addEventListener('mouseenter', () => {
+        cmdActiveIdx = idx;
+        syncCmdActiveVisual();
       });
+      b.addEventListener('click', () => executeCmdElement(b));
     });
+    syncCmdActiveVisual();
   }
 
   function openCmd() {
     if (!cmdBackdrop) return;
+    if (document.activeElement && !cmdBackdrop.contains(document.activeElement)) {
+      cmdLastTriggerEl = document.activeElement;
+    }
     cmdBackdrop.hidden = false;
+    cmdActiveIdx = 0;
     renderCmdResults(cmdInput ? cmdInput.value : '');
     if (root.focusTrap && !cmdTrap) {
       cmdTrap = root.focusTrap.createFocusTrap(cmdBackdrop, { allowOutsideClick: true, onDeactivate: closeCmd });
     }
     try { cmdTrap && cmdTrap.activate(); } catch (_) {}
-    setTimeout(() => cmdInput && cmdInput.focus(), 10);
+    setTimeout(() => {
+      if (cmdInput) {
+        cmdInput.focus();
+        try { cmdInput.select(); } catch (_) {}
+      }
+    }, 10);
   }
   function closeCmd() {
     if (!cmdBackdrop || cmdBackdrop.hidden) return;
+    if (cmdSearchTimer) { clearTimeout(cmdSearchTimer); cmdSearchTimer = null; }
+    if (cmdAbortCtrl) { try { cmdAbortCtrl.abort(); } catch (_) {} cmdAbortCtrl = null; }
+    cmdSearchGen += 1;
     cmdBackdrop.hidden = true;
     try { cmdTrap && cmdTrap.deactivate(); } catch (_) {}
+    const returnEl = (cmdLastTriggerEl && document.contains(cmdLastTriggerEl))
+      ? cmdLastTriggerEl
+      : document.getElementById('cmdOpenBtn');
+    cmdLastTriggerEl = null;
+    if (returnEl && typeof returnEl.focus === 'function') {
+      requestAnimationFrame(() => { try { returnEl.focus(); } catch (_) {} });
+    }
   }
 
   document.getElementById('cmdOpenBtn')?.addEventListener('click', openCmd);
   document.getElementById('cmdCloseBtn')?.addEventListener('click', closeCmd);
+  cmdInput?.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    const opts = cmdResults ? Array.from(cmdResults.querySelectorAll('.ac-cmd-result')) : [];
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (opts.length) {
+        cmdActiveIdx = (cmdActiveIdx + 1) % opts.length;
+        syncCmdActiveVisual();
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (opts.length) {
+        cmdActiveIdx = (cmdActiveIdx - 1 + opts.length) % opts.length;
+        syncCmdActiveVisual();
+      }
+    } else if (e.key === 'Home') {
+      if (opts.length) {
+        e.preventDefault();
+        cmdActiveIdx = 0;
+        syncCmdActiveVisual();
+      }
+    } else if (e.key === 'End') {
+      if (opts.length) {
+        e.preventDefault();
+        cmdActiveIdx = opts.length - 1;
+        syncCmdActiveVisual();
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = opts[cmdActiveIdx] || opts[0];
+      if (target) {
+        executeCmdElement(target);
+      } else {
+        const raw = String(cmdInput.value || '').trim().toUpperCase().replace(/[^A-Z0-9^]/g, '');
+        if (/^[A-Z^][A-Z0-9^]{2,5}$/.test(raw)) {
+          setTicker(raw);
+          closeCmd();
+          navigate('analisis-saham');
+        }
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeCmd();
+    }
+  });
   cmdInput?.addEventListener('input', () => {
     const q = cmdInput.value.trim();
+    cmdActiveIdx = 0;
     renderCmdResults(q);
     if (cmdSearchTimer) clearTimeout(cmdSearchTimer);
+    if (cmdAbortCtrl) { try { cmdAbortCtrl.abort(); } catch (_) {} cmdAbortCtrl = null; }
+    const myGen = ++cmdSearchGen;
     if (q.length >= 2) {
       cmdSearchTimer = setTimeout(async () => {
+        if (myGen !== cmdSearchGen) return;
+        cmdAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         try {
-          const r = await fetchJsonWithTimeout('/api/sector-hot?action=stocks-search&limit=8&q=' + encodeURIComponent(q), null, 4000);
+          const r = await fetchJsonWithTimeout('/api/sector-hot?action=stocks-search&limit=8&q=' + encodeURIComponent(q), cmdAbortCtrl ? { signal: cmdAbortCtrl.signal } : null, 4000);
+          if (myGen !== cmdSearchGen || !cmdBackdrop || cmdBackdrop.hidden) return;
           if (r.ok && r.data && Array.isArray(r.data.results)) {
-            renderCmdResults(cmdInput.value, r.data.results);
+            renderCmdResults(cmdInput.value, r.data.results, true);
           }
         } catch (_) {}
-      }, 160);
+      }, 150);
     }
   });
 
