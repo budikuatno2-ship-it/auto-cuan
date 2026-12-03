@@ -82,6 +82,11 @@
 
   async function fetchJsonWithTimeout(url, options, timeoutMs = 10000) {
     const ctrl = new AbortController();
+    const extSignal = options && options.signal;
+    if (extSignal) {
+      if (extSignal.aborted) ctrl.abort();
+      else extSignal.addEventListener('abort', () => ctrl.abort(), { once: true });
+    }
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}, { signal: ctrl.signal }));
@@ -137,13 +142,24 @@
     '/admin-console.html': 'admin-console'
   };
 
+  function normalizeAppTicker(nextTk, fallback = 'BBCA') {
+    if (nextTk == null || String(nextTk).trim() === '') return fallback;
+    const raw = String(nextTk).trim().toUpperCase().replace(/\.JK$/i, '');
+    if (/^(\^?JKSE|JCI|COMPOSITE|\^?IHSG|IDX:?COMPOSITE)$/.test(raw)) return 'IHSG';
+    const clean = raw.replace(/[^A-Z0-9^]/g, '');
+    return clean || fallback;
+  }
+
   function parseRouteFromLocation() {
     const qs = new URLSearchParams(window.location.search || '');
-    const qTicker = qs.get('ticker');
+    const rawHashFull = (window.location.hash || '').replace(/^#/, '').trim();
+    const [rawHashPath, rawHashQs] = rawHashFull.split('?');
+    const hashQs = rawHashQs ? new URLSearchParams(rawHashQs) : null;
+    const qTicker = (hashQs && hashQs.get('ticker')) || qs.get('ticker');
     if (qTicker) setTicker(qTicker);
-    const qTf = qs.get('tf');
+    const qTf = (hashQs && hashQs.get('tf')) || qs.get('tf');
     if (qTf && ['5m', '15m', '30m', '1H', '1D', '1W'].includes(qTf)) state.initialTf = qTf;
-    const rawHash = (window.location.hash || '').replace(/^#/, '').trim();
+    const rawHash = (rawHashPath || '').trim();
     if (rawHash === 'custom-screener') {
       state.routeOpts = { tab: 'custom' };
       return 'screener';
@@ -211,6 +227,7 @@
     ['autocuan_user', 'autocuan_user_id', 'autocuan_logged_in', 'autocuan_is_admin', 'autocuan_is_review', 'autocuan_login_time'].forEach((k) => {
       try { localStorage.removeItem(k); } catch (_) {}
     });
+    try { root.ACChartWorkstation?.clearCache?.(); } catch (_) {}
     window.location.href = '/masuk';
   });
 
@@ -249,8 +266,17 @@
     state.routeOpts = o;
     if (o.view) state.supportView = o.view;
     const nextHash = '#' + state.route;
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
+    try {
+      const nextUrl = new URL(window.location.href);
+      if (nextRoute === 'analisis-saham') nextUrl.searchParams.set('ticker', state.ticker);
+      nextUrl.hash = nextHash;
+      const targetStr = nextUrl.pathname + nextUrl.search + nextUrl.hash;
+      const curStr = window.location.pathname + window.location.search + window.location.hash;
+      if (curStr !== targetStr) {
+        window.history.pushState(null, '', targetStr);
+      }
+    } catch (_) {
+      if (window.location.hash !== nextHash) window.history.pushState(null, '', nextHash);
     }
     syncNavActive();
     closeMobileDrawer();
@@ -360,87 +386,309 @@
   const cmdResults = document.getElementById('cmdResultsHost');
   let cmdTrap = null;
   let cmdSearchTimer = null;
+  let cmdSearchGen = 0;
+  let cmdAbortCtrl = null;
+  let cmdActiveIdx = 0;
+  let cmdLastTriggerEl = null;
 
-  function renderCmdResults(query, remoteRows) {
+  if (cmdResults) cmdResults.setAttribute('role', 'listbox');
+  if (cmdInput) {
+    cmdInput.setAttribute('aria-autocomplete', 'list');
+    cmdInput.setAttribute('aria-controls', 'cmdResultsHost');
+  }
+
+  function scoreTickerMatch(row, q) {
+    const tk = String(row.ticker || row.code || '').toLowerCase();
+    const nm = String(row.name || row.emiten || '').toLowerCase();
+    if (!q) return 5;
+    if (tk === 'ihsg' && /^(\^?jkse|jkse|jci|composite|\^?ihsg)$/.test(q)) return 0;
+    if (tk === q) return 0;
+    if (tk.startsWith(q)) return 1;
+    if (tk.includes(q)) return 2;
+    if (nm.startsWith(q)) return 3;
+    if (nm.includes(q)) return 4;
+    return 99;
+  }
+
+  function syncCmdActiveVisual() {
+    if (!cmdResults) return;
+    const opts = Array.from(cmdResults.querySelectorAll('.ac-cmd-result'));
+    if (!opts.length) {
+      cmdActiveIdx = 0;
+      cmdInput?.removeAttribute('aria-activedescendant');
+      return;
+    }
+    if (cmdActiveIdx < 0) cmdActiveIdx = opts.length - 1;
+    if (cmdActiveIdx >= opts.length) cmdActiveIdx = 0;
+    opts.forEach((btn, idx) => {
+      const isAct = idx === cmdActiveIdx;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      if (isAct) {
+        if (btn.id) cmdInput?.setAttribute('aria-activedescendant', btn.id);
+        try { btn.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+      }
+    });
+  }
+
+  function executeCmdElement(btn) {
+    if (!btn) return false;
+    const route = btn.getAttribute('data-cmd-route');
+    const tk = btn.getAttribute('data-cmd-ticker');
+    if (route) {
+      closeCmd();
+      navigate(route);
+      return true;
+    }
+    if (tk) {
+      setTicker(tk);
+      closeCmd();
+      navigate('analisis-saham');
+      return true;
+    }
+    return false;
+  }
+
+  function renderCmdResults(query, remoteRows, preserveIdx) {
     if (!cmdResults) return;
     const q = String(query || '').trim().toLowerCase();
     const visibleMenus = MENU_META.filter((m) => (!m.adminOnly || state.isAdmin) && (!q || m.title.toLowerCase().includes(q)));
-    const sourceRows = Array.isArray(remoteRows) && remoteRows.length ? remoteRows : state.ctrlkIndex;
-    const matchedTickers = q
-      ? sourceRows.filter((r) => {
-          const tk = String(r.ticker || r.code || '').toLowerCase();
-          const nm = String(r.name || r.emiten || '').toLowerCase();
-          return tk.includes(q) || nm.includes(q);
-        }).slice(0, 8)
-      : sourceRows.slice(0, 6);
 
-    const html =
-      visibleMenus.slice(0, 6).map((m) =>
-        '<button type="button" class="ac-cmd-result" data-cmd-route="' + m.id + '"><span>' + escapeHtml(m.title) + '</span><span class="ac-pill ac-pill-neutral">Halaman</span></button>'
-      ).join('') +
-      matchedTickers.map((r) => {
-        const tk = r.ticker || r.code || '-';
-        const nm = r.name || r.emiten || '';
-        const px = r.close != null ? r.close : r.last_price;
-        return '<button type="button" class="ac-cmd-result" data-cmd-ticker="' + escapeHtml(tk) + '"><span><strong>' + escapeHtml(tk) + '</strong>' + (nm ? ' · ' + escapeHtml(nm) : '') + '</span><span class="ac-num">' + fmtRp(px) + '</span></button>';
-      }).join('');
+    // Deduplicate local index + remote rows preserving richest metadata
+    const mergedMap = new Map();
+    const pushRows = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (const r of arr) {
+        const key = String(r && (r.ticker || r.code) || '').toUpperCase();
+        if (!key) continue;
+        if (!mergedMap.has(key)) mergedMap.set(key, r);
+      }
+    };
+    pushRows(remoteRows);
+    pushRows(state.ctrlkIndex);
+    if (!mergedMap.has('IHSG')) {
+      mergedMap.set('IHSG', { ticker: 'IHSG', name: 'Indeks Harga Saham Gabungan (^JKSE)', sector: 'Indeks BEI', board: 'INDEX' });
+    }
 
-    cmdResults.innerHTML = html || '<div style="padding:10px; color:var(--ac-ink-3);">Tidak ada hasil yang cocok.</div>';
-    cmdResults.querySelectorAll('[data-cmd-route]').forEach((b) => {
-      b.addEventListener('click', () => { closeCmd(); navigate(b.getAttribute('data-cmd-route')); });
-    });
-    cmdResults.querySelectorAll('[data-cmd-ticker]').forEach((b) => {
-      b.addEventListener('click', () => {
-        setTicker(b.getAttribute('data-cmd-ticker'));
-        closeCmd();
-        navigate('analisis-saham');
+    const rankedTickers = Array.from(mergedMap.values())
+      .map((r) => ({ r, score: scoreTickerMatch(r, q) }))
+      .filter((x) => !q || x.score < 99)
+      .sort((a, b) => a.score - b.score || String(a.r.ticker || '').localeCompare(String(b.r.ticker || '')))
+      .slice(0, q ? 8 : 6)
+      .map((x) => x.r);
+
+    const isExactIhsgQ = /^(\^?jkse|jkse|jci|composite|\^?ihsg)$/.test(q);
+    const exactTickers = q
+      ? rankedTickers.filter((r) => {
+          const tLow = String(r.ticker || r.code || '').toLowerCase();
+          return tLow === q || (tLow === 'ihsg' && isExactIhsgQ);
+        })
+      : [];
+    const exactSet = new Set(exactTickers.map((r) => String(r.ticker || r.code || '').toUpperCase()));
+    const otherTickers = q ? rankedTickers.filter((r) => !exactSet.has(String(r.ticker || r.code || '').toUpperCase())) : rankedTickers;
+
+    const menuItems = visibleMenus.slice(0, 6).map((m) => ({
+      kind: 'route',
+      route: m.id,
+      html: '<span>' + escapeHtml(m.title) + '</span><span class="ac-pill ac-pill-neutral">Halaman</span>'
+    }));
+    const toTickerItem = (r) => {
+      const tk = r.ticker || r.code || '-';
+      const nm = r.name || r.emiten || '';
+      const px = r.close != null ? r.close : r.last_price;
+      return {
+        kind: 'ticker',
+        ticker: tk,
+        html: '<span><strong>' + escapeHtml(tk) + '</strong>' + (nm ? ' · ' + escapeHtml(nm) : '') + '</span><span class="ac-num">' + fmtRp(px) + '</span>'
+      };
+    };
+
+    const orderedItems = exactTickers.length
+      ? [...exactTickers.map(toTickerItem), ...otherTickers.map(toTickerItem), ...menuItems]
+      : [...menuItems, ...otherTickers.map(toTickerItem)];
+
+    if (!orderedItems.length) {
+      cmdActiveIdx = 0;
+      cmdResults.innerHTML = '<div style="padding:10px; color:var(--ac-ink-3);">Tidak ada hasil yang cocok.</div>';
+      cmdInput?.removeAttribute('aria-activedescendant');
+      return;
+    }
+
+    if (!preserveIdx || cmdActiveIdx >= orderedItems.length) cmdActiveIdx = 0;
+
+    const listHtml = orderedItems.map((it, idx) => {
+      const attr = it.kind === 'route'
+        ? 'data-cmd-route="' + escapeHtml(it.route) + '"'
+        : 'data-cmd-ticker="' + escapeHtml(it.ticker) + '"';
+      const activeCls = idx === cmdActiveIdx ? ' is-active' : '';
+      return '<button type="button" id="cmdOpt-' + idx + '" role="option" aria-selected="' + (idx === cmdActiveIdx ? 'true' : 'false') + '" class="ac-cmd-result' + activeCls + '" ' + attr + '>' + it.html + '</button>';
+    }).join('');
+
+    const hintHtml = '<div class="ac-cmd-hint"><span>Navigasi: ↑ / ↓</span><span>Buka: Enter</span><span>Tutup: Esc</span></div>';
+    cmdResults.innerHTML = listHtml + hintHtml;
+
+    cmdResults.querySelectorAll('.ac-cmd-result').forEach((b, idx) => {
+      b.addEventListener('mouseenter', () => {
+        cmdActiveIdx = idx;
+        syncCmdActiveVisual();
       });
+      b.addEventListener('click', () => executeCmdElement(b));
     });
+    syncCmdActiveVisual();
   }
 
   function openCmd() {
     if (!cmdBackdrop) return;
+    if (document.activeElement && !cmdBackdrop.contains(document.activeElement)) {
+      cmdLastTriggerEl = document.activeElement;
+    }
     cmdBackdrop.hidden = false;
+    cmdActiveIdx = 0;
     renderCmdResults(cmdInput ? cmdInput.value : '');
     if (root.focusTrap && !cmdTrap) {
       cmdTrap = root.focusTrap.createFocusTrap(cmdBackdrop, { allowOutsideClick: true, onDeactivate: closeCmd });
     }
     try { cmdTrap && cmdTrap.activate(); } catch (_) {}
-    setTimeout(() => cmdInput && cmdInput.focus(), 10);
+    setTimeout(() => {
+      if (cmdInput) {
+        cmdInput.focus();
+        try { cmdInput.select(); } catch (_) {}
+      }
+    }, 10);
   }
   function closeCmd() {
     if (!cmdBackdrop || cmdBackdrop.hidden) return;
+    if (cmdSearchTimer) { clearTimeout(cmdSearchTimer); cmdSearchTimer = null; }
+    if (cmdAbortCtrl) { try { cmdAbortCtrl.abort(); } catch (_) {} cmdAbortCtrl = null; }
+    cmdSearchGen += 1;
     cmdBackdrop.hidden = true;
     try { cmdTrap && cmdTrap.deactivate(); } catch (_) {}
+    const returnEl = (cmdLastTriggerEl && document.contains(cmdLastTriggerEl))
+      ? cmdLastTriggerEl
+      : document.getElementById('cmdOpenBtn');
+    cmdLastTriggerEl = null;
+    if (returnEl && typeof returnEl.focus === 'function') {
+      requestAnimationFrame(() => { try { returnEl.focus(); } catch (_) {} });
+    }
   }
 
   document.getElementById('cmdOpenBtn')?.addEventListener('click', openCmd);
   document.getElementById('cmdCloseBtn')?.addEventListener('click', closeCmd);
+  cmdInput?.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    const opts = cmdResults ? Array.from(cmdResults.querySelectorAll('.ac-cmd-result')) : [];
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (opts.length) {
+        cmdActiveIdx = (cmdActiveIdx + 1) % opts.length;
+        syncCmdActiveVisual();
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (opts.length) {
+        cmdActiveIdx = (cmdActiveIdx - 1 + opts.length) % opts.length;
+        syncCmdActiveVisual();
+      }
+    } else if (e.key === 'Home') {
+      if (opts.length) {
+        e.preventDefault();
+        cmdActiveIdx = 0;
+        syncCmdActiveVisual();
+      }
+    } else if (e.key === 'End') {
+      if (opts.length) {
+        e.preventDefault();
+        cmdActiveIdx = opts.length - 1;
+        syncCmdActiveVisual();
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = opts[cmdActiveIdx] || opts[0];
+      if (target) {
+        executeCmdElement(target);
+      } else {
+        const raw = String(cmdInput.value || '').trim().toUpperCase().replace(/[^A-Z0-9^]/g, '');
+        if (/^[A-Z^][A-Z0-9^]{2,5}$/.test(raw)) {
+          setTicker(raw);
+          closeCmd();
+          navigate('analisis-saham');
+        }
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeCmd();
+    }
+  });
   cmdInput?.addEventListener('input', () => {
     const q = cmdInput.value.trim();
+    cmdActiveIdx = 0;
     renderCmdResults(q);
     if (cmdSearchTimer) clearTimeout(cmdSearchTimer);
+    if (cmdAbortCtrl) { try { cmdAbortCtrl.abort(); } catch (_) {} cmdAbortCtrl = null; }
+    const myGen = ++cmdSearchGen;
     if (q.length >= 2) {
       cmdSearchTimer = setTimeout(async () => {
+        if (myGen !== cmdSearchGen) return;
+        cmdAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         try {
-          const r = await fetchJsonWithTimeout('/api/sector-hot?action=stocks-search&limit=8&q=' + encodeURIComponent(q), null, 4000);
+          const r = await fetchJsonWithTimeout('/api/sector-hot?action=stocks-search&limit=8&q=' + encodeURIComponent(q), cmdAbortCtrl ? { signal: cmdAbortCtrl.signal } : null, 4000);
+          if (myGen !== cmdSearchGen || !cmdBackdrop || cmdBackdrop.hidden) return;
           if (r.ok && r.data && Array.isArray(r.data.results)) {
-            renderCmdResults(cmdInput.value, r.data.results);
+            renderCmdResults(cmdInput.value, r.data.results, true);
           }
         } catch (_) {}
-      }, 160);
+      }, 150);
     }
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       if (isEditableElement(document.activeElement)) return;
       e.preventDefault();
       if (cmdBackdrop.hidden) openCmd(); else closeCmd();
-    } else if (e.key === 'Escape') {
+      return;
+    }
+    if (e.key === 'Escape') {
       closeCmd();
       closeEduModal();
       toggleTelemetry(false);
+      document.querySelectorAll('.ac-modal-backdrop:not([hidden])').forEach((bd) => {
+        const cancelBtn = bd.querySelector('#admConfCancel, [data-modal-close], .ac-btn-ghost');
+        if (cancelBtn && typeof cancelBtn.click === 'function') cancelBtn.click();
+        else bd.hidden = true;
+      });
+      return;
+    }
+    const activeTab = e.target && e.target.closest ? e.target.closest('[role="tablist"] [role="tab"]') : null;
+    if (activeTab && !isEditableElement(e.target)) {
+      const list = activeTab.closest('[role="tablist"]');
+      const tabs = list ? Array.from(list.querySelectorAll('[role="tab"]:not(:disabled)')) : [];
+      if (tabs.length > 1) {
+        const idx = tabs.indexOf(activeTab);
+        let nextIdx = -1;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        if (nextIdx >= 0 && tabs[nextIdx]) {
+          e.preventDefault();
+          const tablistIdx = Array.from(document.querySelectorAll('[role="tablist"]')).indexOf(list);
+          tabs[nextIdx].focus();
+          tabs[nextIdx].click();
+          if (!document.contains(tabs[nextIdx])) {
+            requestAnimationFrame(() => {
+              const lists = document.querySelectorAll('[role="tablist"]');
+              const freshList = lists[tablistIdx] || lists[0];
+              if (!freshList) return;
+              const freshTabs = Array.from(freshList.querySelectorAll('[role="tab"]:not(:disabled)'));
+              const target = freshTabs[nextIdx] || freshList.querySelector('[role="tab"][aria-selected="true"]');
+              if (target && typeof target.focus === 'function') target.focus();
+            });
+          }
+        }
+      }
     }
   });
 
@@ -471,9 +719,17 @@
   });
 
   function setTicker(nextTk) {
-    const clean = String(nextTk || 'BBCA').trim().toUpperCase().replace(/[^A-Z0-9^]/g, '') || 'BBCA';
+    const clean = normalizeAppTicker(nextTk, 'BBCA');
     state.ticker = clean;
+    if (state.route === 'analisis-saham') {
+      try {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('ticker', clean);
+        window.history.replaceState(null, '', nextUrl.pathname + nextUrl.search + nextUrl.hash);
+      } catch (_) {}
+    }
   }
+  root.__AC_SET_APP_TICKER = setTicker;
 
   function renderDashboardView() {
     const snap = state.landingSnap;
@@ -576,10 +832,22 @@
     );
   }
 
+  let activeRouteHost = null;
+  let routeAbortController = null;
+
   function unmountMountedWorkspaces() {
+    if (routeAbortController) {
+      try { routeAbortController.abort(); } catch (_) {}
+      routeAbortController = null;
+    }
+    root.__AC_ROUTE_SIGNAL = undefined;
     try { root.ACDashboardDesk?.unmount?.(); } catch (_) {}
     try { root.ACScreenerWorkspace?.unmount?.(); } catch (_) {}
     try { root.ACChartWorkstation?.unmount?.(); } catch (_) {}
+    if (activeRouteHost) {
+      try { activeRouteHost.innerHTML = ''; activeRouteHost.remove(); } catch (_) {}
+      activeRouteHost = null;
+    }
   }
 
   let routeGen = 0;
@@ -623,27 +891,34 @@
     const metaPre = MENU_META.find((m) => m.id === state.route);
     viewEl.innerHTML = '';
     root.ACMotion?.showRouteSkeleton?.(viewEl, metaPre?.title || 'Workspace');
+    const routeHost = document.createElement('div');
+    routeHost.className = 'ac-route-stage';
+    routeHost.setAttribute('data-route-gen', String(myRouteGen));
+    viewEl.appendChild(routeHost);
+    activeRouteHost = routeHost;
+    routeAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    root.__AC_ROUTE_SIGNAL = routeAbortController ? routeAbortController.signal : undefined;
 
     const meta = MENU_META.find((m) => m.id === state.route) || MENU_META[0];
     if (meta.adminOnly && !state.isAdmin) {
-      viewEl.innerHTML =
+      routeHost.innerHTML =
         '<section class="ac-panel">' +
           '<h1>Akses Terbatas</h1>' +
           '<p style="color:var(--ac-ink-2);">Halaman administrasi hanya tersedia untuk akun Admin terdaftar.</p>' +
           '<button type="button" class="ac-btn ac-btn-primary" id="deniedGoDash">Kembali ke Dashboard</button>' +
         '</section>';
-      viewEl.querySelector('#deniedGoDash')?.addEventListener('click', () => navigate('dashboard'));
+      routeHost.querySelector('#deniedGoDash')?.addEventListener('click', () => navigate('dashboard'));
     } else if (state.route === 'dashboard') {
       if (root.ACDashboardDesk?.mount) {
-        await root.ACDashboardDesk.mount(viewEl, state, navigate);
+        await root.ACDashboardDesk.mount(routeHost, state, navigate);
       } else {
-        viewEl.innerHTML = renderDashboardView();
+        routeHost.innerHTML = renderDashboardView();
       }
     } else if (state.route === 'screener') {
       if (root.ACScreenerWorkspace?.mount) {
-        await root.ACScreenerWorkspace.mount(viewEl, state, navigate, state.routeOpts || {});
+        await root.ACScreenerWorkspace.mount(routeHost, state, navigate, state.routeOpts || {});
       } else {
-        viewEl.innerHTML = '<div class="ac-panel">Modul Screener belum dimuat.</div>';
+        routeHost.innerHTML = '<div class="ac-panel">Modul Screener belum dimuat.</div>';
       }
     } else if (state.route === 'analisis-saham') {
       if (root.ACChartWorkstation?.mount) {
@@ -655,7 +930,7 @@
         state.pendingTradeFocus = null;
         state.pendingCatatanFocus = null;
         state.initialTf = null;
-        await root.ACChartWorkstation.mount(viewEl, {
+        await root.ACChartWorkstation.mount(routeHost, {
           user: state.user,
           role: state.role,
           ticker: state.ticker,
@@ -666,59 +941,59 @@
           pendingCatatanFocus: pendingCatatan
         }, navigate);
       } else {
-        viewEl.innerHTML = '<div class="ac-panel">Modul Chart Workstation belum dimuat.</div>';
+        routeHost.innerHTML = '<div class="ac-panel">Modul Chart Workstation belum dimuat.</div>';
       }
     } else if (state.route === 'sektor-hot' && root.ACSectorBandar?.renderSektorHot) {
-      await root.ACSectorBandar.renderSektorHot(viewEl, state, navigate, setTicker);
+      await root.ACSectorBandar.renderSektorHot(routeHost, state, navigate, setTicker);
     } else if (state.route === 'bandarmologi' && root.ACSectorBandar?.renderBandarmologi) {
-      await root.ACSectorBandar.renderBandarmologi(viewEl, state, navigate, setTicker);
+      await root.ACSectorBandar.renderBandarmologi(routeHost, state, navigate, setTicker);
     } else if (state.route === 'sinyal-intelijen' && root.ACIntelBrokerInsider?.renderSinyalIntelijen) {
-      await root.ACIntelBrokerInsider.renderSinyalIntelijen(viewEl, state, navigate, setTicker);
+      await root.ACIntelBrokerInsider.renderSinyalIntelijen(routeHost, state, navigate, setTicker);
     } else if (state.route === 'broker-hunter' && root.ACIntelBrokerInsider?.renderBrokerHunter) {
-      await root.ACIntelBrokerInsider.renderBrokerHunter(viewEl, state, navigate, setTicker);
+      await root.ACIntelBrokerInsider.renderBrokerHunter(routeHost, state, navigate, setTicker);
     } else if (state.route === 'insider' && root.ACIntelBrokerInsider?.renderInsider) {
-      await root.ACIntelBrokerInsider.renderInsider(viewEl, state, navigate, setTicker);
+      await root.ACIntelBrokerInsider.renderInsider(routeHost, state, navigate, setTicker);
     } else if (state.route === 'ranking' && root.ACRankingFinancialStructure?.renderRanking) {
-      await root.ACRankingFinancialStructure.renderRanking(viewEl, state, navigate, setTicker);
+      await root.ACRankingFinancialStructure.renderRanking(routeHost, state, navigate, setTicker);
     } else if (state.route === 'financial' && root.ACRankingFinancialStructure?.renderFinancial) {
-      await root.ACRankingFinancialStructure.renderFinancial(viewEl, state, navigate, setTicker);
+      await root.ACRankingFinancialStructure.renderFinancial(routeHost, state, navigate, setTicker);
     } else if (state.route === 'struktur-pasar' && root.ACRankingFinancialStructure?.renderStrukturPasar) {
-      await root.ACRankingFinancialStructure.renderStrukturPasar(viewEl, state, navigate, setTicker);
+      await root.ACRankingFinancialStructure.renderStrukturPasar(routeHost, state, navigate, setTicker);
     } else if (state.route === 'pattern-radar' && root.ACPatternRadarModule?.render) {
-      await root.ACPatternRadarModule.render(viewEl, state, navigate, setTicker);
+      await root.ACPatternRadarModule.render(routeHost, state, navigate, setTicker);
     } else if (state.route === 'watchlist' && root.ACWatchlistWorkspace?.render) {
-      await root.ACWatchlistWorkspace.render(viewEl, state, navigate, setTicker);
+      await root.ACWatchlistWorkspace.render(routeHost, state, navigate, setTicker);
     } else if (state.route === 'portfolio' && root.ACPortfolioWorkspace?.render) {
-      await root.ACPortfolioWorkspace.render(viewEl, state, navigate, setTicker);
+      await root.ACPortfolioWorkspace.render(routeHost, state, navigate, setTicker);
     } else if (state.route === 'track-record' && root.ACTrackRecordMoney?.renderTrackRecord) {
-      await root.ACTrackRecordMoney.renderTrackRecord(viewEl, state, navigate, setTicker);
+      await root.ACTrackRecordMoney.renderTrackRecord(routeHost, state, navigate, setTicker);
     } else if (state.route === 'kelola-keuangan' && root.ACTrackRecordMoney?.renderKelolaKeuangan) {
-      await root.ACTrackRecordMoney.renderKelolaKeuangan(viewEl, state, navigate);
+      await root.ACTrackRecordMoney.renderKelolaKeuangan(routeHost, state, navigate);
     } else if (state.route === 'catatan-admin' && root.ACAccountSubscriptionNotes?.renderCatatanAdmin) {
-      await root.ACAccountSubscriptionNotes.renderCatatanAdmin(viewEl, state, navigate, setTicker);
+      await root.ACAccountSubscriptionNotes.renderCatatanAdmin(routeHost, state, navigate, setTicker);
     } else if (state.route === 'langganan' && root.ACAccountSubscriptionNotes?.renderLangganan) {
-      await root.ACAccountSubscriptionNotes.renderLangganan(viewEl, state, navigate);
+      await root.ACAccountSubscriptionNotes.renderLangganan(routeHost, state, navigate);
     } else if (state.route === 'pusat-akun' && root.ACAccountSubscriptionNotes?.renderPusatAkun) {
-      await root.ACAccountSubscriptionNotes.renderPusatAkun(viewEl, state, navigate);
+      await root.ACAccountSubscriptionNotes.renderPusatAkun(routeHost, state, navigate);
     } else if (state.route === 'admin-console' && root.ACAdminConsoleWorkspace?.render) {
       if (!state.user?.isAdmin) {
-        viewEl.innerHTML = '<section class="ac-panel"><h1>Akses Ditolak (403)</h1><p>Konsol Admin hanya dapat diakses oleh Administrator aktif.</p></section>';
+        routeHost.innerHTML = '<section class="ac-panel"><h1>Akses Ditolak (403)</h1><p>Konsol Admin hanya dapat diakses oleh Administrator aktif.</p></section>';
       } else {
-        await root.ACAdminConsoleWorkspace.render(viewEl, state);
+        await root.ACAdminConsoleWorkspace.render(routeHost, state);
       }
     } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
-      viewEl.innerHTML = renderAccountView();
+      routeHost.innerHTML = renderAccountView();
     } else if (state.route === 'bantuan') {
       if (root.ACSupportCenter?.renderPusatBantuan) {
-        await root.ACSupportCenter.renderPusatBantuan(viewEl, state, navigate);
+        await root.ACSupportCenter.renderPusatBantuan(routeHost, state, navigate);
       } else {
-        viewEl.innerHTML = renderSupportView();
+        routeHost.innerHTML = renderSupportView();
       }
     } else {
       const targetHref = meta.id === 'analisis-saham' && meta.legacyHref
         ? meta.legacyHref + '?ticker=' + encodeURIComponent(state.ticker)
         : (meta.legacyHref || '/dashboard');
-      viewEl.innerHTML =
+      routeHost.innerHTML =
         '<div class="ac-page-head"><div><h1>' + escapeHtml(meta.title) + '</h1><p class="ac-page-sub">Kelompok ' + escapeHtml(meta.group) + ' · Emiten aktif ' + escapeHtml(state.ticker) + '.</p></div></div>' +
         '<section class="ac-panel">' +
           '<div class="ac-panel-head"><h2>' + escapeHtml(meta.title) + ' (Transisi Antarmuka)</h2><span class="ac-pill ac-pill-info">Fitur Produksi Aktif</span></div>' +
@@ -728,14 +1003,36 @@
             '<button type="button" class="ac-btn ac-btn-ghost" id="transGoDash">Kembali ke Dashboard Workspace</button>' +
           '</div>' +
         '</section>';
-      viewEl.querySelector('#transGoDash')?.addEventListener('click', () => navigate('dashboard'));
+      routeHost.querySelector('#transGoDash')?.addEventListener('click', () => navigate('dashboard'));
     }
 
-    if (myRouteGen !== routeGen) return;
+    if (myRouteGen !== routeGen) {
+      try { routeHost.innerHTML = ''; routeHost.remove(); } catch (_) {}
+      if (activeRouteHost === routeHost) activeRouteHost = null;
+      return;
+    }
     if (root.ACIcons) root.ACIcons.hydrate(viewEl);
     viewEl.setAttribute('data-rendered-route', state.route);
     viewEl.setAttribute('data-render-ready', 'true');
     root.ACMotion?.onRouteEnter?.(viewEl, state.route);
+    sendWorkspaceHeartbeat();
+  }
+
+  let _hbTimer = null;
+  let _lastHbAt = 0;
+  function sendWorkspaceHeartbeat(force) {
+    if (!state.authenticated) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    if (!force && now - _lastHbAt < 12000) return;
+    _lastHbAt = now;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 760;
+    const device = isMobile ? 'Mobile · Web' : 'Desktop · Web';
+    fetch('/api/workspace/heartbeat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page: '/' + (state.route || 'dashboard'), device })
+    }).catch(() => {});
   }
 
   async function boot() {
@@ -785,6 +1082,13 @@
     syncRoleVisibility();
     root.ACMotion?.observeWorkspaceInteractions?.(viewEl);
     await renderCurrentRoute();
+    if (state.authenticated && !_hbTimer) {
+      sendWorkspaceHeartbeat(true);
+      _hbTimer = setInterval(() => sendWorkspaceHeartbeat(false), 60000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') sendWorkspaceHeartbeat(true);
+      });
+    }
   }
 
   boot();

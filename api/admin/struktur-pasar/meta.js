@@ -39,17 +39,14 @@ module.exports = async function handler(req, res) {
     return json(res, 405, { success: false, error: 'Method not allowed' });
   }
 
-  const meta = kseiStore.getActiveOwnershipMeta(ROOT);
-  let backupsCount = 0;
-  try {
-    const bDir = path.join(ROOT, 'data', 'insider-network', 'backups');
-    if (fs.existsSync(bDir)) {
-      backupsCount = fs.readdirSync(bDir).filter((f) => f.endsWith('.json')).length;
-    }
-  } catch (_) {}
+  const storeRoot = process.env.AUTO_CUAN_OWNERSHIP_ROOT || (process.env.AUTO_CUAN_DATA_DIR ? path.dirname(process.env.AUTO_CUAN_DATA_DIR) : ROOT);
+  const meta = kseiStore.getActiveOwnershipMeta(storeRoot);
+  const kseiBackups = kseiStore.listOwnershipBackups(storeRoot);
+  const beiOverrides = kseiStore.getBeiOverridesMeta(storeRoot);
 
   return json(res, 200, {
     success: true,
-    meta: Object.assign({}, meta, { backups_count: backupsCount })
+    meta: Object.assign({}, meta, { backups_count: kseiBackups.length, backups: kseiBackups }),
+    beiOverrides
   });
 };

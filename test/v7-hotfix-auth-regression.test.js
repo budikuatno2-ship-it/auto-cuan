@@ -19,8 +19,10 @@ async function deriveV65DigestHex(rawText) {
 test('CP-A1: auth-public.js uses _autocuan_salt_2024 prehash across login, register, and reset-password', async () => {
   const authJs = fs.readFileSync(path.join(ROOT, 'public/js/auth-public.js'), 'utf8');
   assert.match(authJs, /const PASSWORD_PEPPER\s*=\s*'_autocuan_salt_2024'/);
+  assert.match(authJs, /async function sha256HexWithSuffix\(raw,\s*suffix\)/);
+  assert.match(authJs, /String\(raw \|\| ''\) \+ String\(suffix \|\| ''\)/);
   assert.match(authJs, /async function hashPassword\(/);
-  assert.match(authJs, /String\(raw \|\| ''\) \+ PASSWORD_PEPPER/);
+  assert.match(authJs, /return sha256HexWithSuffix\(raw,\s*PASSWORD_PEPPER\)/);
   assert.doesNotMatch(authJs, /sha256Hex\(/);
 
   // Verify all three auth submission flows use hashPassword(...)

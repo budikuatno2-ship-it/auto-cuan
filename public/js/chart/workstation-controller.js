@@ -9,8 +9,19 @@
     { id: 'scalping', label: 'Scalping', tfDefault: '15m', layers: ['sr_levels', 'ema9', 'ema21', 'bollinger', 'vwap_intraday', 'volume_bars', 'vol_avg20', 'rsi14', 'stoch_rsi'], patterns: ['candlestick', 'sr_auto'] },
     { id: 'swing', label: 'Swing', tfDefault: '1D', layers: ['sr_levels', 'trading_plan', 'ema20', 'ma50', 'ma200', 'volume_bars', 'vol_avg20', 'rsi14'], patterns: ['sr_auto', 'smc_bos_choch_fvg_ob', 'classical_patterns', 'candlestick'] },
     { id: 'investor', label: 'Investor', tfDefault: '1W', layers: ['sr_levels', 'ma50', 'ma100', 'ma200', 'volume_bars', 'bandar_foreign', 'obv'], patterns: ['sr_auto', 'trendline_gap'] },
-    { id: 'pro', label: 'Pro', tfDefault: '1H', layers: ['sr_levels', 'trading_plan', 'ema20', 'ma50', 'bollinger', 'supertrend', 'vol_profile', 'volume_bars', 'vol_avg20', 'rsi14', 'macd', 'atr14', 'adx14', 'rvol_rolling', 'bandar_lpm'], patterns: ['sr_auto', 'smc_bos_choch_fvg_ob', 'fibonacci_auto', 'divergence', 'abcd_harmonic'] }
+    { id: 'pro', label: 'Pro', tfDefault: '1H', layers: ['sr_levels', 'trading_plan', 'ema20', 'ma50', 'bollinger', 'supertrend', 'vol_profile', 'volume_bars', 'vol_avg20', 'rsi14', 'macd'], patterns: ['sr_auto', 'smc_bos_choch_fvg_ob', 'fibonacci_auto', 'divergence', 'abcd_harmonic'] }
   ];
+  const PRO_ORIGINAL_LAYERS = [
+    'sr_levels', 'trading_plan', 'ema20', 'ma50', 'bollinger', 'supertrend', 'vol_profile',
+    'volume_bars', 'vol_avg20', 'rsi14', 'macd', 'atr14', 'adx14', 'rvol_rolling', 'bandar_lpm'
+  ];
+
+  function normalizeChartTicker(raw, fallback = 'BBCA') {
+    const s = String(raw == null ? '' : raw).trim().toUpperCase();
+    if (!s) return fallback;
+    if (s === 'IHSG' || s === '^JKSE' || s === 'JKSE' || s === 'JCI' || s === 'COMPOSITE' || s === '^IHSG' || s === 'IDX:COMPOSITE') return 'IHSG';
+    return s.replace(/\.JK$/i, '');
+  }
 
   const TOOL_SVGS = {
     magnet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15v-5a6 6 0 1 1 12 0v5"/><path d="M6 15h3v4H6z"/><path d="M15 15h3v4h-3z"/></svg>',
@@ -28,6 +39,7 @@
     eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
     undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
     redo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>',
+    del: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>',
     clear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M7 7l1 13h8l1-13"/></svg>'
   };
 
@@ -70,6 +82,7 @@
     loading: false,
     loadError: null,
     requestGen: 0,
+    dualRequestGen: 0,
     rejectedStaleCount: 0,
     fullCandles: [],
     meta: null,
@@ -82,24 +95,97 @@
     showHistoricalPlanLines: false,
     dynamicVpvr: null,
     defaultVisibleBars: 130,
+    preservedRangeOnce: null,
     siMataNoteOpen: false,
-    mobSheetTab: null
+    mobSheetTab: null,
+    univActiveIdx: 0
   };
 
   let mainChart = null, dualChartA = null, dualChartB = null, candleSeries = null;
-  let drawingSession = null, resizeObserver = null, dualResizeObserver = null, themeObserver = null, fetchController = null;
+  let drawingSession = null, resizeObserver = null, dualResizeObserver = null, themeObserver = null;
+  let fetchController = null, dualFetchController = null, univFetchController = null;
   let vpvrTimer = null, rootContainerRef = null, containerRef = null, belowHostRef = null, hostNavigate = null;
-  let fullscreenHandler = null, keyHandler = null;
+  let fullscreenHandler = null, keyHandler = null, outsideClickHandler = null;
   const indPatCache = new Map();
+  const candlesCache = new Map();
+  const inFlightCandleFetches = new Map();
+  const MAX_CANDLES_CACHE = 6;
+  const cacheStats = { hits: 0, misses: 0, evictions: 0, coalesced: 0, staleRefreshes: 0, manualRefreshes: 0 };
+  let lastCacheIdentity = '';
   let deferredBelowRaf = 0;
   let secondaryChartRaf = 0;
   let lastMainBoxSize = { w: 0, h: 0 };
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   function palette() {
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
     return dark
       ? { bg: '#0E1216', surf: '#151B22', text: '#C5CED6', grid: 'rgba(255,255,255,0.06)', up: '#19A47A', down: '#E25547' }
       : { bg: '#FAF6EE', surf: '#FFFFFF', text: '#243038', grid: 'rgba(14,25,34,0.08)', up: '#0E6650', down: '#B93829' };
+  }
+
+  function formatWibLabel(timeVal, isIntraday) {
+    if (!timeVal) return '';
+    if (root.ACTimeframeUtils?.formatWibTimestamp) {
+      return root.ACTimeframeUtils.formatWibTimestamp(timeVal, Boolean(isIntraday));
+    }
+    return String(timeVal).slice(0, isIntraday ? 16 : 10);
+  }
+
+  function computeInitialVisibleBars(containerWidth, tf, totalBars) {
+    const w = Math.max(280, Number(containerWidth) || 780);
+    const targetPxPerBar = tf === '1W' ? 8.5 : (['5m', '15m', '30m', '1H'].includes(tf) ? 6.5 : 7.0);
+    const est = Math.round(Math.max(48, Math.min(180, (w - 64) / targetPxPerBar)));
+    return Math.min(Math.max(1, totalBars || est), est);
+  }
+
+  function computeChartBoxHeight(subPaneCount) {
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      return Math.min(520, 340 + Math.min(3, subPaneCount) * 56);
+    }
+    if (subPaneCount <= 0) return 460;
+    if (subPaneCount === 1) return 500;
+    if (subPaneCount === 2) return 540;
+    if (subPaneCount === 3) return 610;
+    return Math.min(820, 420 + subPaneCount * 85);
+  }
+
+  function countExpectedSubPanes() {
+    const isVis = (id) => state.activeLayers.has(id) && !state.hiddenLayers.has(id);
+    const volAvail = state.meta ? Boolean(state.meta.isVolumeAvailable) : true;
+    const todAvail = ['5m', '15m', '30m', '1H'].includes(state.tf);
+    let count = 0;
+    for (const pId of state.paneOrder) {
+      if (state.soloPane && state.soloPane !== pId) continue;
+      if (state.collapsedPanes.has(pId)) continue;
+      if (pId === 'volume' && isVis('volume_bars') && volAvail) count++;
+      else if ((pId === 'rvol_rolling' || pId === 'obv' || pId === 'bandar_cmf' || pId === 'bandar_intensity' || pId === 'bandar_rotation') && isVis(pId) && volAvail) count++;
+      else if (pId === 'rvol_tod' && isVis('rvol_tod') && todAvail) count++;
+      else if (pId === 'bandar_foreign' && isVis('bandar_foreign') && Array.isArray(state.meta?.foreign_flow) && state.meta.foreign_flow.some((f) => f && f.has_data !== false)) count++;
+      else if (['rsi14', 'macd', 'stochastic', 'stoch_rsi', 'atr14', 'adx14'].includes(pId) && isVis(pId)) count++;
+    }
+    return count;
+  }
+
+  function buildChartOptions(pal, isIntraday, w, h) {
+    return {
+      width: Math.max(240, Number(w) || 780),
+      height: Math.max(240, Number(h) || 540),
+      layout: { background: { color: pal.bg }, textColor: pal.text, fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif' },
+      grid: { vertLines: { color: pal.grid }, horzLines: { color: pal.grid } },
+      localization: {
+        timeFormatter: (t) => formatWibLabel(t, isIntraday)
+      },
+      timeScale: { timeVisible: Boolean(isIntraday), secondsVisible: false, rightOffset: 8 },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+    };
   }
 
   function savePreferences() {
@@ -128,6 +214,7 @@
   function destroyCharts() {
     if (secondaryChartRaf) { clearTimeout(secondaryChartRaf); secondaryChartRaf = 0; }
     if (deferredBelowRaf) { clearTimeout(deferredBelowRaf); deferredBelowRaf = 0; }
+    if (vpvrTimer) { clearTimeout(vpvrTimer); vpvrTimer = null; }
     if (resizeObserver) { try { resizeObserver.disconnect(); } catch (_) {} resizeObserver = null; }
     if (dualResizeObserver) { try { dualResizeObserver.disconnect(); } catch (_) {} dualResizeObserver = null; }
     if (drawingSession) { try { drawingSession.destroy(); } catch (_) {} drawingSession = null; }
@@ -136,12 +223,15 @@
     }
     mainChart = dualChartA = dualChartB = candleSeries = null;
     lastMainBoxSize = { w: 0, h: 0 };
+    if (containerRef) {
+      containerRef.querySelectorAll('.ac-cw-note-pop').forEach((n) => n.remove());
+    }
   }
 
   function resizeChartsToContainer() {
     if (!containerRef) return;
     const box = containerRef.querySelector('#acCwMainBox');
-    if (mainChart && box && box.clientWidth > 0 && box.clientHeight > 0) {
+    if (mainChart && box && !box.hidden && box.clientWidth > 0 && box.clientHeight > 0) {
       if (box.clientWidth !== lastMainBoxSize.w || box.clientHeight !== lastMainBoxSize.h) {
         lastMainBoxSize = { w: box.clientWidth, h: box.clientHeight };
         mainChart.applyOptions({ width: box.clientWidth, height: box.clientHeight });
@@ -168,9 +258,149 @@
     return out;
   }
 
-  async function fetchMarketPayload(ticker, tf, mode) {
-    const myGen = ++state.requestGen;
+  function todayWibKey() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    } catch (_) {
+      return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    }
+  }
+
+  function ttlForTf(tf) {
+    return ['5m', '15m', '30m', '1H'].includes(tf) ? 60000 : 180000;
+  }
+
+  function cacheIdentity() {
+    return `${state.userId || 'anon'}:${state.userRole || 'GUEST'}`;
+  }
+
+  function makeCandleCacheKey(ticker, tf) {
+    return `${cacheIdentity()}|${normalizeChartTicker(ticker, '')}|${tf}`;
+  }
+
+  function clearAllCaches() {
+    candlesCache.clear();
+    indPatCache.clear();
+    for (const entry of inFlightCandleFetches.values()) {
+      try { entry.ctrl.abort(); } catch (_) {}
+    }
+    inFlightCandleFetches.clear();
+  }
+
+  function cacheCandlesEntry(ticker, tf, status, cData) {
+    const key = makeCandleCacheKey(ticker, tf);
+    if (candlesCache.has(key)) candlesCache.delete(key);
+    while (candlesCache.size >= MAX_CANDLES_CACHE) {
+      const oldest = candlesCache.keys().next().value;
+      candlesCache.delete(oldest);
+      cacheStats.evictions++;
+    }
+    candlesCache.set(key, {
+      status,
+      data: cData,
+      ts: Date.now(),
+      wibDateKey: todayWibKey(),
+      source: cData?.source || 'api'
+    });
+  }
+
+  function raceSignal(promise, signal, onEnter, onAbortOrLeave) {
+    if (signal?.aborted) {
+      return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    }
+    onEnter();
+    if (!signal) {
+      return promise.finally(() => onAbortOrLeave(false));
+    }
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        onAbortOrLeave(true);
+        reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      promise.then((val) => {
+        signal.removeEventListener('abort', onAbort);
+        if (settled) return;
+        settled = true;
+        onAbortOrLeave(false);
+        resolve(val);
+      }, (err) => {
+        signal.removeEventListener('abort', onAbort);
+        if (settled) return;
+        settled = true;
+        onAbortOrLeave(false);
+        reject(err);
+      });
+    });
+  }
+
+  async function fetchCandlesCached(ticker, tf, signal, opts = {}) {
+    const forceRefresh = Boolean(opts && opts.forceRefresh);
+    const key = makeCandleCacheKey(ticker, tf);
+    if (!forceRefresh) {
+      const cached = candlesCache.get(key);
+      if (cached) {
+        const ageMs = Date.now() - cached.ts;
+        const fresh = cached.status >= 200 && cached.status < 300 && ageMs < ttlForTf(tf) && cached.wibDateKey === todayWibKey();
+        if (fresh) {
+          candlesCache.delete(key);
+          candlesCache.set(key, cached);
+          cacheStats.hits++;
+          return { ok: true, status: cached.status, data: cached.data, fromCache: true };
+        }
+        candlesCache.delete(key);
+        cacheStats.staleRefreshes++;
+      }
+    } else {
+      candlesCache.delete(key);
+      cacheStats.manualRefreshes++;
+    }
+    if (signal?.aborted) {
+      return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    }
+
+    let entry = !forceRefresh ? inFlightCandleFetches.get(key) : null;
+    if (entry) {
+      cacheStats.coalesced++;
+      return raceSignal(entry.promise, signal, () => { entry.waiters++; }, (aborted) => {
+        entry.waiters--;
+        if (aborted && entry.waiters <= 0) {
+          try { entry.ctrl.abort(); } catch (_) {}
+          if (inFlightCandleFetches.get(key) === entry) inFlightCandleFetches.delete(key);
+        }
+      });
+    }
+
+    const ctrl = new AbortController();
     state.fetchCount++;
+    cacheStats.misses++;
+    const p = (async () => {
+      try {
+        const qs = `ticker=${encodeURIComponent(ticker)}&tf=${encodeURIComponent(tf)}${forceRefresh ? '&refresh=1' : ''}`;
+        const res = await fetch(`/api/chart/candles?${qs}`, { signal: ctrl.signal });
+        const cData = await res.json();
+        if (res.ok) cacheCandlesEntry(ticker, tf, res.status, cData);
+        return { ok: res.ok, status: res.status, data: cData, fromCache: false };
+      } finally {
+        if (inFlightCandleFetches.get(key) === entry) inFlightCandleFetches.delete(key);
+      }
+    })();
+    entry = { ctrl, promise: p, waiters: 0 };
+    inFlightCandleFetches.set(key, entry);
+    return raceSignal(p, signal, () => { entry.waiters++; }, (aborted) => {
+      entry.waiters--;
+      if (aborted && entry.waiters <= 0) {
+        try { entry.ctrl.abort(); } catch (_) {}
+        if (inFlightCandleFetches.get(key) === entry) inFlightCandleFetches.delete(key);
+      }
+    });
+  }
+
+  async function fetchMarketPayload(ticker, tf, mode, opts = {}) {
+    const myGen = ++state.requestGen;
     if (fetchController) { try { fetchController.abort(); } catch (_) {} }
     fetchController = new AbortController();
     const signal = fetchController.signal;
@@ -181,19 +411,19 @@
       const expFlag = state.experimentalPlan ? '&experimental=1' : '';
       const signalQs = state.signalId ? `&signalId=${encodeURIComponent(state.signalId)}` : '';
       const horizonQs = state.horizon ? `&horizon=${encodeURIComponent(state.horizon)}` : '';
-      const [cRes, pRes] = await Promise.all([
-        fetch(`/api/chart/candles?ticker=${encodeURIComponent(ticker)}&tf=${encodeURIComponent(tf)}`, { signal }),
+      const [cWrap, pRes] = await Promise.all([
+        fetchCandlesCached(ticker, tf, signal, opts),
         fetch(`/api/chart/trade-plan?ticker=${encodeURIComponent(ticker)}&mode=${encodeURIComponent(mode)}&tf=${encodeURIComponent(tf)}${expFlag}${signalQs}${horizonQs}`, { signal })
       ]);
-      const cData = await cRes.json();
+      const cData = cWrap.data;
       const pData = await pRes.json();
       if (myGen !== state.requestGen) {
         state.rejectedStaleCount++;
         return false;
       }
       state.loading = false;
-      if (!cRes.ok) {
-        state.loadError = { status: cRes.status, error: cData.error, message: cData.message || 'Gagal memuat data candle.' };
+      if (!cWrap.ok) {
+        state.loadError = { status: cWrap.status, error: cData.error, message: cData.message || 'Gagal memuat data candle.' };
         state.fullCandles = [];
         state.meta = cData;
         state.plan = pData;
@@ -348,22 +578,33 @@
   function renderMainChart(hostEl) {
     const box = hostEl.querySelector('#acCwMainBox');
     if (!box) return;
+    destroyCharts();
     if (state.loadError) {
+      box.style.removeProperty('--ac-cw-chart-h');
       box.innerHTML =
         `<div class="ac-cw-unavailable" data-testid="chart-error">` +
           `<h3>Akses / Muat Data Terbatas (${state.loadError.status || 'ERR'})</h3>` +
-          `<p style="color:var(--ac-ink-2);">${state.loadError.message}</p>` +
-          `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwRetryBtn">Muat Ulang Data</button>` +
+          `<p style="color:var(--ac-ink-2);">${escapeHtml(state.loadError.message)}</p>` +
+          `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">` +
+            `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwRetryBtn">Muat Ulang Data</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwResetBbcaBtn">Kembali ke BBCA</button>` +
+          `</div>` +
         `</div>`;
-      box.querySelector('#cwRetryBtn')?.addEventListener('click', () => redrawAll());
+      box.querySelector('#cwRetryBtn')?.addEventListener('click', () => redrawAll({ forceRefresh: true }));
+      box.querySelector('#cwResetBbcaBtn')?.addEventListener('click', () => {
+        state.ticker = 'BBCA';
+        try { root.__AC_SET_APP_TICKER?.('BBCA'); } catch (_) {}
+        redrawAll();
+      });
       return;
     }
     if (state.meta?.availabilityStatus !== 'AVAILABLE' || !state.fullCandles.length) {
+      box.style.removeProperty('--ac-cw-chart-h');
       box.innerHTML =
         `<div class="ac-cw-unavailable" data-testid="chart-unavailable">` +
-          `<h3>Data ${state.ticker} (${state.tf}) Tidak Tersedia</h3>` +
+          `<h3>Data ${escapeHtml(state.ticker)} (${escapeHtml(state.tf)}) Tidak Tersedia</h3>` +
           `<p style="color:var(--ac-ink-2); max-width:520px; margin:8px auto;">` +
-            `Status: <strong>${state.meta?.availabilityStatus || 'PROVIDER_UNAVAILABLE'}</strong>. ` +
+            `Status: <strong>${escapeHtml(state.meta?.availabilityStatus || 'PROVIDER_UNAVAILABLE')}</strong>. ` +
             `Workstation menolak pembuatan candle intraday sintetis dari data harian.` +
           `</p>` +
           `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwFallback1DBtn">Beralih ke Data Harian 1D</button>` +
@@ -377,22 +618,19 @@
     const isIntraday = root.ACTimeframeUtils ? root.ACTimeframeUtils.isIntradayTf(state.tf) : ['5m', '15m', '30m', '1H'].includes(state.tf);
     const effectivePlan = getEffectivePlan(candles);
 
-    if (mainChart) { try { mainChart.remove(); } catch (_) {} }
+    const expectedSubPanes = countExpectedSubPanes();
+    const targetH = computeChartBoxHeight(expectedSubPanes);
+    if (state.viewMode !== 'fullscreen') {
+      box.style.setProperty('--ac-cw-chart-h', targetH + 'px');
+    }
+
     box.innerHTML = `<svg class="ac-cw-pat-svg" id="acCwPatSvg"></svg><svg class="ac-cw-draw-svg" id="acCwDrawSvg"></svg>`;
     const patSvg = box.querySelector('#acCwPatSvg');
     const drawSvg = box.querySelector('#acCwDrawSvg');
 
-    const chart = LightweightCharts.createChart(box, {
-      width: box.clientWidth || 780,
-      height: box.clientHeight || 540,
-      layout: { background: { color: pal.bg }, textColor: pal.text, fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif' },
-      grid: { vertLines: { color: pal.grid }, horzLines: { color: pal.grid } },
-      localization: {
-        timeFormatter: (t) => root.ACTimeframeUtils ? root.ACTimeframeUtils.formatWibTimestamp(t, isIntraday) : String(t)
-      },
-      timeScale: { timeVisible: isIntraday, secondsVisible: false, rightOffset: 8 },
-      crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
-    });
+    const boxW = box.clientWidth || 780;
+    const boxH = state.viewMode === 'fullscreen' ? (box.clientHeight || targetH) : targetH;
+    const chart = LightweightCharts.createChart(box, buildChartOptions(pal, isIntraday, boxW, boxH));
 
     const cs = chart.addSeries(LightweightCharts.CandlestickSeries, {
       upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down, borderVisible: false
@@ -400,13 +638,22 @@
     cs.setData(candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
     candleSeries = cs;
     mainChart = chart;
-    lastMainBoxSize = { w: box.clientWidth || 780, h: box.clientHeight || 540 };
+    lastMainBoxSize = { w: boxW, h: boxH };
 
-    const winLen = defaultBarWindowForTf(state.tf);
-    state.defaultVisibleBars = Math.min(candles.length, winLen);
+    const winLen = computeInitialVisibleBars(boxW, state.tf, candles.length);
+    state.defaultVisibleBars = winLen;
     const visSliceInit = candles.slice(-state.defaultVisibleBars);
-    const initFrom = Math.max(0, candles.length - state.defaultVisibleBars);
-    chart.timeScale().setVisibleLogicalRange({ from: initFrom, to: candles.length - 1 + 2 });
+    const savedRange = state.preservedRangeOnce;
+    state.preservedRangeOnce = null;
+    if (savedRange && typeof savedRange.from === 'number' && typeof savedRange.to === 'number' && savedRange.to > savedRange.from) {
+      chart.timeScale().setVisibleLogicalRange({
+        from: Math.max(-2, Math.min(candles.length - 8, savedRange.from)),
+        to: Math.min(candles.length + 4, savedRange.to)
+      });
+    } else {
+      const initFrom = Math.max(0, candles.length - state.defaultVisibleBars);
+      chart.timeScale().setVisibleLogicalRange({ from: initFrom, to: candles.length - 1 + 2 });
+    }
 
     // Defer heavy indicator/pattern computation, sub-panes, SVG & inspector to next rAF so route frame commit stays sleek (FR-06)
     const runSecondaryStage = () => {
@@ -439,7 +686,7 @@
           activeFamilies: state.activePatterns
         });
         cached = { ind: indComp, pat: patComp };
-        if (indPatCache.size >= 12) {
+        if (indPatCache.size >= 4) {
           const oldestKey = indPatCache.keys().next().value;
           indPatCache.delete(oldestKey);
         }
@@ -463,7 +710,13 @@
     for (const [id, fbCol, lineWidth] of maSpecs) {
       if (isVisible(id) && ind.series[id]) {
         const cHex = colOf(id, fbCol);
-        const ls = chart.addSeries(LightweightCharts.LineSeries, { color: cHex, lineWidth, lastValueVisible: false, priceLineVisible: false }, 0);
+        const seriesOpts = id === 'bandar_lpm'
+          ? { color: cHex, lineWidth, priceScaleId: 'lpm', lastValueVisible: false, priceLineVisible: false }
+          : { color: cHex, lineWidth, lastValueVisible: false, priceLineVisible: false };
+        const ls = chart.addSeries(LightweightCharts.LineSeries, seriesOpts, 0);
+        if (id === 'bandar_lpm') {
+          try { chart.priceScale('lpm').applyOptions({ visible: false, scaleMargins: { top: 0.14, bottom: 0.14 } }); } catch (_) {}
+        }
         const mapped = mapLineData(candles, ind.series[id]);
         ls.setData(mapped);
         if (mapped.length) {
@@ -731,7 +984,26 @@
       }
       renderPatternAndPlanSvg(hostEl, candles, ind, pat, effectivePlan, cs);
     });
-    chart.subscribeCrosshairMove((param) => updateOhlcvStrip(hostEl, candles, param, ind));
+    const candleByKey = new Map();
+    const rsiIdxByKey = new Map();
+    let latestRsiVal = null;
+    for (let ci = 0; ci < candles.length; ci++) {
+      const k = root.ACDrawingEngine ? root.ACDrawingEngine.timeKey(candles[ci].time) : String(candles[ci].time);
+      candleByKey.set(k, candles[ci]);
+      const rVal = ind?.series?.rsi14?.[ci];
+      if (rVal != null && Number.isFinite(rVal)) {
+        rsiIdxByKey.set(k, rVal);
+        latestRsiVal = rVal;
+      }
+    }
+    let lastOhlcvRenderKey = '';
+    const onCrosshair = (param) => {
+      const k = param && param.time && root.ACDrawingEngine ? root.ACDrawingEngine.timeKey(param.time) : '__LATEST__';
+      if (k === lastOhlcvRenderKey) return;
+      lastOhlcvRenderKey = k;
+      updateOhlcvStrip(hostEl, candles, param, ind, candleByKey, rsiIdxByKey, latestRsiVal);
+    };
+    chart.subscribeCrosshairMove(onCrosshair);
 
     if (drawSvg && root.ACDrawingEngine) {
       drawingSession = root.ACDrawingEngine.createSession({
@@ -746,13 +1018,14 @@
         locked: state.drawLocked,
         hidden: state.drawHidden,
         replayCutoffEpochSec: state.replay.active ? getReplayCutoffCloseEpoch(candles) : null,
+        onRequestNoteInput: (req) => openInlineNoteEditor(box, req),
         onChange: () => updateToolbarStates(hostEl)
       });
     }
 
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(() => {
-          if (mainChart === chart && box.clientWidth > 0) {
+          if (mainChart === chart && !box.hidden && box.clientWidth > 0) {
             const h = box.clientHeight || 540;
             if (box.clientWidth !== lastMainBoxSize.w || h !== lastMainBoxSize.h) {
               lastMainBoxSize = { w: box.clientWidth, h };
@@ -765,8 +1038,9 @@
         resizeObserver.observe(box);
       }
 
-      updateOhlcvStrip(hostEl, candles, null, ind);
+      updateOhlcvStrip(hostEl, candles, null, ind, candleByKey, rsiIdxByKey, latestRsiVal);
       renderInspectorContent(hostEl, candles, ind, pat, effectivePlan);
+      updateToolbarStates(hostEl);
     };
 
     if (secondaryChartRaf) clearTimeout(secondaryChartRaf);
@@ -774,6 +1048,38 @@
       secondaryChartRaf = 0;
       runSecondaryStage();
     }, 28);
+  }
+
+  function openInlineNoteEditor(box, req) {
+    box.querySelectorAll('.ac-cw-note-pop').forEach((n) => n.remove());
+    const pop = document.createElement('div');
+    pop.className = 'ac-cw-note-pop';
+    const x = Math.max(8, Math.min((box.clientWidth || 600) - 260, Math.round(req?.coords?.x || 24)));
+    const y = Math.max(8, Math.min((box.clientHeight || 420) - 52, Math.round(req?.coords?.y || 24)));
+    pop.style.left = x + 'px';
+    pop.style.top = y + 'px';
+    const defVal = req?.existingLabel || ('Catatan @ ' + Math.round(req?.pt?.price || 0));
+    pop.innerHTML =
+      `<input type="text" class="ac-input" maxlength="80" aria-label="Teks catatan harga" value="${escapeHtml(defVal)}">` +
+      `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" data-note-act="save">Simpan</button>` +
+      `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-note-act="cancel">Batal</button>`;
+    box.appendChild(pop);
+    const inp = pop.querySelector('input');
+    const closePop = (commitFlag) => {
+      const val = inp ? inp.value : '';
+      pop.remove();
+      if (commitFlag) req?.commit?.(val);
+      else req?.cancel?.();
+    };
+    pop.querySelector('[data-note-act="save"]')?.addEventListener('click', () => closePop(true));
+    pop.querySelector('[data-note-act="cancel"]')?.addEventListener('click', () => closePop(false));
+    inp?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); closePop(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(false); }
+    });
+    setTimeout(() => {
+      if (inp) { inp.focus(); inp.select(); }
+    }, 0);
   }
 
   function renderPaneManagementBar(hostEl, activePanes) {
@@ -812,35 +1118,66 @@
     });
   }
 
-  function updateOhlcvStrip(hostEl, candles, param, ind) {
+  function updateOhlcvStrip(hostEl, candles, param, ind, candleMap, rsiIdxMap, preLatestRsi) {
     const strip = hostEl.querySelector('#acCwOhlcvNums');
     if (!strip || !candles.length) return;
     const isIntraday = root.ACTimeframeUtils ? root.ACTimeframeUtils.isIntradayTf(state.tf) : ['5m', '15m', '30m', '1H'].includes(state.tf);
     let c = candles[candles.length - 1];
-    if (param && param.time) {
-      const k = root.ACDrawingEngine.timeKey(param.time);
-      const hit = candles.find((x) => root.ACDrawingEngine.timeKey(x.time) === k);
+    let k = '';
+    if (param && param.time && root.ACDrawingEngine) {
+      k = root.ACDrawingEngine.timeKey(param.time);
+      const hit = candleMap ? candleMap.get(k) : candles.find((x) => root.ACDrawingEngine.timeKey(x.time) === k);
       if (hit) c = hit;
+    } else if (root.ACDrawingEngine) {
+      k = root.ACDrawingEngine.timeKey(c.time);
     }
     const chg = c.open > 0 ? ((c.close - c.open) / c.open) * 100 : 0;
-    const wib = root.ACTimeframeUtils ? root.ACTimeframeUtils.formatWibTimestamp(c.time, isIntraday) : String(c.time);
+    const wib = formatWibLabel(c.time, isIntraday);
     const volText = c.volume === null ? 'null' : (!state.meta?.isVolumeAvailable ? '0 (N/A)' : nfInt.format(c.volume));
-    const latestRsi = ind.series.rsi14.filter((v) => v != null).slice(-1)[0];
+    let rsiVal = rsiIdxMap && k ? rsiIdxMap.get(k) : null;
+    if (rsiVal == null) {
+      rsiVal = preLatestRsi != null ? preLatestRsi : (ind?.series?.rsi14?.filter((v) => v != null).slice(-1)[0] ?? null);
+    }
     strip.innerHTML =
       `<span>${wib}</span>` +
       `<span>O: <strong>${nfInt.format(c.open)}</strong> H: <strong>${nfInt.format(c.high)}</strong> L: <strong>${nfInt.format(c.low)}</strong> C: <strong>${nfInt.format(c.close)}</strong> (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%)</span>` +
       `<span>Vol: <strong>${volText}</strong></span>` +
-      (latestRsi != null ? `<span>RSI: <strong>${latestRsi.toFixed(1)}</strong></span>` : '');
+      (rsiVal != null ? `<span>RSI: <strong>${rsiVal.toFixed(1)}</strong></span>` : '');
   }
 
-  async function renderDualCharts(hostEl) {
+  function formatDualBarHtml(c, isIntraday) {
+    if (!c) return '-';
+    const chg = c.open > 0 ? ((c.close - c.open) / c.open) * 100 : 0;
+    return `${formatWibLabel(c.time, isIntraday)} · O:${nfInt.format(c.open)} H:${nfInt.format(c.high)} L:${nfInt.format(c.low)} C:<strong>${nfInt.format(c.close)}</strong> (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%)`;
+  }
+
+  async function renderDualCharts(hostEl, opts = {}) {
     const elA = hostEl.querySelector('#acCwDual1D'), elB = hostEl.querySelector('#acCwDual1H');
     if (!elA || !elB || !state.dualMode) return;
-    const [r1d, r1h] = await Promise.all([
-      fetch(`/api/chart/candles?ticker=${encodeURIComponent(state.ticker)}&tf=1D`).then((r) => r.json()),
-      fetch(`/api/chart/candles?ticker=${encodeURIComponent(state.ticker)}&tf=1H`).then((r) => r.json())
-    ]);
-    let c1d = r1d.candles || [], c1h = r1h.candles || [];
+    destroyCharts();
+    elA.innerHTML = '';
+    elB.innerHTML = '';
+    const myDualGen = ++state.dualRequestGen;
+    if (dualFetchController) { try { dualFetchController.abort(); } catch (_) {} }
+    dualFetchController = new AbortController();
+    const signal = dualFetchController.signal;
+
+    let w1d, w1h;
+    try {
+      [w1d, w1h] = await Promise.all([
+        fetchCandlesCached(state.ticker, '1D', signal, opts),
+        fetchCandlesCached(state.ticker, '1H', signal, opts)
+      ]);
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      return;
+    }
+    if (myDualGen !== state.dualRequestGen || !state.dualMode || !containerRef) return;
+
+    const r1d = w1d?.data || {};
+    const r1h = w1h?.data || {};
+    let c1d = Array.isArray(r1d.candles) ? r1d.candles : [];
+    let c1h = Array.isArray(r1h.candles) ? r1h.candles : [];
     if (state.replay.active && state.fullCandles.length) {
       const cutClose = getReplayCutoffCloseEpoch(getVisibleCandles());
       if (cutClose != null && root.ACTimeframeUtils?.getBarCloseEpochSec) {
@@ -855,30 +1192,49 @@
       max1HCloseEpoch: c1h.length && root.ACTimeframeUtils?.getBarCloseEpochSec ? root.ACTimeframeUtils.getBarCloseEpochSec(c1h[c1h.length - 1], '1H') : null
     };
     const pal = palette();
+    const wA = elA.clientWidth || 380;
     const hA = Math.max(240, elA.clientHeight || 480);
+    const wB = elB.clientWidth || 380;
     const hB = Math.max(240, elB.clientHeight || 480);
-    dualChartA = LightweightCharts.createChart(elA, { width: elA.clientWidth || 380, height: hA, layout: { background: { color: pal.bg }, textColor: pal.text } });
-    dualChartB = LightweightCharts.createChart(elB, { width: elB.clientWidth || 380, height: hB, layout: { background: { color: pal.bg }, textColor: pal.text }, timeScale: { timeVisible: true } });
-    const sA = dualChartA.addSeries(LightweightCharts.CandlestickSeries, { upColor: pal.up, downColor: pal.down });
-    const sB = dualChartB.addSeries(LightweightCharts.CandlestickSeries, { upColor: pal.up, downColor: pal.down });
+    dualChartA = LightweightCharts.createChart(elA, buildChartOptions(pal, false, wA, hA));
+    dualChartB = LightweightCharts.createChart(elB, buildChartOptions(pal, true, wB, hB));
+    const sA = dualChartA.addSeries(LightweightCharts.CandlestickSeries, { upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down, borderVisible: false });
+    const sB = dualChartB.addSeries(LightweightCharts.CandlestickSeries, { upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down, borderVisible: false });
     sA.setData(c1d.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
     sB.setData(c1h.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
 
-    const dByDate = new Map(c1d.map((c) => [String(c.time), c]));
+    const dByDate = new Map();
+    for (const c of c1d) {
+      const k = root.ACTimeframeUtils ? root.ACTimeframeUtils.normalizeChartTime(c.time)?.dateKey : String(c.time).slice(0, 10);
+      if (k) dByDate.set(k, c);
+    }
     const first1HByDate = new Map();
+    const h1ByKey = new Map();
     for (const c of c1h) {
       const dStr = root.ACTimeframeUtils.normalizeChartTime(c.time).dateKey;
       if (!first1HByDate.has(dStr)) first1HByDate.set(dStr, c);
+      if (root.ACDrawingEngine) h1ByKey.set(root.ACDrawingEngine.timeKey(c.time), c);
     }
+
+    const head1D = hostEl.querySelector('#acCwDual1DOhlcv');
+    const head1H = hostEl.querySelector('#acCwDual1HOhlcv');
+    if (head1D) head1D.innerHTML = c1d.length ? formatDualBarHtml(c1d[c1d.length - 1], false) : 'Data 1D kosong';
+    if (head1H) head1H.innerHTML = c1h.length ? formatDualBarHtml(c1h[c1h.length - 1], true) : 'Data 1H tidak tersedia';
 
     let lock = false;
     dualChartB.subscribeCrosshairMove((p) => {
-      if (lock || !p.time) return;
+      if (lock) return;
+      if (p?.time && root.ACDrawingEngine) {
+        const hit1H = h1ByKey.get(root.ACDrawingEngine.timeKey(p.time));
+        if (hit1H && head1H) head1H.innerHTML = formatDualBarHtml(hit1H, true);
+      }
+      if (!p?.time) return;
       lock = true;
       const dStr = root.ACTimeframeUtils.normalizeChartTime(p.time)?.dateKey;
       const match = dStr ? dByDate.get(dStr) : null;
       if (match) {
         dualChartA.setCrosshairPosition(match.close, match.time, sA);
+        if (head1D) head1D.innerHTML = formatDualBarHtml(match, false);
         state.dualSync.count++;
         state.dualSync.syncedTime1D = match.time;
         state.dualSync.syncedPrice1D = match.close;
@@ -886,20 +1242,40 @@
       lock = false;
     });
     dualChartA.subscribeCrosshairMove((p) => {
-      if (lock || !p.time) return;
+      if (lock) return;
+      if (p?.time) {
+        const dStrSelf = root.ACTimeframeUtils.normalizeChartTime(p.time)?.dateKey;
+        const selfBar = dStrSelf ? dByDate.get(dStrSelf) : null;
+        if (selfBar && head1D) head1D.innerHTML = formatDualBarHtml(selfBar, false);
+      }
+      if (!p?.time) return;
       lock = true;
       const dStr = root.ACTimeframeUtils.normalizeChartTime(p.time)?.dateKey;
       const match = dStr ? first1HByDate.get(dStr) : null;
       if (match) {
         dualChartB.setCrosshairPosition(match.close, match.time, sB);
+        if (head1H) head1H.innerHTML = formatDualBarHtml(match, true);
         state.dualSync.count++;
         state.dualSync.syncedTime1H = match.time;
         state.dualSync.syncedPrice1H = match.close;
       }
       lock = false;
     });
-    dualChartA.timeScale().fitContent();
-    dualChartB.timeScale().fitContent();
+
+    const vis1D = computeInitialVisibleBars(wA, '1D', c1d.length);
+    const vis1H = computeInitialVisibleBars(wB, '1H', c1h.length);
+    if (c1d.length) dualChartA.timeScale().setVisibleLogicalRange({ from: Math.max(0, c1d.length - vis1D), to: c1d.length + 1 });
+    if (c1h.length) dualChartB.timeScale().setVisibleLogicalRange({ from: Math.max(0, c1h.length - vis1H), to: c1h.length + 1 });
+
+    // Populate top OHLCV strip + Inspector Panel in Dual Mode so sidebar is never blank
+    const primaryBars = c1d.length ? c1d : getVisibleCandles();
+    if (primaryBars.length && root.ACIndicatorsEngine && root.ACPatternsEngine) {
+      const ind1D = root.ACIndicatorsEngine.computeAll(primaryBars, { tf: '1D', visibleSlice: primaryBars.slice(-vis1D), activeLayers: state.activeLayers });
+      const pat1D = root.ACPatternsEngine.analyzeAll(primaryBars, { tf: '1D', rsiSeries: ind1D.series.rsi14, maxSr: 3, activeFamilies: state.activePatterns });
+      updateOhlcvStrip(hostEl, primaryBars, null, ind1D);
+      renderInspectorContent(hostEl, primaryBars, ind1D, pat1D, getEffectivePlan(primaryBars));
+    }
+
     requestAnimationFrame(() => resizeChartsToContainer());
     setTimeout(() => resizeChartsToContainer(), 80);
     const dualWrap = hostEl.querySelector('#acCwDualWrap');
@@ -977,8 +1353,8 @@
     }
     const dedupLedger = Array.from(dedupMap.values());
     const ledgerHtml = dedupLedger.slice(0, 10).map((item) =>
-      `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pat-focus="${item.uid}" data-pat-idx="${item.availabilityIndex ?? candles.length - 1}" style="width:100%; justify-content:space-between; margin-bottom:4px; padding:4px 6px;">` +
-        `<span style="text-align:left;"><strong>${item.name}</strong>${item.repeatCount > 1 ? ` <span class="ac-pill ac-pill-neutral" style="padding:1px 5px;font-size:0.65rem;">${item.repeatCount}x</span>` : ''} <span style="font-size:0.7rem;color:var(--ac-ink-3);">Skor ${item.heuristicScore}</span></span>` +
+      `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pat-focus="${item.uid}" data-pat-idx="${item.availabilityIndex ?? candles.length - 1}" style="width:100%; height:auto; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px; padding:5px 7px; white-space:normal;">` +
+        `<span style="text-align:left; min-width:0; flex:1 1 auto; white-space:normal; line-height:1.25; overflow-wrap:anywhere;"><strong>${item.name}</strong>${item.repeatCount > 1 ? ` <span class="ac-pill ac-pill-neutral" style="padding:1px 5px;font-size:0.65rem;">${item.repeatCount}x</span>` : ''} <span style="font-size:0.7rem;color:var(--ac-ink-3);">Skor ${item.heuristicScore}</span></span>` +
         `<span class="ac-pill ${item.status === 'CONFIRMED' ? 'ac-pill-ok' : item.status === 'INVALIDATED' ? 'ac-pill-bad' : 'ac-pill-warn'}">${item.status}</span>` +
       `</button>`
     ).join('') || '<div style="font-size:0.8rem; color:var(--ac-ink-3);">Tidak ada pola aktif terfilter.</div>';
@@ -1091,7 +1467,7 @@
     return `<section class="ac-cw-ind-modal" id="acCwIndModal" role="dialog" aria-label="Indicator Manager dan Pengatur Pola">` +
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">` +
         `<strong>Indicator &amp; Pattern Manager (Konfigurasi Live)</strong>` +
-        `<div style="display:flex;gap:6px;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndResetBtn">Reset Default</button><button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwIndCloseBtn">Selesai</button></div>` +
+        `<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndProClassicBtn" title="Aktifkan semua 15 indikator Pro lengkap">Pro Klasik (15)</button><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndResetBtn">Reset Default</button><button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwIndCloseBtn">Selesai</button></div>` +
       `</div>` +
       `<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">` +
         `<input type="search" class="ac-input" id="cwIndSearchInp" value="${state.indSearch.replace(/"/g, '&quot;')}" placeholder="Cari RSI, VWAP, MACD, Supertrend, LPM..." style="flex:1;min-width:180px;">` +
@@ -1107,18 +1483,23 @@
     if (!hostEl) return;
     hostEl.querySelectorAll('[data-cw-tf]').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-cw-tf') === state.tf ? 'true' : 'false'));
     hostEl.querySelectorAll('[data-cw-mode]').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-cw-mode') === state.mode ? 'true' : 'false'));
+    const delBtn = hostEl.querySelector('#cwDeleteDrawBtn');
     if (drawingSession) {
       const ds = drawingSession.getState();
       hostEl.querySelectorAll('[data-cw-tool]').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-cw-tool') === ds.activeTool ? 'true' : 'false'));
       hostEl.querySelector('#cwMagnetBtn')?.setAttribute('aria-pressed', ds.magnetEnabled ? 'true' : 'false');
       hostEl.querySelector('#cwLockDrawBtn')?.setAttribute('aria-pressed', ds.locked ? 'true' : 'false');
       hostEl.querySelector('#cwHideDrawBtn')?.setAttribute('aria-pressed', ds.hidden ? 'true' : 'false');
+      if (delBtn) delBtn.disabled = !ds.selectedId || ds.locked;
+    } else if (delBtn) {
+      delBtn.disabled = true;
     }
   }
 
   async function switchTimeframe(nextTf) {
     state.tf = root.ACTimeframeUtils ? (root.ACTimeframeUtils.normalizeTimeframe(nextTf) || nextTf) : nextTf;
     state.replay.active = false;
+    state.preservedRangeOnce = null;
     await redrawAll();
   }
 
@@ -1128,25 +1509,554 @@
     }
   }
 
-  async function redrawAll() {
+  function renderFocusBanners(hostEl) {
+    const slot = hostEl.querySelector('#cwFocusBannersHost');
+    if (!slot) return;
+    const parts = [];
+    if (state.patternFocus && state.patternFocus.ticker === state.ticker) {
+      parts.push(
+        `<div class="ac-disclosure-bar" data-testid="cw-pattern-focus-banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0;">` +
+          `<span><strong>Fokus Pola Radar:</strong> ${escapeHtml(state.patternFocus.patternName)} (${escapeHtml(state.patternFocus.patternId)}) · Tanggal Snapshot ${escapeHtml(state.patternFocus.dataDate || '-')} ${state.patternFocus.dateMatched === false ? '· Tanggal di luar rentang candle terarsip, difokuskan ke bar terdekat' : '· Garis Konfirmasi & Invalidasi aktif'}</span>` +
+          `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwClearPatternFocusBtn">Tutup Fokus Pola</button>` +
+        `</div>`
+      );
+    }
+    if (state.tradeFocus && state.tradeFocus.ticker === state.ticker) {
+      parts.push(
+        `<div class="ac-disclosure-bar" data-testid="cw-trade-focus-banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0;">` +
+          `<span><strong>Fokus Riwayat Trade:</strong> Masuk ${escapeHtml(state.tradeFocus.entryDate || '-')} @ Rp ${escapeHtml(state.tradeFocus.entryPrice)} | Keluar ${escapeHtml(state.tradeFocus.exitDate || '-')} @ Rp ${escapeHtml(state.tradeFocus.exitPrice)} (${escapeHtml(state.tradeFocus.exitReason || '-')})</span>` +
+          `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwClearTradeFocusBtn">Tutup Fokus Trade</button>` +
+        `</div>`
+      );
+    }
+    if (state.catatanFocus && state.catatanFocus.ticker === state.ticker) {
+      parts.push(
+        `<div class="ac-ca-chart-banner" id="catatanAdminChartBanner" data-testid="catatan-admin-chart-banner">` +
+          `<span><strong>Catatan Admin (${escapeHtml(state.catatanFocus.strategy || 'DayTrade')} · ${escapeHtml(state.catatanFocus.status)}):</strong> Pantau Rp ${nfInt.format(state.catatanFocus.zone_lo || 0)} - Rp ${nfInt.format(state.catatanFocus.zone_hi || 0)} · TP1 Rp ${nfInt.format(state.catatanFocus.tp1 || 0)} · Batas Risiko Rp ${nfInt.format(state.catatanFocus.risk_limit || 0)}</span>` +
+          `<div style="display:flex;gap:6px;flex-wrap:wrap;">` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="caBannerToggleLinesBtn">${state.showCatatanLines ? 'Sembunyikan Garis' : 'Tampilkan Garis'}</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwClearCatatanFocusBtn">Tutup Catatan</button>` +
+          `</div>` +
+        `</div>`
+      );
+    }
+    slot.innerHTML = parts.join('');
+    slot.querySelector('#cwClearPatternFocusBtn')?.addEventListener('click', () => { state.patternFocus = null; renderFocusBanners(hostEl); if (!state.dualMode) renderMainChart(hostEl); });
+    slot.querySelector('#cwClearTradeFocusBtn')?.addEventListener('click', () => { state.tradeFocus = null; renderFocusBanners(hostEl); if (!state.dualMode) renderMainChart(hostEl); });
+    slot.querySelector('#caBannerToggleLinesBtn')?.addEventListener('click', () => { state.showCatatanLines = !state.showCatatanLines; renderFocusBanners(hostEl); if (!state.dualMode) renderMainChart(hostEl); });
+    slot.querySelector('#cwClearCatatanFocusBtn')?.addEventListener('click', () => { state.catatanFocus = null; renderFocusBanners(hostEl); if (!state.dualMode) renderMainChart(hostEl); });
+  }
+
+  function renderUniverseListOnly(hostEl) {
+    const listEl = hostEl.querySelector('#cwUnivList');
+    if (!listEl) return;
+    if (!state.universeItems.length) {
+      listEl.innerHTML = '<div style="font-size:0.78rem;color:var(--ac-ink-3);padding:4px 2px;">Tidak ada emiten BEI yang cocok.</div>';
+      state.univActiveIdx = 0;
+      return;
+    }
+    if (state.univActiveIdx >= state.universeItems.length) state.univActiveIdx = 0;
+    listEl.innerHTML = state.universeItems.map((it, idx) => {
+      const actCls = idx === state.univActiveIdx ? ' is-active' : '';
+      return `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm ac-cw-univ-item${actCls}" data-pick-ticker="${escapeHtml(it.ticker)}" data-univ-idx="${idx}">` +
+        `<span class="ac-cw-univ-main"><strong>${escapeHtml(it.ticker)}</strong><span class="ac-cw-univ-name">${escapeHtml(it.name || '')}</span></span>` +
+        `<span style="font-size:0.7rem;color:var(--ac-ink-3);flex-shrink:0;">${it.mtf1HAvailable ? '1H+1D' : it.dailyAvailable ? '1D' : 'EOD'}</span>` +
+      `</button>`;
+    }).join('');
+    listEl.querySelectorAll('[data-pick-ticker]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        state.ticker = normalizeChartTicker(b.getAttribute('data-pick-ticker'), state.ticker);
+        try { root.__AC_SET_APP_TICKER?.(state.ticker); } catch (_) {}
+        state.universeOpen = false;
+        renderUniversePopover(hostEl);
+        await redrawAll();
+      });
+    });
+  }
+
+  function renderUniversePopover(hostEl) {
+    const popHost = hostEl.querySelector('#cwUnivPopHost');
+    const btn = hostEl.querySelector('#cwTickerBtn');
+    if (btn) btn.setAttribute('aria-expanded', state.universeOpen ? 'true' : 'false');
+    if (!popHost) return;
+    popHost.hidden = !state.universeOpen;
+    if (!state.universeOpen) {
+      popHost.innerHTML = '';
+      return;
+    }
+    popHost.innerHTML =
+      `<div class="ac-cw-universe-pop" id="cwUniversePop" role="dialog" aria-label="Pilih Emiten BEI">` +
+        `<input type="search" class="ac-input" id="cwUnivSearchInp" value="${escapeHtml(state.universeQuery)}" placeholder="Cari 963 emiten BEI...">` +
+        `<div id="cwUnivList" style="margin-top:6px;"></div>` +
+      `</div>`;
+    renderUniverseListOnly(hostEl);
+    const inp = popHost.querySelector('#cwUnivSearchInp');
+    inp?.addEventListener('input', async (e) => {
+      state.universeQuery = e.target.value;
+      state.univActiveIdx = 0;
+      await loadUniverse(state.universeQuery);
+      if (state.universeOpen) renderUniverseListOnly(hostEl);
+    });
+    inp?.addEventListener('keydown', async (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      const items = popHost.querySelectorAll('[data-pick-ticker]');
+      if (e.key === 'ArrowDown' && items.length) {
+        e.preventDefault();
+        state.univActiveIdx = (state.univActiveIdx + 1) % items.length;
+        renderUniverseListOnly(hostEl);
+        popHost.querySelector('[data-univ-idx="' + state.univActiveIdx + '"]')?.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'ArrowUp' && items.length) {
+        e.preventDefault();
+        state.univActiveIdx = (state.univActiveIdx - 1 + items.length) % items.length;
+        renderUniverseListOnly(hostEl);
+        popHost.querySelector('[data-univ-idx="' + state.univActiveIdx + '"]')?.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const pick = state.universeItems[state.univActiveIdx] || state.universeItems[0];
+        if (pick) {
+          state.ticker = normalizeChartTicker(pick.ticker, state.ticker);
+          try { root.__AC_SET_APP_TICKER?.(state.ticker); } catch (_) {}
+          state.universeOpen = false;
+          renderUniversePopover(hostEl);
+          await redrawAll();
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        state.universeOpen = false;
+        renderUniversePopover(hostEl);
+        btn?.focus();
+      }
+    });
+    setTimeout(() => { try { inp?.focus(); } catch (_) {} }, 0);
+  }
+
+  function renderIndicatorManager(hostEl) {
+    const slot = hostEl.querySelector('#acCwIndModalHost');
+    hostEl.querySelector('#cwIndMgrBtn')?.setAttribute('aria-pressed', state.indManagerOpen ? 'true' : 'false');
+    if (!slot) return;
+    slot.hidden = !state.indManagerOpen;
+    if (!state.indManagerOpen) {
+      slot.innerHTML = '';
+      return;
+    }
+    const prevSearchActive = document.activeElement && document.activeElement.id === 'cwIndSearchInp';
+    const selStart = prevSearchActive ? document.activeElement.selectionStart : null;
+    slot.innerHTML = renderIndicatorManagerHtml();
+
+    slot.querySelector('#cwIndCloseBtn')?.addEventListener('click', () => {
+      state.indManagerOpen = false;
+      renderIndicatorManager(hostEl);
+      hostEl.querySelector('#cwIndMgrBtn')?.focus();
+    });
+    slot.querySelector('#cwIndProClassicBtn')?.addEventListener('click', () => {
+      state.mode = 'pro';
+      state.activeLayers = new Set(PRO_ORIGINAL_LAYERS);
+      state.paramOverrides = {};
+      state.hiddenLayers.clear();
+      savePreferences();
+      syncToolbarUi(hostEl);
+      renderIndicatorManager(hostEl);
+      if (!state.dualMode) renderMainChart(hostEl);
+    });
+    slot.querySelector('#cwIndResetBtn')?.addEventListener('click', () => {
+      const m = PRESET_MODES.find((x) => x.id === state.mode) || PRESET_MODES[2];
+      state.activeLayers = new Set(m.layers);
+      state.paramOverrides = {};
+      state.hiddenLayers.clear();
+      savePreferences();
+      renderIndicatorManager(hostEl);
+      if (!state.dualMode) renderMainChart(hostEl);
+    });
+    slot.querySelector('#cwIndSearchInp')?.addEventListener('input', (e) => {
+      state.indSearch = e.target.value;
+      renderIndicatorManager(hostEl);
+    });
+    slot.querySelectorAll('[data-ind-cat]').forEach((b) => b.addEventListener('click', () => {
+      state.indCategory = b.getAttribute('data-ind-cat');
+      renderIndicatorManager(hostEl);
+    }));
+    slot.querySelectorAll('[data-ind-fav]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-ind-fav');
+      if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
+      savePreferences();
+      renderIndicatorManager(hostEl);
+    }));
+    slot.querySelectorAll('[data-ind-eye]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-ind-eye');
+      if (state.hiddenLayers.has(id)) state.hiddenLayers.delete(id); else state.hiddenLayers.add(id);
+      renderIndicatorManager(hostEl);
+      if (!state.dualMode) renderMainChart(hostEl);
+    }));
+    slot.querySelectorAll('[data-ind-remove]').forEach((b) => b.addEventListener('click', () => {
+      state.activeLayers.delete(b.getAttribute('data-ind-remove'));
+      savePreferences();
+      renderIndicatorManager(hostEl);
+      if (!state.dualMode) renderMainChart(hostEl);
+    }));
+    slot.querySelectorAll('[data-ind-param]').forEach((inp) => inp.addEventListener('change', () => {
+      const [id, key] = inp.getAttribute('data-ind-param').split(':');
+      state.paramOverrides[id] = { ...(state.paramOverrides[id] || {}), [key]: Number(inp.value) };
+      savePreferences();
+      if (!state.dualMode) renderMainChart(hostEl);
+    }));
+    slot.querySelectorAll('[data-ind-color]').forEach((inp) => inp.addEventListener('change', () => {
+      const id = inp.getAttribute('data-ind-color');
+      state.paramOverrides[id] = { ...(state.paramOverrides[id] || {}), color: inp.value };
+      savePreferences();
+      if (!state.dualMode) renderMainChart(hostEl);
+    }));
+    slot.querySelectorAll('[data-cw-ind]').forEach((cb) => cb.addEventListener('change', () => {
+      const id = cb.getAttribute('data-cw-ind');
+      if (cb.checked) state.activeLayers.add(id); else state.activeLayers.delete(id);
+      savePreferences();
+      renderIndicatorManager(hostEl);
+      if (!state.dualMode) renderMainChart(hostEl);
+    }));
+    slot.querySelectorAll('[data-cw-pat]').forEach((cb) => cb.addEventListener('change', () => {
+      const id = cb.getAttribute('data-cw-pat');
+      if (cb.checked) state.activePatterns.add(id); else state.activePatterns.delete(id);
+      if (!state.dualMode) renderMainChart(hostEl);
+    }));
+    if (prevSearchActive) {
+      const inp = slot.querySelector('#cwIndSearchInp');
+      if (inp) {
+        inp.focus();
+        if (typeof selStart === 'number') { try { inp.setSelectionRange(selStart, selStart); } catch (_) {} }
+      }
+    }
+  }
+
+  function syncToolbarUi(hostEl) {
+    if (!hostEl) return;
+    const shell = hostEl.querySelector('.ac-cw-shell');
+    if (!shell) return;
+    const isIntradayTf = ['5m', '15m', '30m', '1H'].includes(state.tf);
+    const visCandles = getVisibleCandles();
+    const lastFull = state.fullCandles?.[state.fullCandles.length - 1] || null;
+    const lastFullLabel = lastFull ? formatWibLabel(lastFull.time, isIntradayTf) : '';
+    const replayCutBar = visCandles?.[visCandles.length - 1] || null;
+    const replayCutLabel = replayCutBar ? formatWibLabel(replayCutBar.time, isIntradayTf) : '';
+    const sourceHost = state.meta?.sourceProvider || state.meta?.source || 'Basis Data Lokal';
+    const dataNote = state.replay.active && replayCutLabel
+      ? `${isIntradayTf ? 'Intraday ' + state.tf : 'EOD ' + state.tf} · Replay s/d ${replayCutLabel} · Data ${lastFullLabel}`
+      : (isIntradayTf ? `Intraday ${state.tf}` : `EOD ${state.tf}`) + (lastFullLabel ? ` · ${lastFullLabel}` : '') + ` · ${sourceHost}`;
+
+    shell.classList.toggle('is-dual', Boolean(state.dualMode));
+    shell.setAttribute('data-ticker', state.ticker);
+    shell.setAttribute('data-tf', state.tf);
+    shell.setAttribute('data-mode', state.mode);
+    shell.setAttribute('data-req-gen', String(state.requestGen));
+
+    const h1 = shell.querySelector('.ac-cw-h1');
+    if (h1) h1.textContent = `Chart ${state.ticker}`;
+    const tickerBtn = shell.querySelector('#cwTickerBtn');
+    if (tickerBtn) {
+      tickerBtn.textContent = `${state.ticker} ▾`;
+      tickerBtn.setAttribute('aria-expanded', state.universeOpen ? 'true' : 'false');
+    }
+    const dualBtn = shell.querySelector('#cwDualBtn');
+    const mobDualBtn = shell.querySelector('#cwMobDualBtn');
+    if (dualBtn) {
+      dualBtn.textContent = state.dualMode ? '1 Kanvas' : 'Dual 1D+1H';
+      dualBtn.setAttribute('aria-pressed', String(state.dualMode));
+    }
+    if (mobDualBtn) {
+      mobDualBtn.textContent = state.dualMode ? '1 Kanvas' : 'Dual 1D+1H';
+    }
+    shell.querySelector('#cwReplayBtn')?.setAttribute('aria-pressed', String(state.replay.active));
+    shell.querySelector('#cwIndMgrBtn')?.setAttribute('aria-pressed', String(state.indManagerOpen));
+
+    const replayBar = shell.querySelector('#cwReplayBar');
+    if (replayBar) {
+      replayBar.hidden = !state.replay.active;
+      const rc = shell.querySelector('#cwReplayCounter');
+      if (rc) rc.innerHTML = `<strong>Bar Replay Historis:</strong> Bar ${state.replay.index}/${state.fullCandles.length}${replayCutLabel ? ` (${escapeHtml(replayCutLabel)})` : ''}`;
+    }
+
+    const badge = shell.querySelector('#cwSourceBadge');
+    if (badge) badge.textContent = `${dataNote} · ${state.meta?.availabilityStatus || 'LOADING'}`;
+
+    const inspToggleBtn = shell.querySelector('#cwToggleInspectorBtn');
+    if (inspToggleBtn) inspToggleBtn.textContent = state.inspectorCollapsed ? 'Buka Panel' : 'Tutup Panel';
+
+    const bodyEl = shell.querySelector('#acCwBody');
+    const inspEl = shell.querySelector('#acCwInspectorBody');
+    if (bodyEl) bodyEl.classList.toggle('is-inspector-collapsed', Boolean(state.inspectorCollapsed));
+    if (inspEl) inspEl.hidden = Boolean(state.inspectorCollapsed);
+
+    const mainBox = shell.querySelector('#acCwMainBox');
+    const dualWrap = shell.querySelector('#acCwDualWrap');
+    const paneBar = shell.querySelector('#acCwPaneBar');
+    const maLegend = shell.querySelector('#acCwMaLegend');
+    if (mainBox) mainBox.hidden = Boolean(state.dualMode);
+    if (dualWrap) dualWrap.hidden = !state.dualMode;
+    if (paneBar) paneBar.hidden = Boolean(state.dualMode);
+    if (maLegend) maLegend.hidden = Boolean(state.dualMode);
+
+    const d1Label = shell.querySelector('#acCwDual1DTitle');
+    const d2Label = shell.querySelector('#acCwDual1HTitle');
+    if (d1Label) d1Label.textContent = `${state.ticker} · 1D Konteks`;
+    if (d2Label) d2Label.textContent = `${state.ticker} · 1H Eksekusi`;
+
+    updateToolbarStates(hostEl);
+  }
+
+  function ensureShellMounted(hostEl) {
+    if (hostEl.querySelector('.ac-cw-shell')) return;
+    const isFs = state.viewMode === 'fullscreen';
+    const isFocus = state.viewMode === 'focus';
+    const toolDefs = root.ACDrawingEngine ? root.ACDrawingEngine.TOOLS : [];
+
+    hostEl.innerHTML =
+      `<div class="ac-cw-shell" data-testid="chart-workstation" data-ticker="${escapeHtml(state.ticker)}" data-tf="${escapeHtml(state.tf)}" data-mode="${escapeHtml(state.mode)}" data-view-mode="${escapeHtml(state.viewMode)}" data-fs-backend="${escapeHtml(state.fullscreenBackend)}" data-req-gen="${Number(state.requestGen) || 0}">` +
+        `<span id="acCwPatternFocusBadge" data-focused="${escapeHtml(state.focusedPatternUid || '')}" hidden></span>` +
+        `<div class="ac-cw-bar">` +
+          `<div class="ac-cw-bar-left">` +
+            `<h1 class="ac-cw-h1">Chart ${escapeHtml(state.ticker)}</h1>` +
+            `<div class="ac-cw-ticker-wrap">` +
+              `<button type="button" class="ac-cw-ticker-btn" id="cwTickerBtn" aria-expanded="false">${escapeHtml(state.ticker)} ▾</button>` +
+              `<div id="cwUnivPopHost" hidden></div>` +
+            `</div>` +
+            `<div class="ac-cw-seg" role="group" aria-label="Pilih Timeframe">` +
+              TIMEFRAMES.map((tf) => `<button type="button" class="ac-cw-btn" data-cw-tf="${tf}" aria-pressed="${state.tf === tf}">${tf}</button>`).join('') +
+            `</div>` +
+            `<div class="ac-cw-seg" role="group" aria-label="Pilih Mode">` +
+              PRESET_MODES.map((m) => `<button type="button" class="ac-cw-btn" data-cw-mode="${m.id}" title="Default TF: ${m.tfDefault}" aria-pressed="${state.mode === m.id}">${m.label}</button>`).join('') +
+            `</div>` +
+          `</div>` +
+          `<div class="ac-cw-bar-right ac-cw-bar-subhide">` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwZoomInBtn" aria-label="Perbesar Chart (Zoom In)" title="Zoom In">+</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwZoomOutBtn" aria-label="Perkecil Chart (Zoom Out)" title="Zoom Out">-</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwResetZoomBtn" title="Reset Rentang Zoom">Reset</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwLatestBtn" title="Lompat ke Candle Terbaru">Terbaru</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwAutoFitBtn" title="Auto-Fit Skala Harga">Fit Y</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwRefreshBtn" title="Segarkan Data Pasar (Lewati Cache)">Segarkan</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndMgrBtn" aria-pressed="false">Indikator &amp; Pola</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwDualBtn" aria-pressed="false">Dual 1D+1H</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwReplayBtn" aria-pressed="false">Replay</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwCsvBtn">CSV</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwFocusBtn" aria-pressed="${isFocus}" title="Mode Fokus (Ciutkan Sidebar & Panel)">Fokus</button>` +
+            `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwFullscreenBtn" aria-label="Layar Penuh Chart (Shift+F)" title="Layar Penuh Chart (Shift+F)" aria-pressed="${isFs}" ${isFs ? 'hidden' : ''}>⛶ Layar Penuh</button>` +
+            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwFsPlanDrawerBtn" aria-pressed="${state.fsPlanDrawerOpen}" ${isFs ? '' : 'hidden'}>Panel Plan</button>` +
+            `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwExitFullscreenBtn" aria-label="Keluar Layar Penuh (Esc)" ${isFs ? '' : 'hidden'}>Keluar (Esc)</button>` +
+          `</div>` +
+        `</div>` +
+
+        `<div class="ac-cw-replay-bar" id="cwReplayBar" hidden>` +
+          `<span id="cwReplayCounter"><strong>Bar Replay Historis:</strong></span>` +
+          `<div style="display:flex;gap:6px;"><button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwReplayStepBtn">Langkah +1 Bar</button><button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwReplayResetBtn">Reset Akhir</button></div>` +
+        `</div>` +
+
+        `<div class="ac-cw-body" id="acCwBody">` +
+          `<div id="acCwIndModalHost" hidden></div>` +
+          `<aside class="ac-cw-toolrail" aria-label="Alat Gambar Teknikal">` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwMagnetBtn" aria-label="OHLC Magnet Snap" title="OHLC Magnet Snap" aria-pressed="${state.magnetEnabled}">${TOOL_SVGS.magnet}</button>` +
+            toolDefs.map((t) =>
+              `<button type="button" class="ac-cw-toolbtn" data-cw-tool="${t.id}" aria-label="${t.label}" title="${t.label}" aria-pressed="${t.id === 'cursor'}">${TOOL_SVGS[t.id] || t.id.slice(0, 2)}</button>`
+            ).join('') +
+            `<button type="button" class="ac-cw-toolbtn" id="cwLockDrawBtn" aria-label="Kunci Gambar" title="Kunci Gambar" aria-pressed="${state.drawLocked}">${TOOL_SVGS.lock}</button>` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwHideDrawBtn" aria-label="Sembunyikan Gambar" title="Sembunyikan Gambar" aria-pressed="${state.drawHidden}">${TOOL_SVGS.eye}</button>` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwUndoBtn" aria-label="Batalkan Gambar (Undo)" title="Undo">${TOOL_SVGS.undo}</button>` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwRedoBtn" aria-label="Ulangi Gambar (Redo)" title="Redo">${TOOL_SVGS.redo}</button>` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwDeleteDrawBtn" aria-label="Hapus Gambar Terpilih (Del)" title="Hapus Gambar Terpilih (Del)" disabled>${TOOL_SVGS.del}</button>` +
+            `<button type="button" class="ac-cw-toolbtn" id="cwClearDrawBtn" aria-label="Hapus Semua Gambar" title="Hapus Semua">${TOOL_SVGS.clear}</button>` +
+          `</aside>` +
+
+          `<section class="ac-cw-stage" aria-label="Kanvas Grafik Utama">` +
+            `<div class="ac-cw-ohlcv-head">` +
+              `<div class="ac-cw-ohlcv-nums" id="acCwOhlcvNums">Memuat data ${escapeHtml(state.ticker)}...</div>` +
+              `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;">` +
+                `<span class="ac-pill ac-pill-info" id="cwSourceBadge">Memuat...</span>` +
+                `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwToggleInspectorBtn" style="flex-shrink:0;white-space:nowrap;">${state.inspectorCollapsed ? 'Buka Panel' : 'Tutup Panel'}</button>` +
+              `</div>` +
+            `</div>` +
+            `<div id="cwFocusBannersHost"></div>` +
+            `<div class="ac-cw-ma-legend" id="acCwMaLegend"></div>` +
+            `<div class="ac-cw-chart-box" id="acCwMainBox"></div>` +
+            `<div class="ac-cw-canvas-grid is-dual" id="acCwDualWrap" hidden>` +
+              `<div class="ac-cw-dual-pane"><div class="ac-cw-dual-head"><strong id="acCwDual1DTitle">${escapeHtml(state.ticker)} · 1D Konteks</strong><span class="ac-cw-dual-ohlcv" id="acCwDual1DOhlcv">-</span></div><div class="ac-cw-dual-canvas" id="acCwDual1D"></div></div>` +
+              `<div class="ac-cw-dual-pane"><div class="ac-cw-dual-head"><strong id="acCwDual1HTitle">${escapeHtml(state.ticker)} · 1H Eksekusi</strong><span class="ac-cw-dual-ohlcv" id="acCwDual1HOhlcv">-</span></div><div class="ac-cw-dual-canvas" id="acCwDual1H"></div></div>` +
+            `</div>` +
+            `<div class="ac-cw-pane-ctrl" id="acCwPaneBar"></div>` +
+          `</section>` +
+
+          `<div class="ac-cw-mob-tabs">` +
+            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobFullscreenBtn">${isFs ? 'Keluar' : 'Layar Penuh'}</button>` +
+            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobIndBtn">Indikator &amp; Pola</button>` +
+            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobDualBtn">Dual 1D+1H</button>` +
+            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobReplayBtn">Replay</button>` +
+          `</div>` +
+
+          `<aside class="ac-cw-inspector" id="acCwInspectorBody" aria-label="Panel Rencana Trading dan Pola"></aside>` +
+        `</div>` +
+      `</div>`;
+
+    // Bind persistent shell handlers ONCE
+    hostEl.querySelector('#cwTickerBtn')?.addEventListener('click', async () => {
+      state.universeOpen = !state.universeOpen;
+      state.univActiveIdx = 0;
+      if (state.universeOpen) await loadUniverse(state.universeQuery);
+      renderUniversePopover(hostEl);
+    });
+
+    hostEl.querySelectorAll('[data-cw-tf]').forEach((b) => b.addEventListener('click', () => switchTimeframe(b.getAttribute('data-cw-tf'))));
+    hostEl.querySelectorAll('[data-cw-mode]').forEach((b) => b.addEventListener('click', async () => {
+      const m = PRESET_MODES.find((x) => x.id === b.getAttribute('data-cw-mode'));
+      if (!m) return;
+      const sameTf = m.tfDefault === state.tf;
+      if (sameTf && mainChart) {
+        try { state.preservedRangeOnce = mainChart.timeScale().getVisibleLogicalRange(); } catch (_) {}
+      } else {
+        state.preservedRangeOnce = null;
+      }
+      state.mode = m.id;
+      state.tf = m.tfDefault;
+      state.activeLayers = new Set(m.layers);
+      state.activePatterns = new Set(m.patterns);
+      loadPreferences();
+      await redrawAll();
+    }));
+
+    const toggleIndMgr = () => {
+      state.indManagerOpen = !state.indManagerOpen;
+      renderIndicatorManager(hostEl);
+    };
+    hostEl.querySelector('#cwIndMgrBtn')?.addEventListener('click', toggleIndMgr);
+    hostEl.querySelector('#cwMobIndBtn')?.addEventListener('click', toggleIndMgr);
+
+    const toggleDual = () => {
+      state.dualMode = !state.dualMode;
+      destroyCharts();
+      syncToolbarUi(hostEl);
+      syncViewModeDom();
+      if (state.dualMode) renderDualCharts(hostEl);
+      else renderMainChart(hostEl);
+    };
+    hostEl.querySelector('#cwDualBtn')?.addEventListener('click', toggleDual);
+    hostEl.querySelector('#cwMobDualBtn')?.addEventListener('click', toggleDual);
+
+    hostEl.querySelector('#cwFocusBtn')?.addEventListener('click', () => {
+      if (state.viewMode === 'fullscreen') exitFullscreen({ skipFocus: true });
+      state.viewMode = state.viewMode === 'focus' ? 'normal' : 'focus';
+      syncViewModeDom();
+    });
+    hostEl.querySelector('#cwFullscreenBtn')?.addEventListener('click', () => enterFullscreen());
+    hostEl.querySelector('#cwMobFullscreenBtn')?.addEventListener('click', () => {
+      if (state.viewMode === 'fullscreen') exitFullscreen();
+      else enterFullscreen();
+    });
+    hostEl.querySelector('#cwExitFullscreenBtn')?.addEventListener('click', () => exitFullscreen());
+    hostEl.querySelector('#cwFsPlanDrawerBtn')?.addEventListener('click', () => {
+      state.fsPlanDrawerOpen = !state.fsPlanDrawerOpen;
+      syncViewModeDom();
+    });
+    hostEl.querySelector('#cwZoomInBtn')?.addEventListener('click', () => zoomChart(0.7));
+    hostEl.querySelector('#cwZoomOutBtn')?.addEventListener('click', () => zoomChart(1.4));
+    hostEl.querySelector('#cwLatestBtn')?.addEventListener('click', () => {
+      for (const ch of [mainChart, dualChartA, dualChartB].filter(Boolean)) ch.timeScale().scrollToRealTime();
+    });
+    hostEl.querySelector('#cwAutoFitBtn')?.addEventListener('click', () => {
+      for (const ch of [mainChart, dualChartA, dualChartB].filter(Boolean)) ch.priceScale('right').applyOptions({ autoScale: true });
+    });
+    hostEl.querySelector('#cwRefreshBtn')?.addEventListener('click', () => redrawAll({ forceRefresh: true }));
+    hostEl.querySelector('#cwResetZoomBtn')?.addEventListener('click', () => {
+      if (mainChart) {
+        const cLen = getVisibleCandles().length;
+        const winLen = computeInitialVisibleBars(hostEl.querySelector('#acCwMainBox')?.clientWidth || 780, state.tf, cLen);
+        mainChart.timeScale().setVisibleLogicalRange({ from: Math.max(0, cLen - winLen), to: cLen - 1 + 2 });
+      }
+      if (dualChartA && state.dualStats?.c1dLen) {
+        const wA = hostEl.querySelector('#acCwDual1D')?.clientWidth || 380;
+        const vA = computeInitialVisibleBars(wA, '1D', state.dualStats.c1dLen);
+        dualChartA.timeScale().setVisibleLogicalRange({ from: Math.max(0, state.dualStats.c1dLen - vA), to: state.dualStats.c1dLen + 1 });
+      }
+      if (dualChartB && state.dualStats?.c1hLen) {
+        const wB = hostEl.querySelector('#acCwDual1H')?.clientWidth || 380;
+        const vB = computeInitialVisibleBars(wB, '1H', state.dualStats.c1hLen);
+        dualChartB.timeScale().setVisibleLogicalRange({ from: Math.max(0, state.dualStats.c1hLen - vB), to: state.dualStats.c1hLen + 1 });
+      }
+    });
+
+    // Inspector Collapse WITHOUT rebuilding shell or recreating charts!
+    hostEl.querySelector('#cwToggleInspectorBtn')?.addEventListener('click', () => {
+      state.inspectorCollapsed = !state.inspectorCollapsed;
+      syncToolbarUi(hostEl);
+      requestAnimationFrame(() => resizeChartsToContainer());
+    });
+
+    hostEl.querySelector('#cwCsvBtn')?.addEventListener('click', () => {
+      const cList = getVisibleCandles();
+      if (!cList.length) return;
+      const csv = ['time,open,high,low,close,volume', ...cList.map((c) => `${c.time},${c.open},${c.high},${c.low},${c.close},${c.volume ?? ''}`)].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `autocuan_${state.ticker}_${state.tf}.csv`;
+      a.click();
+    });
+
+    const syncReplayStateAndChart = () => {
+      const vis = getVisibleCandles();
+      const isIntra = ['5m', '15m', '30m', '1H'].includes(state.tf);
+      const cutLabel = vis.length ? formatWibLabel(vis[vis.length - 1].time, isIntra) : '';
+      root.ACStockAiPanel?.setReplayLocked?.(state.replay.active, state.replay.active ? cutLabel : '');
+      syncToolbarUi(hostEl);
+      if (state.dualMode) renderDualCharts(hostEl);
+      else renderMainChart(hostEl);
+    };
+
+    const toggleReplay = () => {
+      state.replay.active = !state.replay.active;
+      state.replay.index = state.replay.active ? Math.max(40, state.fullCandles.length - 30) : state.fullCandles.length;
+      syncReplayStateAndChart();
+    };
+    hostEl.querySelector('#cwReplayBtn')?.addEventListener('click', toggleReplay);
+    hostEl.querySelector('#cwMobReplayBtn')?.addEventListener('click', toggleReplay);
+    hostEl.querySelector('#cwReplayStepBtn')?.addEventListener('click', () => {
+      state.replay.index = Math.min(state.fullCandles.length, state.replay.index + 1);
+      syncReplayStateAndChart();
+    });
+    hostEl.querySelector('#cwReplayResetBtn')?.addEventListener('click', () => {
+      state.replay.active = false;
+      state.replay.index = state.fullCandles.length;
+      syncReplayStateAndChart();
+    });
+
+    hostEl.querySelector('#cwMagnetBtn')?.addEventListener('click', () => { state.magnetEnabled = !state.magnetEnabled; drawingSession?.setMagnet(state.magnetEnabled); updateToolbarStates(hostEl); });
+    hostEl.querySelector('#cwLockDrawBtn')?.addEventListener('click', () => { state.drawLocked = !state.drawLocked; drawingSession?.setLocked(state.drawLocked); updateToolbarStates(hostEl); });
+    hostEl.querySelector('#cwHideDrawBtn')?.addEventListener('click', () => { state.drawHidden = !state.drawHidden; drawingSession?.setHidden(state.drawHidden); updateToolbarStates(hostEl); });
+    hostEl.querySelectorAll('[data-cw-tool]').forEach((b) => b.addEventListener('click', () => {
+      drawingSession?.setTool(b.getAttribute('data-cw-tool'));
+      updateToolbarStates(hostEl);
+    }));
+    hostEl.querySelector('#cwUndoBtn')?.addEventListener('click', () => { drawingSession?.undo(); updateToolbarStates(hostEl); });
+    hostEl.querySelector('#cwRedoBtn')?.addEventListener('click', () => { drawingSession?.redo(); updateToolbarStates(hostEl); });
+    hostEl.querySelector('#cwDeleteDrawBtn')?.addEventListener('click', () => { drawingSession?.deleteSelected?.(); updateToolbarStates(hostEl); });
+    hostEl.querySelector('#cwClearDrawBtn')?.addEventListener('click', () => { drawingSession?.clearAll(); updateToolbarStates(hostEl); });
+  }
+
+  async function redrawAll(opts = {}) {
     await ensureChartVendorLoaded();
     if (!containerRef) return;
     if (deferredBelowRaf) { clearTimeout(deferredBelowRaf); deferredBelowRaf = 0; }
+    ensureShellMounted(containerRef);
     const stageEl = containerRef.querySelector('.ac-cw-stage');
     if (stageEl) stageEl.classList.add('is-loading');
-    const ok = await fetchMarketPayload(state.ticker, state.tf, state.mode);
+    const ok = await fetchMarketPayload(state.ticker, state.tf, state.mode, opts);
     if (stageEl) stageEl.classList.remove('is-loading');
-    if (!ok || !containerRef) return;
+    if (!ok || !containerRef || !containerRef.isConnected) return;
     destroyCharts();
     const genSnapshot = state.requestGen;
-    paintShell(containerRef);
+    paintShell(containerRef, opts);
     if (belowHostRef && root.ACStockAiPanel) {
-      // Schedule below-chart Stock AI / Fact Sheet mount after primary route animation commits (FR-06)
       deferredBelowRaf = setTimeout(() => {
         deferredBelowRaf = 0;
         if (!containerRef || !belowHostRef || genSnapshot !== state.requestGen) return;
         root.ACStockAiPanel.mount(belowHostRef, state.ticker, state.tf, state.mode, { signalId: state.signalId, horizon: state.horizon });
-        root.ACStockAiPanel.setReplayLocked?.(Boolean(state.replay.active), '');
+        const vis = getVisibleCandles();
+        const isIntra = ['5m', '15m', '30m', '1H'].includes(state.tf);
+        const cutLabel = state.replay.active && vis.length ? formatWibLabel(vis[vis.length - 1].time, isIntra) : '';
+        root.ACStockAiPanel.setReplayLocked?.(Boolean(state.replay.active), cutLabel);
       }, 52);
     }
   }
@@ -1241,342 +2151,27 @@
   }
 
   async function loadUniverse(q) {
-    const r = await fetch(`/api/chart/universe?q=${encodeURIComponent(q || '')}&limit=20`);
-    if (r.ok) {
-      const d = await r.json();
-      state.universeItems = d.items || [];
+    if (univFetchController) { try { univFetchController.abort(); } catch (_) {} }
+    univFetchController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    try {
+      const r = await fetch(`/api/chart/universe?q=${encodeURIComponent(q || '')}&limit=20`, univFetchController ? { signal: univFetchController.signal } : undefined);
+      if (r.ok) {
+        const d = await r.json();
+        state.universeItems = d.items || [];
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
     }
   }
 
-  function paintShell(hostEl) {
-    const isFs = state.viewMode === 'fullscreen';
-    const isFocus = state.viewMode === 'focus';
-    const shellCls = ['ac-cw-shell', isFs ? 'is-fullscreen' : '', state.dualMode ? 'is-dual' : ''].filter(Boolean).join(' ');
-    const bodyCls = ['ac-cw-body', state.inspectorCollapsed ? 'is-inspector-collapsed' : '', isFocus ? 'is-focus-mode' : ''].filter(Boolean).join(' ');
-    const toolDefs = root.ACDrawingEngine ? root.ACDrawingEngine.TOOLS : [];
-    const isIntradayTf = ['5m', '15m', '30m', '1H'].includes(state.tf);
-    const lastCandle = state.fullCandles?.[state.fullCandles.length - 1] || null;
-    const lastTsLabel = lastCandle
-      ? (isIntradayTf && root.ACTimeframeUtils?.formatWibTimestamp
-          ? root.ACTimeframeUtils.formatWibTimestamp(lastCandle.time, true)
-          : String(lastCandle.time || '').slice(0, 10))
-      : '';
-    const sourceHost = state.meta?.sourceProvider || state.meta?.source || 'Basis Data Lokal';
-    const dataNote = (isIntradayTf ? `Intraday ${state.tf}` : `EOD ${state.tf}`) + (lastTsLabel ? ` · ${lastTsLabel}` : '') + ` · ${sourceHost}`;
-
-    hostEl.innerHTML =
-      `<div class="${shellCls}" data-testid="chart-workstation" data-ticker="${state.ticker}" data-tf="${state.tf}" data-mode="${state.mode}" data-view-mode="${state.viewMode}" data-fs-backend="${state.fullscreenBackend}" data-req-gen="${state.requestGen}">` +
-        `<span id="acCwPatternFocusBadge" data-focused="${state.focusedPatternUid || ''}" hidden></span>` +
-        `<div class="ac-cw-bar">` +
-          `<div class="ac-cw-bar-left">` +
-            `<h1 class="ac-cw-h1">Chart ${state.ticker}</h1>` +
-            `<div class="ac-cw-ticker-wrap">` +
-              `<button type="button" class="ac-cw-ticker-btn" id="cwTickerBtn" aria-expanded="${state.universeOpen}">${state.ticker} ▾</button>` +
-              (state.universeOpen ?
-                `<div class="ac-cw-universe-pop" id="cwUniversePop">` +
-                  `<input type="search" class="ac-input" id="cwUnivSearchInp" value="${state.universeQuery}" placeholder="Cari 963 emiten BEI...">` +
-                  `<div id="cwUnivList" style="margin-top:6px;">` +
-                    (state.universeItems.map((it) =>
-                      `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pick-ticker="${it.ticker}" style="width:100%;justify-content:space-between;margin-bottom:3px;">` +
-                        `<span><strong>${it.ticker}</strong> ${String(it.name || '').slice(0, 18)}</span>` +
-                        `<span style="font-size:0.7rem;color:var(--ac-ink-3);">${it.mtf1HAvailable ? '1H+1D' : it.dailyAvailable ? '1D' : 'EOD'}</span>` +
-                      `</button>`
-                    ).join('') || '<div style="font-size:0.78rem;color:var(--ac-ink-3);">Ketik kode emiten BEI...</div>') +
-                  `</div>` +
-                `</div>` : '') +
-            `</div>` +
-            `<div class="ac-cw-seg" role="group" aria-label="Pilih Timeframe">` +
-              TIMEFRAMES.map((tf) => `<button type="button" class="ac-cw-btn" data-cw-tf="${tf}" aria-pressed="${state.tf === tf}">${tf}</button>`).join('') +
-            `</div>` +
-            `<div class="ac-cw-seg" role="group" aria-label="Pilih Mode">` +
-              PRESET_MODES.map((m) => `<button type="button" class="ac-cw-btn" data-cw-mode="${m.id}" title="Default TF: ${m.tfDefault}" aria-pressed="${state.mode === m.id}">${m.label}</button>`).join('') +
-            `</div>` +
-          `</div>` +
-          `<div class="ac-cw-bar-right ac-cw-bar-subhide">` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwZoomInBtn" aria-label="Perbesar Chart (Zoom In)" title="Zoom In">+</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwZoomOutBtn" aria-label="Perkecil Chart (Zoom Out)" title="Zoom Out">-</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwResetZoomBtn" title="Reset Rentang Zoom">Reset</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwLatestBtn" title="Lompat ke Candle Terbaru">Terbaru</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwAutoFitBtn" title="Auto-Fit Skala Harga">Fit Y</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndMgrBtn" aria-pressed="${state.indManagerOpen}">Indikator &amp; Pola</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwDualBtn" aria-pressed="${state.dualMode}">${state.dualMode ? '1 Kanvas' : 'Dual 1D+1H'}</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwReplayBtn" aria-pressed="${state.replay.active}">Replay</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwCsvBtn">CSV</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwFocusBtn" aria-pressed="${isFocus}" title="Mode Fokus (Ciutkan Sidebar & Panel)">Fokus</button>` +
-            `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwFullscreenBtn" aria-label="Layar Penuh Chart (Shift+F)" title="Layar Penuh Chart (Shift+F)" aria-pressed="${isFs}" ${isFs ? 'hidden' : ''}>⛶ Layar Penuh</button>` +
-            `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwFsPlanDrawerBtn" aria-pressed="${state.fsPlanDrawerOpen}" ${isFs ? '' : 'hidden'}>Panel Plan</button>` +
-            `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwExitFullscreenBtn" aria-label="Keluar Layar Penuh (Esc)" ${isFs ? '' : 'hidden'}>Keluar (Esc)</button>` +
-          `</div>` +
-        `</div>` +
-
-        (state.replay.active ?
-          `<div class="ac-cw-ohlcv-head" id="cwReplayBar">` +
-            `<span><strong>Bar Replay Historis:</strong> Bar ${state.replay.index}/${state.fullCandles.length}</span>` +
-            `<div style="display:flex;gap:6px;"><button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwReplayStepBtn">Langkah +1 Bar</button><button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwReplayResetBtn">Reset Akhir</button></div>` +
-          `</div>` : '') +
-
-        `<div class="${bodyCls}" id="acCwBody">` +
-          renderIndicatorManagerHtml() +
-          `<aside class="ac-cw-toolrail" aria-label="Alat Gambar Teknikal">` +
-            `<button type="button" class="ac-cw-toolbtn" id="cwMagnetBtn" aria-label="OHLC Magnet Snap" title="OHLC Magnet Snap" aria-pressed="${state.magnetEnabled}">${TOOL_SVGS.magnet}</button>` +
-            toolDefs.map((t) => {
-              const curTool = drawingSession ? drawingSession.getState().activeTool : 'cursor';
-              return `<button type="button" class="ac-cw-toolbtn" data-cw-tool="${t.id}" aria-label="${t.label}" title="${t.label}" aria-pressed="${t.id === curTool}">${TOOL_SVGS[t.id] || t.id.slice(0, 2)}</button>`;
-            }).join('') +
-            `<button type="button" class="ac-cw-toolbtn" id="cwLockDrawBtn" aria-label="Kunci Gambar" title="Kunci Gambar" aria-pressed="${state.drawLocked}">${TOOL_SVGS.lock}</button>` +
-            `<button type="button" class="ac-cw-toolbtn" id="cwHideDrawBtn" aria-label="Sembunyikan Gambar" title="Sembunyikan Gambar" aria-pressed="${state.drawHidden}">${TOOL_SVGS.eye}</button>` +
-            `<button type="button" class="ac-cw-toolbtn" id="cwUndoBtn" aria-label="Batalkan Gambar (Undo)" title="Undo">${TOOL_SVGS.undo}</button>` +
-            `<button type="button" class="ac-cw-toolbtn" id="cwRedoBtn" aria-label="Ulangi Gambar (Redo)" title="Redo">${TOOL_SVGS.redo}</button>` +
-            `<button type="button" class="ac-cw-toolbtn" id="cwClearDrawBtn" aria-label="Hapus Semua Gambar" title="Hapus Semua">${TOOL_SVGS.clear}</button>` +
-          `</aside>` +
-
-          `<section class="ac-cw-stage" aria-label="Kanvas Grafik Utama">` +
-            `<div class="ac-cw-ohlcv-head">` +
-              `<div class="ac-cw-ohlcv-nums" id="acCwOhlcvNums">Memuat data ${state.ticker}...</div>` +
-              `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;">` +
-                `<span class="ac-pill ac-pill-info" id="cwSourceBadge">${dataNote} · ${state.meta?.availabilityStatus || 'LOADING'}</span>` +
-                `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwToggleInspectorBtn" style="flex-shrink:0;white-space:nowrap;">${state.inspectorCollapsed ? 'Buka Panel' : 'Tutup Panel'}</button>` +
-              `</div>` +
-            `</div>` +
-            (state.patternFocus && state.patternFocus.ticker === state.ticker
-              ? `<div class="ac-disclosure-bar" data-testid="cw-pattern-focus-banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;">` +
-                  `<span><strong>Fokus Pola Radar:</strong> ${state.patternFocus.patternName} (${state.patternFocus.patternId}) · Tanggal Snapshot ${state.patternFocus.dataDate || '-'} ${state.patternFocus.dateMatched === false ? '· Tanggal di luar rentang candle terarsip, difokuskan ke bar terdekat' : '· Garis Konfirmasi & Invalidasi aktif'}</span>` +
-                  `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwClearPatternFocusBtn">Tutup Fokus Pola</button>` +
-                `</div>`
-              : '') +
-            (state.tradeFocus && state.tradeFocus.ticker === state.ticker
-              ? `<div class="ac-disclosure-bar" data-testid="cw-trade-focus-banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;">` +
-                  `<span><strong>Fokus Riwayat Trade:</strong> Masuk ${state.tradeFocus.entryDate || '-'} @ Rp ${state.tradeFocus.entryPrice} | Keluar ${state.tradeFocus.exitDate || '-'} @ Rp ${state.tradeFocus.exitPrice} (${state.tradeFocus.exitReason || '-'})</span>` +
-                  `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwClearTradeFocusBtn">Tutup Fokus Trade</button>` +
-                `</div>`
-              : '') +
-            (state.catatanFocus && state.catatanFocus.ticker === state.ticker
-              ? `<div class="ac-ca-chart-banner" id="catatanAdminChartBanner" data-testid="catatan-admin-chart-banner">` +
-                  `<span><strong>Catatan Admin (${state.catatanFocus.strategy || 'DayTrade'} · ${state.catatanFocus.status}):</strong> Pantau Rp ${nfInt.format(state.catatanFocus.zone_lo || 0)} - Rp ${nfInt.format(state.catatanFocus.zone_hi || 0)} · TP1 Rp ${nfInt.format(state.catatanFocus.tp1 || 0)} · Batas Risiko Rp ${nfInt.format(state.catatanFocus.risk_limit || 0)}</span>` +
-                  `<div style="display:flex;gap:6px;flex-wrap:wrap;">` +
-                    `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="caBannerToggleLinesBtn">${state.showCatatanLines ? 'Sembunyikan Garis' : 'Tampilkan Garis'}</button>` +
-                    `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwClearCatatanFocusBtn">Tutup Catatan</button>` +
-                  `</div>` +
-                `</div>`
-              : '') +
-            `<div class="ac-cw-ma-legend" id="acCwMaLegend"></div>` +
-            (state.dualMode
-              ? `<div class="ac-cw-canvas-grid is-dual" id="acCwDualWrap">` +
-                  `<div class="ac-cw-dual-pane"><div style="font-size:0.78rem;font-weight:700;margin-bottom:4px;">${state.ticker} · 1D Konteks</div><div class="ac-cw-dual-canvas" id="acCwDual1D"></div></div>` +
-                  `<div class="ac-cw-dual-pane"><div style="font-size:0.78rem;font-weight:700;margin-bottom:4px;">${state.ticker} · 1H Eksekusi</div><div class="ac-cw-dual-canvas" id="acCwDual1H"></div></div>` +
-                `</div>`
-              : `<div class="ac-cw-chart-box" id="acCwMainBox"></div>`) +
-            `<div class="ac-cw-pane-ctrl" id="acCwPaneBar"></div>` +
-          `</section>` +
-
-          `<div class="ac-cw-mob-tabs">` +
-            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobFullscreenBtn">${isFs ? 'Keluar' : 'Layar Penuh'}</button>` +
-            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobIndBtn">Indikator &amp; Pola</button>` +
-            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobDualBtn">${state.dualMode ? '1 Kanvas' : 'Dual 1D+1H'}</button>` +
-            `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobReplayBtn">Replay</button>` +
-          `</div>` +
-
-          (!state.inspectorCollapsed ? `<aside class="ac-cw-inspector" id="acCwInspectorBody" aria-label="Panel Rencana Trading dan Pola"></aside>` : '') +
-        `</div>` +
-      `</div>`;
-
-    // Ticker universe handlers
-    hostEl.querySelector('#cwTickerBtn')?.addEventListener('click', async () => {
-      state.universeOpen = !state.universeOpen;
-      if (state.universeOpen) await loadUniverse(state.universeQuery);
-      paintShell(hostEl);
-    });
-    hostEl.querySelector('#cwUnivSearchInp')?.addEventListener('input', async (e) => {
-      state.universeQuery = e.target.value;
-      await loadUniverse(state.universeQuery);
-      const listEl = hostEl.querySelector('#cwUnivList');
-      if (listEl) {
-        listEl.innerHTML = state.universeItems.map((it) =>
-          `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pick-ticker="${it.ticker}" style="width:100%;justify-content:space-between;margin-bottom:3px;">` +
-            `<span><strong>${it.ticker}</strong> ${String(it.name || '').slice(0, 18)}</span>` +
-            `<span style="font-size:0.7rem;color:var(--ac-ink-3);">${it.mtf1HAvailable ? '1H+1D' : it.dailyAvailable ? '1D' : 'EOD'}</span>` +
-          `</button>`
-        ).join('');
-        listEl.querySelectorAll('[data-pick-ticker]').forEach((b) => b.addEventListener('click', async () => {
-          state.ticker = b.getAttribute('data-pick-ticker');
-          state.universeOpen = false;
-          await redrawAll();
-        }));
-      }
-    });
-    hostEl.querySelectorAll('[data-pick-ticker]').forEach((b) => b.addEventListener('click', async () => {
-      state.ticker = b.getAttribute('data-pick-ticker');
-      state.universeOpen = false;
-      await redrawAll();
-    }));
-
-    hostEl.querySelectorAll('[data-cw-tf]').forEach((b) => b.addEventListener('click', () => switchTimeframe(b.getAttribute('data-cw-tf'))));
-    hostEl.querySelectorAll('[data-cw-mode]').forEach((b) => b.addEventListener('click', async () => {
-      const m = PRESET_MODES.find((x) => x.id === b.getAttribute('data-cw-mode'));
-      if (!m) return;
-      state.mode = m.id;
-      state.tf = m.tfDefault; // Explicit UX rule: selecting a Mode applies its tfDefault!
-      state.activeLayers = new Set(m.layers);
-      state.activePatterns = new Set(m.patterns);
-      loadPreferences();
-      await redrawAll();
-    }));
-
-    const toggleIndMgr = () => { state.indManagerOpen = !state.indManagerOpen; paintShell(hostEl); };
-    hostEl.querySelector('#cwIndMgrBtn')?.addEventListener('click', toggleIndMgr);
-    hostEl.querySelector('#cwMobIndBtn')?.addEventListener('click', toggleIndMgr);
-    hostEl.querySelector('#cwIndCloseBtn')?.addEventListener('click', () => { state.indManagerOpen = false; paintShell(hostEl); });
-    hostEl.querySelector('#cwIndResetBtn')?.addEventListener('click', async () => {
-      const m = PRESET_MODES.find((x) => x.id === state.mode) || PRESET_MODES[2];
-      state.activeLayers = new Set(m.layers);
-      state.paramOverrides = {};
-      state.hiddenLayers.clear();
-      savePreferences();
-      paintShell(hostEl);
-    });
-    hostEl.querySelector('#cwIndSearchInp')?.addEventListener('input', (e) => {
-      state.indSearch = e.target.value;
-      paintShell(hostEl);
-      hostEl.querySelector('#cwIndSearchInp')?.focus();
-    });
-    hostEl.querySelectorAll('[data-ind-cat]').forEach((b) => b.addEventListener('click', () => { state.indCategory = b.getAttribute('data-ind-cat'); paintShell(hostEl); }));
-    hostEl.querySelectorAll('[data-ind-fav]').forEach((b) => b.addEventListener('click', () => {
-      const id = b.getAttribute('data-ind-fav');
-      if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
-      savePreferences();
-      paintShell(hostEl);
-    }));
-    hostEl.querySelectorAll('[data-ind-eye]').forEach((b) => b.addEventListener('click', () => {
-      const id = b.getAttribute('data-ind-eye');
-      if (state.hiddenLayers.has(id)) state.hiddenLayers.delete(id); else state.hiddenLayers.add(id);
-      paintShell(hostEl);
-    }));
-    hostEl.querySelectorAll('[data-ind-remove]').forEach((b) => b.addEventListener('click', () => {
-      state.activeLayers.delete(b.getAttribute('data-ind-remove'));
-      savePreferences();
-      paintShell(hostEl);
-    }));
-    hostEl.querySelectorAll('[data-ind-param]').forEach((inp) => inp.addEventListener('change', () => {
-      const [id, key] = inp.getAttribute('data-ind-param').split(':');
-      state.paramOverrides[id] = { ...(state.paramOverrides[id] || {}), [key]: Number(inp.value) };
-      savePreferences();
-      renderMainChart(hostEl);
-    }));
-    hostEl.querySelectorAll('[data-ind-color]').forEach((inp) => inp.addEventListener('change', () => {
-      const id = inp.getAttribute('data-ind-color');
-      state.paramOverrides[id] = { ...(state.paramOverrides[id] || {}), color: inp.value };
-      savePreferences();
-      renderMainChart(hostEl);
-    }));
-    hostEl.querySelectorAll('[data-cw-ind]').forEach((cb) => cb.addEventListener('change', () => {
-      const id = cb.getAttribute('data-cw-ind');
-      if (cb.checked) state.activeLayers.add(id); else state.activeLayers.delete(id);
-      savePreferences();
-      paintShell(hostEl);
-    }));
-    hostEl.querySelectorAll('[data-cw-pat]').forEach((cb) => cb.addEventListener('change', () => {
-      const id = cb.getAttribute('data-cw-pat');
-      if (cb.checked) state.activePatterns.add(id); else state.activePatterns.delete(id);
-      renderMainChart(hostEl);
-    }));
-
-    const toggleDual = () => { state.dualMode = !state.dualMode; destroyCharts(); paintShell(hostEl); };
-    hostEl.querySelector('#cwDualBtn')?.addEventListener('click', toggleDual);
-    hostEl.querySelector('#cwMobDualBtn')?.addEventListener('click', toggleDual);
-    hostEl.querySelector('#cwFocusBtn')?.addEventListener('click', () => {
-      if (state.viewMode === 'fullscreen') exitFullscreen({ skipFocus: true });
-      state.viewMode = state.viewMode === 'focus' ? 'normal' : 'focus';
-      syncViewModeDom();
-    });
-    hostEl.querySelector('#cwFullscreenBtn')?.addEventListener('click', () => enterFullscreen());
-    hostEl.querySelector('#cwMobFullscreenBtn')?.addEventListener('click', () => {
-      if (state.viewMode === 'fullscreen') exitFullscreen();
-      else enterFullscreen();
-    });
-    hostEl.querySelector('#cwExitFullscreenBtn')?.addEventListener('click', () => exitFullscreen());
-    hostEl.querySelector('#cwFsPlanDrawerBtn')?.addEventListener('click', () => {
-      state.fsPlanDrawerOpen = !state.fsPlanDrawerOpen;
-      syncViewModeDom();
-    });
-    hostEl.querySelector('#cwZoomInBtn')?.addEventListener('click', () => zoomChart(0.7));
-    hostEl.querySelector('#cwZoomOutBtn')?.addEventListener('click', () => zoomChart(1.4));
-    hostEl.querySelector('#cwLatestBtn')?.addEventListener('click', () => {
-      for (const ch of [mainChart, dualChartA, dualChartB].filter(Boolean)) ch.timeScale().scrollToRealTime();
-    });
-    hostEl.querySelector('#cwAutoFitBtn')?.addEventListener('click', () => {
-      for (const ch of [mainChart, dualChartA, dualChartB].filter(Boolean)) ch.priceScale('right').applyOptions({ autoScale: true });
-    });
-    hostEl.querySelector('#cwResetZoomBtn')?.addEventListener('click', () => {
-      if (mainChart) {
-        const cLen = getVisibleCandles().length;
-        const winFrom = Math.max(0, cLen - defaultBarWindowForTf(state.tf));
-        mainChart.timeScale().setVisibleLogicalRange({ from: winFrom, to: cLen - 1 + 2 });
-      }
-      if (dualChartA) dualChartA.timeScale().fitContent();
-      if (dualChartB) dualChartB.timeScale().fitContent();
-    });
-    hostEl.querySelector('#cwToggleInspectorBtn')?.addEventListener('click', () => { state.inspectorCollapsed = !state.inspectorCollapsed; paintShell(hostEl); });
-    hostEl.querySelector('#cwCsvBtn')?.addEventListener('click', () => {
-      const cList = getVisibleCandles();
-      if (!cList.length) return;
-      const csv = ['time,open,high,low,close,volume', ...cList.map((c) => `${c.time},${c.open},${c.high},${c.low},${c.close},${c.volume ?? ''}`)].join('\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = `autocuan_${state.ticker}_${state.tf}.csv`;
-      a.click();
-    });
-
-    const toggleReplay = () => {
-      state.replay.active = !state.replay.active;
-      state.replay.index = state.replay.active ? Math.max(40, state.fullCandles.length - 30) : state.fullCandles.length;
-      const cutDate = getVisibleCandles().length ? String(getVisibleCandles()[getVisibleCandles().length - 1].time).slice(0, 10) : '';
-      root.ACStockAiPanel?.setReplayLocked?.(state.replay.active, cutDate);
-      paintShell(hostEl);
-    };
-    hostEl.querySelector('#cwReplayBtn')?.addEventListener('click', toggleReplay);
-    hostEl.querySelector('#cwMobReplayBtn')?.addEventListener('click', toggleReplay);
-    hostEl.querySelector('#cwReplayStepBtn')?.addEventListener('click', () => {
-      state.replay.index = Math.min(state.fullCandles.length, state.replay.index + 1);
-      const cutDate = getVisibleCandles().length ? String(getVisibleCandles()[getVisibleCandles().length - 1].time).slice(0, 10) : '';
-      root.ACStockAiPanel?.setReplayLocked?.(true, cutDate);
-      paintShell(hostEl);
-    });
-    hostEl.querySelector('#cwReplayResetBtn')?.addEventListener('click', () => {
-      state.replay.active = false;
-      state.replay.index = state.fullCandles.length;
-      root.ACStockAiPanel?.setReplayLocked?.(false, '');
-      paintShell(hostEl);
-    });
-    hostEl.querySelector('#cwClearPatternFocusBtn')?.addEventListener('click', () => {
-      state.patternFocus = null;
-      paintShell(hostEl);
-    });
-    hostEl.querySelector('#cwClearTradeFocusBtn')?.addEventListener('click', () => {
-      state.tradeFocus = null;
-      paintShell(hostEl);
-    });
-    hostEl.querySelector('#caBannerToggleLinesBtn')?.addEventListener('click', () => {
-      state.showCatatanLines = !state.showCatatanLines;
-      paintShell(hostEl);
-    });
-    hostEl.querySelector('#cwClearCatatanFocusBtn')?.addEventListener('click', () => {
-      state.catatanFocus = null;
-      paintShell(hostEl);
-    });
-
-    hostEl.querySelector('#cwMagnetBtn')?.addEventListener('click', () => { state.magnetEnabled = !state.magnetEnabled; drawingSession?.setMagnet(state.magnetEnabled); updateToolbarStates(hostEl); });
-    hostEl.querySelector('#cwLockDrawBtn')?.addEventListener('click', () => { state.drawLocked = !state.drawLocked; drawingSession?.setLocked(state.drawLocked); updateToolbarStates(hostEl); });
-    hostEl.querySelector('#cwHideDrawBtn')?.addEventListener('click', () => { state.drawHidden = !state.drawHidden; drawingSession?.setHidden(state.drawHidden); updateToolbarStates(hostEl); });
-    hostEl.querySelectorAll('[data-cw-tool]').forEach((b) => b.addEventListener('click', () => {
-      drawingSession?.setTool(b.getAttribute('data-cw-tool'));
-      updateToolbarStates(hostEl);
-    }));
-    hostEl.querySelector('#cwUndoBtn')?.addEventListener('click', () => { drawingSession?.undo(); updateToolbarStates(hostEl); });
-    hostEl.querySelector('#cwRedoBtn')?.addEventListener('click', () => { drawingSession?.redo(); updateToolbarStates(hostEl); });
-    hostEl.querySelector('#cwClearDrawBtn')?.addEventListener('click', () => { drawingSession?.clearAll(); updateToolbarStates(hostEl); });
-
+  function paintShell(hostEl, opts = {}) {
+    ensureShellMounted(hostEl);
+    syncToolbarUi(hostEl);
+    renderUniversePopover(hostEl);
+    renderIndicatorManager(hostEl);
+    renderFocusBanners(hostEl);
     syncViewModeDom();
-    if (state.dualMode) renderDualCharts(hostEl);
+    if (state.dualMode) renderDualCharts(hostEl, opts);
     else renderMainChart(hostEl);
   }
 
@@ -1587,10 +2182,26 @@
       containerRef = container.querySelector('#cwWorkstationHost');
       belowHostRef = container.querySelector('#cwBelowAnalysisHost');
       hostNavigate = navigateFn;
-      if (appState?.user?.id) state.userId = appState.user.id;
+      const nextUid = appState?.user?.userId || appState?.user?.id;
+      if (nextUid) state.userId = nextUid;
       if (appState?.role) state.userRole = appState.role;
-      if (appState?.ticker) state.ticker = appState.ticker;
+      const nextIdent = cacheIdentity();
+      if (lastCacheIdentity && lastCacheIdentity !== nextIdent) {
+        clearAllCaches();
+      }
+      lastCacheIdentity = nextIdent;
+      if (appState?.ticker) state.ticker = normalizeChartTicker(appState.ticker, state.ticker);
       loadPreferences();
+      if (!appState?.initialTf) {
+        let userDefaultTf = appState?.defaultTimeframe || null;
+        if (!userDefaultTf) {
+          try { userDefaultTf = localStorage.getItem('ac_default_tf'); } catch (_) {}
+        }
+        if (userDefaultTf && root.ACTimeframeUtils) {
+          const normUserTf = root.ACTimeframeUtils.normalizeTimeframe(userDefaultTf);
+          if (normUserTf) state.tf = normUserTf;
+        }
+      }
       if (appState?.initialTf && root.ACTimeframeUtils) {
         const normTf = root.ACTimeframeUtils.normalizeTimeframe(appState.initialTf);
         if (normTf) state.tf = normTf;
@@ -1636,9 +2247,21 @@
         keyHandler = (e) => {
           const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
           if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
-          if (e.key === 'Escape' && state.viewMode === 'fullscreen') {
-            e.preventDefault();
-            exitFullscreen();
+          if (e.key === 'Escape') {
+            if (state.universeOpen) {
+              state.universeOpen = false;
+              renderUniversePopover(containerRef);
+              return;
+            }
+            if (state.indManagerOpen) {
+              state.indManagerOpen = false;
+              renderIndicatorManager(containerRef);
+              return;
+            }
+            if (state.viewMode === 'fullscreen') {
+              e.preventDefault();
+              exitFullscreen();
+            }
           } else if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'F' || e.key === 'f')) {
             e.preventDefault();
             if (state.viewMode === 'fullscreen') exitFullscreen();
@@ -1646,6 +2269,18 @@
           }
         };
         document.addEventListener('keydown', keyHandler);
+      }
+
+      if (!outsideClickHandler) {
+        outsideClickHandler = (e) => {
+          if (state.universeOpen && containerRef && e.target && typeof e.target.closest === 'function') {
+            if (!e.target.closest('.ac-cw-ticker-wrap')) {
+              state.universeOpen = false;
+              renderUniversePopover(containerRef);
+            }
+          }
+        };
+        document.addEventListener('pointerdown', outsideClickHandler);
       }
 
       if (!themeObserver && typeof MutationObserver !== 'undefined') {
@@ -1673,21 +2308,61 @@
       }
       state.focusMode = false;
       state.fsPlanDrawerOpen = false;
+      state.universeOpen = false;
+      state.indManagerOpen = false;
       document.body.classList.remove('ac-cw-fullscreen', 'ac-cw-fullscreen-fallback', 'ac-cw-focus-mode');
       if (fullscreenHandler) { document.removeEventListener('fullscreenchange', fullscreenHandler); fullscreenHandler = null; }
       if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; }
+      if (outsideClickHandler) { document.removeEventListener('pointerdown', outsideClickHandler); outsideClickHandler = null; }
       if (fetchController) { try { fetchController.abort(); } catch (_) {} fetchController = null; }
+      if (dualFetchController) { try { dualFetchController.abort(); } catch (_) {} dualFetchController = null; }
+      if (univFetchController) { try { univFetchController.abort(); } catch (_) {} univFetchController = null; }
       if (themeObserver) { try { themeObserver.disconnect(); } catch (_) {} themeObserver = null; }
       root.ACStockAiPanel?.unmount();
       destroyCharts();
+      indPatCache.clear();
+      if (containerRef) { try { containerRef.innerHTML = ''; } catch (_) {} }
+      if (belowHostRef) { try { belowHostRef.innerHTML = ''; } catch (_) {} }
+      if (rootContainerRef) { try { rootContainerRef.innerHTML = ''; } catch (_) {} }
       rootContainerRef = containerRef = belowHostRef = null;
     },
     selectTickerAndTf: async function (ticker, tf, opts = {}) {
-      state.ticker = ticker;
+      state.ticker = normalizeChartTicker(ticker, '') || state.ticker;
+      try { root.__AC_SET_APP_TICKER?.(state.ticker); } catch (_) {}
       state.tf = root.ACTimeframeUtils?.normalizeTimeframe(tf) || tf;
       state.signalId = opts.signalId || null;
       state.horizon = opts.horizon || null;
-      await redrawAll();
+      await redrawAll(opts);
+    },
+    clearCache: function () {
+      clearAllCaches();
+    },
+    fetchCandles: function (ticker, tf, opts) {
+      return fetchCandlesCached(ticker, tf, undefined, opts);
+    },
+    getCacheStats: function () {
+      return {
+        ...cacheStats,
+        size: candlesCache.size,
+        maxSize: MAX_CANDLES_CACHE,
+        indPatSize: indPatCache.size,
+        inFlight: inFlightCandleFetches.size,
+        identity: cacheIdentity(),
+        keys: Array.from(candlesCache.keys())
+      };
+    },
+    applyProOriginalPreset: function () {
+      state.mode = 'pro';
+      state.activeLayers = new Set(PRO_ORIGINAL_LAYERS);
+      state.paramOverrides = {};
+      state.hiddenLayers.clear();
+      savePreferences();
+      if (containerRef) {
+        syncToolbarUi(containerRef);
+        renderIndicatorManager(containerRef);
+        if (!state.dualMode) renderMainChart(containerRef);
+      }
+      return Array.from(state.activeLayers);
     },
     enterFullscreen,
     exitFullscreen,

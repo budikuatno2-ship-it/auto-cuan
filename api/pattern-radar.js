@@ -123,6 +123,33 @@ function canonicalLevelOrder(levels) {
 }
 module.exports.canonicalLevelOrder = canonicalLevelOrder;
 
+function computeCalibratedHarmonicScore(r, idealAb, idealAd, confirmed, close, confirmation, invalidation, tp1) {
+  const errAb = Math.min(0.4, Math.abs((Number(r.ab_xa) || idealAb) - idealAb));
+  const errAd = Math.min(0.4, Math.abs((Number(r.ad_xa) || idealAd) - idealAd));
+  const ratioFit = Math.max(0, 1 - ((errAb + errAd) / 0.45));
+  const risk = Math.max(1e-6, Math.abs(confirmation - invalidation));
+  const rr = Math.min(4, Math.max(0.4, Math.abs(tp1 - confirmation) / risk));
+  const confBonus = confirmed ? 9.5 : 0;
+  const raw = 60 + (ratioFit * 18) + (Math.min(rr, 3) * 2.5) + confBonus;
+  return Number(Math.max(52, Math.min(96.5, raw)).toFixed(1));
+}
+
+function computeCalibratedSmcScore(close, level, invalidation, tp1, candles, baseAnchor) {
+  const risk = Math.max(1e-6, Math.abs(level - invalidation));
+  const rr = Math.min(4, Math.max(0.4, Math.abs(tp1 - level) / risk));
+  const distPct = Math.min(0.15, Math.abs(close - level) / Math.max(1, close));
+  const proximityScore = Math.max(0, (1 - (distPct / 0.12)) * 8);
+  let volBoost = 0;
+  if (Array.isArray(candles) && candles.length >= 20) {
+    const vols = candles.slice(-20).map((c) => Number(c.volume) || 0).filter((v) => v > 0);
+    const lastV = Number(candles[candles.length - 1]?.volume) || 0;
+    const avgV = vols.length ? (vols.reduce((s, v) => s + v, 0) / vols.length) : 0;
+    if (avgV > 0 && lastV > 0) volBoost = Math.min(6, Math.max(-3, ((lastV / avgV) - 1) * 4));
+  }
+  const raw = baseAnchor + proximityScore + (Math.min(rr, 3) * 2.4) + volBoost;
+  return Number(Math.max(55, Math.min(95.0, raw)).toFixed(1));
+}
+
 function scanAllPatterns() {
   const universe = canonical.loadCanonicalDailyHistory();
   const meta = universe.meta;
@@ -163,23 +190,32 @@ function scanAllPatterns() {
         candles: rawCandles
       };
 
-      // 1. Harmonic patterns
+      // 1. Harmonic patterns (calibrated continuously from Fibonacci deviation, confirmation state & R:R)
       if (xb && xb.ratios) {
         const r = xb.ratios;
         let patternName = null;
-        let confidence = 85.0;
-        if (Math.abs(r.ab_xa - 0.618) < 0.18 && Math.abs(r.ad_xa - 0.786) < 0.18) {
-          patternName = 'Bullish Gartley'; confidence = 94.2;
-        } else if (Math.abs(r.ab_xa - 0.5) < 0.22 && Math.abs(r.ad_xa - 0.886) < 0.18) {
-          patternName = 'Bullish Bat'; confidence = 91.5;
-        } else if (r.ad_xa > 1.15 && r.ad_xa < 1.45) {
-          patternName = 'Bullish Butterfly'; confidence = 89.8;
-        } else if (r.ad_xa >= 1.45 && r.ad_xa <= 1.85) {
-          patternName = 'Bullish Crab'; confidence = 88.4;
-        } else if (Math.abs(r.ab_xa - 0.618) < 0.3) {
-          patternName = 'Harmonic Pattern XABCD'; confidence = 86.5;
+        let idealAb = 0.618;
+        let idealAd = 0.786;
+        if (Math.abs(r.ab_xa - 0.618) < 0.14 && Math.abs(r.ad_xa - 0.786) < 0.14) {
+          patternName = 'Bullish Gartley'; idealAb = 0.618; idealAd = 0.786;
+        } else if (Math.abs(r.ab_xa - 0.5) < 0.16 && Math.abs(r.ad_xa - 0.886) < 0.14) {
+          patternName = 'Bullish Bat'; idealAb = 0.5; idealAd = 0.886;
+        } else if (r.ad_xa >= 1.18 && r.ad_xa <= 1.42) {
+          patternName = 'Bullish Butterfly'; idealAb = 0.786; idealAd = 1.272;
+        } else if (r.ad_xa >= 1.48 && r.ad_xa <= 1.78) {
+          patternName = 'Bullish Crab'; idealAb = 0.618; idealAd = 1.618;
+        } else if (Math.abs(r.ab_xa - 0.618) < 0.25) {
+          patternName = 'Harmonic Pattern XABCD'; idealAb = 0.618; idealAd = Number(r.ad_xa) || 0.786;
         }
         if (patternName) {
+          const levels = canonicalLevelOrder({ direction: 'bullish', close, atr,
+            invalidation: close - 1.2 * atr, confirmation: close + 0.382 * atr,
+            tp1: close + 1.618 * atr, tp2: close + 2.618 * atr,
+            przLow: close - 0.5 * atr, przHigh: close + 0.2 * atr });
+          const confidence = computeCalibratedHarmonicScore(
+            r, idealAb, idealAd, xbConfirmation === 'CONFIRMED', close,
+            levels.confirmation, levels.invalidation, levels.tp1
+          );
           results.push(Object.assign({}, common, {
             pattern: patternName,
             patternType: 'harmonic',
@@ -187,10 +223,7 @@ function scanAllPatterns() {
             direction: 'bullish',
             confidence,
             breakout: onTick(close + 0.382 * atr),
-            ...canonicalLevelOrder({ direction: 'bullish', close, atr,
-              invalidation: close - 1.2 * atr, confirmation: close + 0.382 * atr,
-              tp1: close + 1.618 * atr, tp2: close + 2.618 * atr,
-              przLow: close - 0.5 * atr, przHigh: close + 0.2 * atr }),
+            ...levels,
             sl: onTick(close - 1.2 * atr),
             status: xbConfirmation === 'CONFIRMED' ? 'Terkonfirmasi' : 'Provisional (menunggu konfirmasi pivot)',
             statusTone: xbConfirmation === 'CONFIRMED' ? 'positive' : 'neutral',
@@ -209,17 +242,19 @@ function scanAllPatterns() {
         if (smc.choch && smc.choch.length > 0) {
           const ch = smc.choch[0];
           const level = onTick(ch.level || close);
+          const levels = canonicalLevelOrder({ direction: 'bullish', close, atr,
+            invalidation: close - 1.5 * atr, confirmation: level,
+            tp1: close + 2.0 * atr, tp2: close + 3.5 * atr,
+            przLow: close - 0.8 * atr, przHigh: close });
+          const confidence = computeCalibratedSmcScore(close, levels.confirmation, levels.invalidation, levels.tp1, rawCandles, 66);
           results.push(Object.assign({}, common, {
             pattern: 'CHoCH Reversal',
             patternType: 'smc',
             bias: 'bullish',
             direction: 'bullish',
-            confidence: 90.0,
+            confidence,
             breakout: level,
-            ...canonicalLevelOrder({ direction: 'bullish', close, atr,
-              invalidation: close - 1.5 * atr, confirmation: level,
-              tp1: close + 2.0 * atr, tp2: close + 3.5 * atr,
-              przLow: close - 0.8 * atr, przHigh: close }),
+            ...levels,
             sl: onTick(close - 1.5 * atr),
             status: 'Konfirmasi Reversal',
             statusTone: 'positive',
@@ -230,17 +265,19 @@ function scanAllPatterns() {
         if (smc.demandOB) {
           const obTop = onTick(smc.demandOB.top || close);
           const obBottom = onTick(smc.demandOB.bottom || close);
+          const levels = canonicalLevelOrder({ direction: 'bullish', close, atr,
+            invalidation: (smc.demandOB.bottom || close) - 0.5 * atr, confirmation: obTop,
+            tp1: close + 1.8 * atr, tp2: close + 3.0 * atr,
+            przLow: obBottom, przHigh: obTop });
+          const confidence = computeCalibratedSmcScore(close, levels.confirmation, levels.invalidation, levels.tp1, rawCandles, 69);
           results.push(Object.assign({}, common, {
             pattern: 'Order Block Retest',
             patternType: 'smc',
             bias: 'bullish',
             direction: 'bullish',
-            confidence: 88.5,
+            confidence,
             breakout: obTop,
-            ...canonicalLevelOrder({ direction: 'bullish', close, atr,
-              invalidation: (smc.demandOB.bottom || close) - 0.5 * atr, confirmation: obTop,
-              tp1: close + 1.8 * atr, tp2: close + 3.0 * atr,
-              przLow: obBottom, przHigh: obTop }),
+            ...levels,
             sl: onTick((smc.demandOB.bottom || close) - 0.5 * atr),
             status: 'Demand OB Valid',
             statusTone: 'positive',

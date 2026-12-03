@@ -52,7 +52,8 @@
     const view = state.supportView || 'chat-admin';
     let tickets = [];
     try {
-      const r = await fetch('/api/workspace/support/tickets');
+      const sig = typeof window !== 'undefined' ? window.__AC_ROUTE_SIGNAL : undefined;
+      const r = await fetch('/api/workspace/support/tickets', sig ? { signal: sig } : undefined);
       if (r.ok) {
         const d = await r.json();
         tickets = Array.isArray(d.tickets) ? d.tickets : [];

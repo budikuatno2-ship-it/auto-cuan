@@ -54,12 +54,18 @@
 
   function replayClass(el, className, durationMs) {
     if (!el || isPaused()) return;
+    if (!el.__acAnimTimers) el.__acAnimTimers = {};
+    if (el.__acAnimTimers[className]) {
+      clearTimeout(el.__acAnimTimers[className]);
+      el.__acAnimTimers[className] = null;
+    }
     el.classList.remove(className);
     void el.offsetWidth;
     el.classList.add(className);
-    setTimeout(() => {
+    el.__acAnimTimers[className] = setTimeout(() => {
       el.classList.remove(className);
-    }, durationMs || 260);
+      if (el.__acAnimTimers) el.__acAnimTimers[className] = null;
+    }, durationMs || 200);
   }
 
   let skeletonObserver = null;
@@ -104,11 +110,11 @@
     if (!containerEl) return;
     routeTransitions += 1;
     if (isPaused()) return;
-    replayClass(containerEl, 'ac-route-enter', 320);
+    replayClass(containerEl, 'ac-route-enter', 210);
     const items = containerEl.querySelectorAll('.ac-kpi-card, .ac-panel, .ac-ledger-strip, .an-card, .ac-rule-card');
     let idx = 0;
     items.forEach((node) => {
-      if (idx >= 10) return;
+      if (idx >= 8) return;
       if (node.closest('.ac-cw-chart-box')) return;
       node.style.setProperty('--ac-stagger-i', String(idx));
       node.classList.add('ac-stagger-item');
@@ -123,7 +129,7 @@
   function animateSubpanel(el) {
     if (!el || isPaused()) return;
     if (el.closest('.ac-cw-chart-box')) return;
-    replayClass(el, 'ac-subpanel-enter', 260);
+    replayClass(el, 'ac-subpanel-enter', 180);
   }
 
   function observeWorkspaceInteractions(rootEl) {

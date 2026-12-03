@@ -30,8 +30,20 @@
 
   let secChart = null;
   let bandarChart = null;
+  let bandarThemeObs = null;
   const secState = { q: '', selectedSector: null, view: 'idx' };
   const banState = { period: '1H', flowMode: 'all', valMode: 'net' };
+
+  function fmtYAxisCompactIdr(v) {
+    if (v == null || !Number.isFinite(Number(v))) return '0';
+    const n = Number(v);
+    if (Math.abs(n) < 1) return '0';
+    const abs = Math.abs(n);
+    if (abs >= 1e12) return (n / 1e12).toFixed(1).replace(/\.0$/, '').replace('.', ',') + ' T';
+    if (abs >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, '').replace('.', ',') + ' M';
+    if (abs >= 1e6) return Math.round(n / 1e6) + ' jt';
+    return String(Math.round(n));
+  }
 
   async function renderSektorHot(container, appState, navigate, setTicker) {
     if (secChart) { try { secChart.dispose(); } catch (_) {} secChart = null; }
@@ -140,8 +152,9 @@
   }
 
   async function renderBandarmologi(container, appState, navigate, setTicker) {
+    if (bandarThemeObs) { try { bandarThemeObs.disconnect(); } catch (_) {} bandarThemeObs = null; }
     if (bandarChart) { try { bandarChart.dispose(); } catch (_) {} bandarChart = null; }
-    container.innerHTML = '<section class="ac-panel"><p>Memuat transaksi broker bandarmologi...</p></section>';
+    container.innerHTML = '<section class="ac-panel" role="status"><p>Memuat transaksi broker bandarmologi...</p></section>';
     const activeTk = String(appState.ticker || 'BBCA').trim().toUpperCase();
     const r = await fetch(`/api/workspace/bandarmologi?ticker=${encodeURIComponent(activeTk)}&period=${encodeURIComponent(banState.period)}`);
     if (!r.ok) {
@@ -154,14 +167,19 @@
     const sellers = Array.isArray(w.top_sellers) ? w.top_sellers.slice(0, 10) : [];
     const hist = Array.isArray(d.history) ? d.history : [];
     const tickerOpts = Array.from(new Set([d.ticker, ...(d.availableTickers || ['BBCA'])].filter(Boolean)));
+    const flowLabel = banState.flowMode === 'foreign' ? 'Asing' : (banState.flowMode === 'domestic' ? 'Domestik' : 'Semua');
+    const sellerEmptyReason = banState.flowMode === 'foreign' && ['EMPTY_CONFIRMED', 'NO_FOREIGN_FLOW_PROVEN', 'MISSING'].includes(d.foreignState)
+      ? 'Tidak terdapat aktivitas broker asing pada jendela ini (data bukan error tampilan).'
+      : (banState.flowMode === 'domestic' && !d.domesticProvenance?.available
+        ? 'Rincian broker domestik belum terrekonsiliasi karena data pembanding asing tidak tersedia.'
+        : 'Tidak ada broker penjual neto dominan tercatat pada jendela/aliran ini.');
 
     container.innerHTML =
       `<div data-testid="module-bandarmologi" data-ticker="${esc(d.ticker)}">` +
         `<header class="ac-editorial-head">` +
           `<div><h1>Bandarmologi &amp; Broker Summary (${esc(d.ticker)})</h1><p class="ac-editorial-sub">${esc(d.provenanceNote)} <strong>${esc(d.windowUnitNote || '')}</strong></p></div>` +
           `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">` +
-            `<form id="banSearchForm" style="display:flex;gap:4px;"><input class="ac-input ac-input-sm" id="banTickerInp" aria-label="Cari kode saham" placeholder="Kode..." value="${esc(d.ticker)}" style="width:90px;"><button type="submit" class="ac-btn ac-btn-ghost ac-btn-sm">Cari</button></form>` +
-            `<select class="ac-select" id="banTickerSel" aria-label="Pilih saham bandarmologi" style="width:120px;">${tickerOpts.map((tk) => `<option value="${esc(tk)}" ${tk === d.ticker ? 'selected' : ''}>${esc(tk)}</option>`).join('')}</select>` +
+            `<form id="banSearchForm" style="display:flex;gap:4px;"><input list="banTickerList" class="ac-input ac-input-sm" id="banTickerInp" aria-label="Cari atau pilih kode saham" placeholder="Kode saham..." value="${esc(d.ticker)}" style="width:140px;"><datalist id="banTickerList">${tickerOpts.map((tk) => `<option value="${esc(tk)}"></option>`).join('')}</datalist><button type="submit" class="ac-btn ac-btn-ghost ac-btn-sm">Muat</button></form>` +
             `<div class="ac-seg-group">${['1H', '3H', '5H', '10H', '20H'].map((p) => `<button type="button" class="ac-seg-btn" data-ban-per="${p}" aria-pressed="${banState.period === p}">${p}</button>`).join('')}</div>` +
             `<div class="ac-seg-group">${[['all', 'Semua'], ['foreign', 'Asing'], ['domestic', 'Domestik']].map(([k, l]) => `<button type="button" class="ac-seg-btn" data-ban-flow="${k}" aria-pressed="${banState.flowMode === k}">${l}</button>`).join('')}</div>` +
             `<div class="ac-seg-group">${[['net', 'Netto'], ['gross', 'Bruto']].map(([k, l]) => `<button type="button" class="ac-seg-btn" data-ban-val="${k}" aria-pressed="${banState.valMode === k}">${l}</button>`).join('')}</div>` +
@@ -171,24 +189,29 @@
         (!d.available
           ? `<section class="ac-panel"><h2>Data Broker Rinci Belum Tersedia untuk ${esc(d.ticker)}</h2><p style="color:var(--ac-ink-2);">${esc(d.provenanceNote)}</p><div style="display:flex;gap:8px;flex-wrap:wrap;">${['BBCA', 'BBRI', 'BMRI', 'ADRO', 'TLKM', 'ASII'].filter((t) => (d.availableTickers || []).includes(t)).map((tk) => `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-ban-switch="${esc(tk)}">Muat ${esc(tk)}</button>`).join('')}</div></section>`
           : `<section class="ac-ledger-strip">` +
-              `<div class="ac-ledger-cell"><div class="ac-ledger-k">Periode &amp; Tanggal</div><div class="ac-ledger-v">${esc(d.resolvedPeriod || d.period)}</div><div class="ac-ledger-note">${esc(d.date || '-')} · ${d.totalAvailableTickers || 0} emiten${d.periodAvailable === false ? ' (periode diminta tidak tersedia)' : ''}</div></div>` +
-              `<div class="ac-ledger-cell"><div class="ac-ledger-k">Tekanan / Status Asing</div><div class="ac-ledger-v" style="font-size:1.05rem;">${esc((d.tekananBroker && d.tekananBroker.label) || d.foreignStatus || 'TERDATA')}</div><div class="ac-ledger-note" data-testid="bandar-foreign-state">foreignState: <strong>${esc(d.foreignState || 'MISSING')}</strong>${d.domesticProvenance ? ' · Domestik: ' + esc(d.domesticProvenance.available ? d.domesticProvenance.formula : d.domesticProvenance.reason) : ''}</div></div>` +
-              `<div class="ac-ledger-cell"><div class="ac-ledger-k">Total Beli vs Jual (${esc(banState.flowMode)})</div><div class="ac-ledger-v" style="font-size:1.05rem;">${fmtIdrM(w.total_buy_val)}</div><div class="ac-ledger-note">Netto: ${fmtIdrM(w.net_val)}</div></div>` +
+              `<div class="ac-ledger-cell"><div class="ac-ledger-k">Periode &amp; Tanggal</div><div class="ac-ledger-v">${esc(d.resolvedPeriod || d.period)}</div><div class="ac-ledger-note">${esc(d.date || '-')} · ${d.totalAvailableTickers || 0} emiten${d.periodAvailable === false ? ' (periode diminta belum tersedia)' : ''}</div></div>` +
+              `<div class="ac-ledger-cell"><div class="ac-ledger-k">Tekanan &amp; Status Asing</div><div class="ac-ledger-v" style="font-size:1.05rem;">${esc((d.tekananBroker && d.tekananBroker.label) || d.foreignStatus || 'TERDATA')}</div><div class="ac-ledger-note" data-testid="bandar-foreign-state" data-foreign-state="${esc(d.foreignState || 'MISSING')}">${esc(d.foreignStateLabel || d.foreignState || 'Data Asing Tidak Tersedia')}${d.domesticProvenance ? ' · ' + esc(d.domesticProvenance.humanLabel || '') : ''}</div></div>` +
+              `<div class="ac-ledger-cell"><div class="ac-ledger-k">Total Beli / Jual (${esc(flowLabel)})</div><div class="ac-ledger-v" style="font-size:0.98rem;">Beli ${fmtIdrM(w.total_buy_val)} · Jual ${fmtIdrM(w.total_sell_val)}</div><div class="ac-ledger-note">Netto: <strong>${fmtIdrM(w.net_val)}</strong></div></div>` +
               `<div class="ac-ledger-cell"><div class="ac-ledger-k">Average Price Broker</div><div class="ac-ledger-v">${w.avg_buy_price != null ? 'Rp ' + nfInt.format(Math.round(w.avg_buy_price)) : '-'}</div><div class="ac-ledger-note">Jual avg: ${w.avg_sell_price != null ? 'Rp ' + nfInt.format(Math.round(w.avg_sell_price)) : '-'}</div></div>` +
             `</section>` +
+            `<details style="margin:0 0 10px;font-size:0.76rem;color:var(--ac-ink-3);"><summary style="cursor:pointer;">Rincian Teknis Provenance &amp; Cakupan Broker</summary><div style="padding:6px 10px;border:1px solid var(--ac-border-hairline);border-radius:var(--r-sm);margin-top:4px;background:var(--ac-surface-sunken);">Status Asing: <code>${esc(d.foreignState)}</code> · Domestik: <code>${esc(d.domesticProvenance?.reason || '-')}</code> · Baris Beli/Jual Aktif: ALL (${d.coverageStats?.allBuyers ?? buyers.length}/${d.coverageStats?.allSellers ?? sellers.length}), Asing (${d.coverageStats?.foreignBuyers ?? 0}/${d.coverageStats?.foreignSellers ?? 0}), Domestik (${d.coverageStats?.domesticBuyers ?? 0}/${d.coverageStats?.domesticSellers ?? 0}).</div></details>` +
             (banState.flowMode === 'foreign' && ['EMPTY_CONFIRMED', 'NO_FOREIGN_FLOW_PROVEN', 'MISSING', 'ERROR'].includes(d.foreignState)
-              ? `<div class="ac-disclosure-bar" data-testid="bandar-foreign-empty-notice"><strong>Status Arus Asing (${esc(d.foreignState)}):</strong> ${esc(d.foreignState === 'EMPTY_CONFIRMED' ? 'Tidak ada broker asing aktif pada periode ini (dikonfirmasi bukan nilai nol tersamarkan).' : (d.foreignState === 'NO_FOREIGN_FLOW_PROVEN' ? 'Data transaksi tersedia namun tidak membuktikan arus asing neto.' : 'Bukti arus asing belum tersedia / terganggu.'))}</div>`
+              ? `<div class="ac-disclosure-bar" data-testid="bandar-foreign-empty-notice"><strong>Status Arus Asing (${esc(d.foreignStateLabel || d.foreignState)}):</strong> ${esc(d.foreignState === 'EMPTY_CONFIRMED' ? 'Tidak ada broker asing aktif pada periode ini (dikonfirmasi bukan nilai nol tersamarkan).' : (d.foreignState === 'NO_FOREIGN_FLOW_PROVEN' ? 'Data transaksi tersedia namun tidak membuktikan arus asing neto.' : 'Bukti arus asing belum tersedia / terganggu.'))}</div>`
               : (banState.flowMode === 'domestic' && d.domesticProvenance
-                ? `<div class="ac-disclosure-bar" data-testid="bandar-domestic-provenance"><strong>Provenance Domestik:</strong> ${esc(d.domesticProvenance.available ? ('Terrekonsiliasi ' + d.domesticProvenance.formula + ' (periode ' + (d.domesticProvenance.period || d.resolvedPeriod) + ') tanpa penjumlahan ganda.') : ('Domestik belum terrekonsiliasi (' + d.domesticProvenance.reason + ').'))}</div>`
+                ? `<div class="ac-disclosure-bar" data-testid="bandar-domestic-provenance"><strong>Provenance Domestik:</strong> ${esc(d.domesticProvenance.humanLabel || '')}</div>`
                 : '')) +
             `<div class="ac-split-55-45">` +
               `<section class="ac-panel"><div class="ac-panel-head"><h2>Top Buyer vs Top Seller (${esc(banState.valMode === 'net' ? 'Net Value' : 'Gross Buy/Sell')})</h2><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="banGoChartBtn">Buka Chart ${esc(d.ticker)}</button></div>` +
-                `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">` +
+                `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;">` +
                   `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Daftar broker pembeli terbesar"><table class="ac-data-grid is-compact"><thead><tr><th>Broker Beli</th><th class="ac-num">${banState.valMode === 'net' ? 'Netto' : 'Beli Bruto'}</th><th class="ac-num">Avg</th></tr></thead><tbody>` +
-                  buyers.map((b) => `<tr><td><strong>${esc(b.broker_code)}</strong><div style="font-size:0.7rem;color:var(--ac-ink-3);">${esc(String(b.broker_name || '').slice(0, 18))}</div></td><td class="ac-num ac-pos">${fmtIdrM(banState.valMode === 'net' ? b.net_val : b.buy_val)}</td><td class="ac-num">${b.avg_buy_price != null ? nfInt.format(Math.round(b.avg_buy_price)) : '-'}</td></tr>`).join('') +
+                  (buyers.length
+                    ? buyers.map((b) => `<tr><td><strong>${esc(b.broker_code)}</strong><div style="font-size:0.7rem;color:var(--ac-ink-3);">${esc(String(b.broker_name || '').slice(0, 18))}</div></td><td class="ac-num ac-pos">${fmtIdrM(banState.valMode === 'net' ? b.net_val : b.buy_val)}</td><td class="ac-num">${b.avg_buy_price != null ? nfInt.format(Math.round(b.avg_buy_price)) : '-'}</td></tr>`).join('')
+                    : `<tr><td colspan="3" style="text-align:center;color:var(--ac-ink-3);padding:14px;">Tidak ada broker pembeli neto tercatat pada pilihan aliran/jendela ini.</td></tr>`) +
                   `</tbody></table></div>` +
                   `<div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Daftar broker penjual terbesar"><table class="ac-data-grid is-compact"><thead><tr><th>Broker Jual</th><th class="ac-num">${banState.valMode === 'net' ? 'Netto' : 'Jual Bruto'}</th><th class="ac-num">Avg</th></tr></thead><tbody>` +
-                  sellers.map((s) => `<tr><td><strong>${esc(s.broker_code)}</strong><div style="font-size:0.7rem;color:var(--ac-ink-3);">${esc(String(s.broker_name || '').slice(0, 18))}</div></td><td class="ac-num ac-neg">${fmtIdrM(banState.valMode === 'net' ? s.net_val : s.sell_val)}</td><td class="ac-num">${s.avg_sell_price != null ? nfInt.format(Math.round(s.avg_sell_price)) : '-'}</td></tr>`).join('') +
+                  (sellers.length
+                    ? sellers.map((s) => `<tr><td><strong>${esc(s.broker_code)}</strong><div style="font-size:0.7rem;color:var(--ac-ink-3);">${esc(String(s.broker_name || '').slice(0, 18))}</div></td><td class="ac-num ac-neg">${fmtIdrM(banState.valMode === 'net' ? s.net_val : s.sell_val)}</td><td class="ac-num">${s.avg_sell_price != null ? nfInt.format(Math.round(s.avg_sell_price)) : '-'}</td></tr>`).join('')
+                    : `<tr><td colspan="3" style="text-align:center;color:var(--ac-ink-3);padding:14px;">${esc(sellerEmptyReason)}</td></tr>`) +
                   `</tbody></table></div>` +
                 `</div>` +
               `</section>` +
@@ -209,10 +232,15 @@
 
     container.querySelector('#banSearchForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
-      const val = container.querySelector('#banTickerInp')?.value?.trim().toUpperCase();
+      const val = container.querySelector('#banTickerInp')?.value?.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (val) { setTicker(val); renderBandarmologi(container, appState, navigate, setTicker); }
     });
-    container.querySelector('#banTickerSel')?.addEventListener('change', (e) => { setTicker(e.target.value); renderBandarmologi(container, appState, navigate, setTicker); });
+    container.querySelector('#banTickerInp')?.addEventListener('change', (e) => {
+      const val = String(e.target.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (val && val !== d.ticker && tickerOpts.includes(val)) {
+        setTicker(val); renderBandarmologi(container, appState, navigate, setTicker);
+      }
+    });
     container.querySelectorAll('[data-ban-switch]').forEach((b) => b.addEventListener('click', () => { setTicker(b.getAttribute('data-ban-switch')); renderBandarmologi(container, appState, navigate, setTicker); }));
     container.querySelectorAll('[data-ban-per]').forEach((b) => b.addEventListener('click', () => { banState.period = b.getAttribute('data-ban-per'); renderBandarmologi(container, appState, navigate, setTicker); }));
     container.querySelectorAll('[data-ban-flow]').forEach((b) => b.addEventListener('click', () => { banState.flowMode = b.getAttribute('data-ban-flow'); renderBandarmologi(container, appState, navigate, setTicker); }));
@@ -223,22 +251,23 @@
       try {
         await root.ACVendorLoader.loadECharts();
         const ch = container.querySelector('#banFlowChart');
-        if (ch && root.echarts && Array.isArray(d.foreignByWindow)) {
+        if (ch && document.contains(ch) && root.echarts && Array.isArray(d.foreignByWindow)) {
           bandarChart = root.echarts.init(ch);
           const paintBandar = () => {
             if (!bandarChart || bandarChart.isDisposed?.()) return;
             const ink = chartInk();
             bandarChart.setOption({
               tooltip: { trigger: 'axis', valueFormatter: (v) => fmtIdrM(v) },
-              grid: { left: 62, right: 12, top: 18, bottom: 26 },
+              grid: { left: 68, right: 12, top: 18, bottom: 26 },
               xAxis: { type: 'category', data: d.foreignByWindow.map((x) => x.window), axisLabel: { color: ink.muted } },
-              yAxis: { type: 'value', axisLabel: { color: ink.muted, formatter: (v) => Math.round(v / 1e9) + 'M' }, splitLine: { lineStyle: { color: ink.grid } } },
+              yAxis: { type: 'value', axisLabel: { color: ink.muted, formatter: (v) => fmtYAxisCompactIdr(v) }, splitLine: { lineStyle: { color: ink.grid } } },
               series: [{ type: 'bar', data: d.foreignByWindow.map((x) => ({ value: x.foreignNetVal || 0, itemStyle: { color: (x.foreignNetVal || 0) >= 0 ? ink.pos : ink.neg } })), barWidth: 26 }]
             });
           };
           paintBandar();
           if (typeof MutationObserver !== 'undefined') {
-            new MutationObserver(paintBandar).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+            bandarThemeObs = new MutationObserver(paintBandar);
+            bandarThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
           }
         }
       } catch (_) {}

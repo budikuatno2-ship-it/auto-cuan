@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Auto Cuan: Bantuan Akses Publik dan Verifikasi Akun</title>
-  <link rel="stylesheet" href="/fonts/ac-fonts.css?v=20261202v7r2">
-  <link rel="stylesheet" href="/css/tokens.css?v=20261202v7r2">
-  <link rel="stylesheet" href="/css/motion.css?v=20261202v7r2">
-  <link rel="stylesheet" href="/css/auth.css?v=20261202v7r2">
-  <script src="/theme-boot.js?v=20261202v7r2"></script>
+  <link rel="stylesheet" href="/fonts/ac-fonts.css?v=20261203r1">
+  <link rel="stylesheet" href="/css/tokens.css?v=20261203r1">
+  <link rel="stylesheet" href="/css/motion.css?v=20261203r1">
+  <link rel="stylesheet" href="/css/auth.css?v=20261203r1">
+  <script src="/theme-boot.js?v=20261203r1"></script>
 </head>
 <body class="au-page">
   <a class="ac-skip-link" href="#pubHelpMain">Lewati ke bantuan akun</a>
@@ -110,7 +110,7 @@
     </div>
   </main>
 
-  <script src="/js/icons.js?v=20261202v7r2"></script>
+  <script src="/js/icons.js?v=20261203r1"></script>
   <script>
     (function () {
       const htmlEl = document.documentElement;
@@ -138,7 +138,7 @@
         box.hidden = false;
         const replies = Array.isArray(inq.replies) ? inq.replies : [];
         box.innerHTML =
-          '<div><strong>' + escHtml(inq.refId) + ' · ' + escHtml(inq.topic) + '</strong> — Status: <strong>' + escHtml(inq.status) + '</strong></div>' +
+          '<div><strong>' + escHtml(inq.refId) + ' · ' + escHtml(inq.topic) + '</strong> · Status: <strong>' + escHtml(inq.status) + '</strong></div>' +
           '<div style="margin-top:6px;padding:8px;border:1px solid var(--ac-border-strong);border-radius:var(--r-sm);"><strong>Anda:</strong> ' + escHtml(inq.message) + '</div>' +
           replies.map((rp) => '<div style="margin-top:6px;padding:8px;border:1px solid var(--ac-border-strong);border-radius:var(--r-sm);"><strong>' + escHtml(rp.author || 'Admin') + ':</strong> ' + escHtml(rp.body) + '</div>').join('');
         if (fForm) fForm.hidden = false;
