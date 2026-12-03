@@ -53,6 +53,15 @@ function json(res, code, body) {
   return res.end(JSON.stringify(body));
 }
 
+const storeQueues = new Map();
+function withStoreLock(storeRoot, fn) {
+  const key = String(storeRoot || 'default');
+  const prev = storeQueues.get(key) || Promise.resolve();
+  const next = prev.then(() => fn(), () => fn());
+  storeQueues.set(key, next.catch(() => {}));
+  return next;
+}
+
 module.exports = async function handler(req, res) {
   try { res.setHeader('Cache-Control', 'private, no-store'); } catch (_) {}
 
@@ -95,10 +104,10 @@ module.exports = async function handler(req, res) {
         return json(res, 200, { success: true, preview });
       }
       if (action === 'rollback') {
-        const result = kseiStore.rollbackBeiFreeFloatOverride(body.backupFilename, { uploadedBy }, storeRoot);
+        const result = await withStoreLock(storeRoot, () => kseiStore.rollbackBeiFreeFloatOverride(body.backupFilename, { uploadedBy }, storeRoot));
         return json(res, 200, { success: true, message: `Rollback Override BEI berhasil (${result.restored_count} emiten).`, meta: result });
       }
-      const meta = kseiStore.saveBeiFreeFloatOverride(rawPayload, { filename, asOf, source, uploadedBy }, storeRoot);
+      const meta = await withStoreLock(storeRoot, () => kseiStore.saveBeiFreeFloatOverride(rawPayload, { filename, asOf, source, uploadedBy }, storeRoot));
       const snapshotRefreshTriggered = triggerPostUploadRefresh();
       return json(res, 200, {
         success: true,
@@ -113,7 +122,7 @@ module.exports = async function handler(req, res) {
       return json(res, 200, { success: true, preview });
     }
     if (action === 'rollback') {
-      const meta = kseiStore.rollbackOwnershipUpload(body.backupFilename, { asOf, uploadedBy }, storeRoot);
+      const meta = await withStoreLock(storeRoot, () => kseiStore.rollbackOwnershipUpload(body.backupFilename, { asOf, uploadedBy }, storeRoot));
       const snapshotRefreshTriggered = triggerPostUploadRefresh();
       return json(res, 200, {
         success: true,
@@ -123,12 +132,12 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const meta = kseiStore.saveUploadedOwnership(rawPayload, {
+    const meta = await withStoreLock(storeRoot, () => kseiStore.saveUploadedOwnership(rawPayload, {
       filename,
       asOf,
       source,
       uploadedBy
-    }, storeRoot);
+    }, storeRoot));
     const snapshotRefreshTriggered = triggerPostUploadRefresh();
 
     return json(res, 200, {
