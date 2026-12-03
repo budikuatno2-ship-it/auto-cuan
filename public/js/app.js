@@ -879,27 +879,31 @@
     const metaPre = MENU_META.find((m) => m.id === state.route);
     viewEl.innerHTML = '';
     root.ACMotion?.showRouteSkeleton?.(viewEl, metaPre?.title || 'Workspace');
+    const routeHost = document.createElement('div');
+    routeHost.className = 'ac-route-stage';
+    routeHost.setAttribute('data-route-gen', String(myRouteGen));
+    viewEl.appendChild(routeHost);
 
     const meta = MENU_META.find((m) => m.id === state.route) || MENU_META[0];
     if (meta.adminOnly && !state.isAdmin) {
-      viewEl.innerHTML =
+      routeHost.innerHTML =
         '<section class="ac-panel">' +
           '<h1>Akses Terbatas</h1>' +
           '<p style="color:var(--ac-ink-2);">Halaman administrasi hanya tersedia untuk akun Admin terdaftar.</p>' +
           '<button type="button" class="ac-btn ac-btn-primary" id="deniedGoDash">Kembali ke Dashboard</button>' +
         '</section>';
-      viewEl.querySelector('#deniedGoDash')?.addEventListener('click', () => navigate('dashboard'));
+      routeHost.querySelector('#deniedGoDash')?.addEventListener('click', () => navigate('dashboard'));
     } else if (state.route === 'dashboard') {
       if (root.ACDashboardDesk?.mount) {
-        await root.ACDashboardDesk.mount(viewEl, state, navigate);
+        await root.ACDashboardDesk.mount(routeHost, state, navigate);
       } else {
-        viewEl.innerHTML = renderDashboardView();
+        routeHost.innerHTML = renderDashboardView();
       }
     } else if (state.route === 'screener') {
       if (root.ACScreenerWorkspace?.mount) {
-        await root.ACScreenerWorkspace.mount(viewEl, state, navigate, state.routeOpts || {});
+        await root.ACScreenerWorkspace.mount(routeHost, state, navigate, state.routeOpts || {});
       } else {
-        viewEl.innerHTML = '<div class="ac-panel">Modul Screener belum dimuat.</div>';
+        routeHost.innerHTML = '<div class="ac-panel">Modul Screener belum dimuat.</div>';
       }
     } else if (state.route === 'analisis-saham') {
       if (root.ACChartWorkstation?.mount) {
@@ -911,7 +915,7 @@
         state.pendingTradeFocus = null;
         state.pendingCatatanFocus = null;
         state.initialTf = null;
-        await root.ACChartWorkstation.mount(viewEl, {
+        await root.ACChartWorkstation.mount(routeHost, {
           user: state.user,
           role: state.role,
           ticker: state.ticker,
@@ -922,59 +926,59 @@
           pendingCatatanFocus: pendingCatatan
         }, navigate);
       } else {
-        viewEl.innerHTML = '<div class="ac-panel">Modul Chart Workstation belum dimuat.</div>';
+        routeHost.innerHTML = '<div class="ac-panel">Modul Chart Workstation belum dimuat.</div>';
       }
     } else if (state.route === 'sektor-hot' && root.ACSectorBandar?.renderSektorHot) {
-      await root.ACSectorBandar.renderSektorHot(viewEl, state, navigate, setTicker);
+      await root.ACSectorBandar.renderSektorHot(routeHost, state, navigate, setTicker);
     } else if (state.route === 'bandarmologi' && root.ACSectorBandar?.renderBandarmologi) {
-      await root.ACSectorBandar.renderBandarmologi(viewEl, state, navigate, setTicker);
+      await root.ACSectorBandar.renderBandarmologi(routeHost, state, navigate, setTicker);
     } else if (state.route === 'sinyal-intelijen' && root.ACIntelBrokerInsider?.renderSinyalIntelijen) {
-      await root.ACIntelBrokerInsider.renderSinyalIntelijen(viewEl, state, navigate, setTicker);
+      await root.ACIntelBrokerInsider.renderSinyalIntelijen(routeHost, state, navigate, setTicker);
     } else if (state.route === 'broker-hunter' && root.ACIntelBrokerInsider?.renderBrokerHunter) {
-      await root.ACIntelBrokerInsider.renderBrokerHunter(viewEl, state, navigate, setTicker);
+      await root.ACIntelBrokerInsider.renderBrokerHunter(routeHost, state, navigate, setTicker);
     } else if (state.route === 'insider' && root.ACIntelBrokerInsider?.renderInsider) {
-      await root.ACIntelBrokerInsider.renderInsider(viewEl, state, navigate, setTicker);
+      await root.ACIntelBrokerInsider.renderInsider(routeHost, state, navigate, setTicker);
     } else if (state.route === 'ranking' && root.ACRankingFinancialStructure?.renderRanking) {
-      await root.ACRankingFinancialStructure.renderRanking(viewEl, state, navigate, setTicker);
+      await root.ACRankingFinancialStructure.renderRanking(routeHost, state, navigate, setTicker);
     } else if (state.route === 'financial' && root.ACRankingFinancialStructure?.renderFinancial) {
-      await root.ACRankingFinancialStructure.renderFinancial(viewEl, state, navigate, setTicker);
+      await root.ACRankingFinancialStructure.renderFinancial(routeHost, state, navigate, setTicker);
     } else if (state.route === 'struktur-pasar' && root.ACRankingFinancialStructure?.renderStrukturPasar) {
-      await root.ACRankingFinancialStructure.renderStrukturPasar(viewEl, state, navigate, setTicker);
+      await root.ACRankingFinancialStructure.renderStrukturPasar(routeHost, state, navigate, setTicker);
     } else if (state.route === 'pattern-radar' && root.ACPatternRadarModule?.render) {
-      await root.ACPatternRadarModule.render(viewEl, state, navigate, setTicker);
+      await root.ACPatternRadarModule.render(routeHost, state, navigate, setTicker);
     } else if (state.route === 'watchlist' && root.ACWatchlistWorkspace?.render) {
-      await root.ACWatchlistWorkspace.render(viewEl, state, navigate, setTicker);
+      await root.ACWatchlistWorkspace.render(routeHost, state, navigate, setTicker);
     } else if (state.route === 'portfolio' && root.ACPortfolioWorkspace?.render) {
-      await root.ACPortfolioWorkspace.render(viewEl, state, navigate, setTicker);
+      await root.ACPortfolioWorkspace.render(routeHost, state, navigate, setTicker);
     } else if (state.route === 'track-record' && root.ACTrackRecordMoney?.renderTrackRecord) {
-      await root.ACTrackRecordMoney.renderTrackRecord(viewEl, state, navigate, setTicker);
+      await root.ACTrackRecordMoney.renderTrackRecord(routeHost, state, navigate, setTicker);
     } else if (state.route === 'kelola-keuangan' && root.ACTrackRecordMoney?.renderKelolaKeuangan) {
-      await root.ACTrackRecordMoney.renderKelolaKeuangan(viewEl, state, navigate);
+      await root.ACTrackRecordMoney.renderKelolaKeuangan(routeHost, state, navigate);
     } else if (state.route === 'catatan-admin' && root.ACAccountSubscriptionNotes?.renderCatatanAdmin) {
-      await root.ACAccountSubscriptionNotes.renderCatatanAdmin(viewEl, state, navigate, setTicker);
+      await root.ACAccountSubscriptionNotes.renderCatatanAdmin(routeHost, state, navigate, setTicker);
     } else if (state.route === 'langganan' && root.ACAccountSubscriptionNotes?.renderLangganan) {
-      await root.ACAccountSubscriptionNotes.renderLangganan(viewEl, state, navigate);
+      await root.ACAccountSubscriptionNotes.renderLangganan(routeHost, state, navigate);
     } else if (state.route === 'pusat-akun' && root.ACAccountSubscriptionNotes?.renderPusatAkun) {
-      await root.ACAccountSubscriptionNotes.renderPusatAkun(viewEl, state, navigate);
+      await root.ACAccountSubscriptionNotes.renderPusatAkun(routeHost, state, navigate);
     } else if (state.route === 'admin-console' && root.ACAdminConsoleWorkspace?.render) {
       if (!state.user?.isAdmin) {
-        viewEl.innerHTML = '<section class="ac-panel"><h1>Akses Ditolak (403)</h1><p>Konsol Admin hanya dapat diakses oleh Administrator aktif.</p></section>';
+        routeHost.innerHTML = '<section class="ac-panel"><h1>Akses Ditolak (403)</h1><p>Konsol Admin hanya dapat diakses oleh Administrator aktif.</p></section>';
       } else {
-        await root.ACAdminConsoleWorkspace.render(viewEl, state);
+        await root.ACAdminConsoleWorkspace.render(routeHost, state);
       }
     } else if (state.route === 'pusat-akun' || state.route === 'langganan') {
-      viewEl.innerHTML = renderAccountView();
+      routeHost.innerHTML = renderAccountView();
     } else if (state.route === 'bantuan') {
       if (root.ACSupportCenter?.renderPusatBantuan) {
-        await root.ACSupportCenter.renderPusatBantuan(viewEl, state, navigate);
+        await root.ACSupportCenter.renderPusatBantuan(routeHost, state, navigate);
       } else {
-        viewEl.innerHTML = renderSupportView();
+        routeHost.innerHTML = renderSupportView();
       }
     } else {
       const targetHref = meta.id === 'analisis-saham' && meta.legacyHref
         ? meta.legacyHref + '?ticker=' + encodeURIComponent(state.ticker)
         : (meta.legacyHref || '/dashboard');
-      viewEl.innerHTML =
+      routeHost.innerHTML =
         '<div class="ac-page-head"><div><h1>' + escapeHtml(meta.title) + '</h1><p class="ac-page-sub">Kelompok ' + escapeHtml(meta.group) + ' · Emiten aktif ' + escapeHtml(state.ticker) + '.</p></div></div>' +
         '<section class="ac-panel">' +
           '<div class="ac-panel-head"><h2>' + escapeHtml(meta.title) + ' (Transisi Antarmuka)</h2><span class="ac-pill ac-pill-info">Fitur Produksi Aktif</span></div>' +
@@ -984,7 +988,7 @@
             '<button type="button" class="ac-btn ac-btn-ghost" id="transGoDash">Kembali ke Dashboard Workspace</button>' +
           '</div>' +
         '</section>';
-      viewEl.querySelector('#transGoDash')?.addEventListener('click', () => navigate('dashboard'));
+      routeHost.querySelector('#transGoDash')?.addEventListener('click', () => navigate('dashboard'));
     }
 
     if (myRouteGen !== routeGen) return;
