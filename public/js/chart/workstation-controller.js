@@ -602,9 +602,9 @@
       box.style.removeProperty('--ac-cw-chart-h');
       box.innerHTML =
         `<div class="ac-cw-unavailable" data-testid="chart-unavailable">` +
-          `<h3>Data ${state.ticker} (${state.tf}) Tidak Tersedia</h3>` +
+          `<h3>Data ${escapeHtml(state.ticker)} (${escapeHtml(state.tf)}) Tidak Tersedia</h3>` +
           `<p style="color:var(--ac-ink-2); max-width:520px; margin:8px auto;">` +
-            `Status: <strong>${state.meta?.availabilityStatus || 'PROVIDER_UNAVAILABLE'}</strong>. ` +
+            `Status: <strong>${escapeHtml(state.meta?.availabilityStatus || 'PROVIDER_UNAVAILABLE')}</strong>. ` +
             `Workstation menolak pembuatan candle intraday sintetis dari data harian.` +
           `</p>` +
           `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwFallback1DBtn">Beralih ke Data Harian 1D</button>` +
@@ -1809,7 +1809,7 @@
     const toolDefs = root.ACDrawingEngine ? root.ACDrawingEngine.TOOLS : [];
 
     hostEl.innerHTML =
-      `<div class="ac-cw-shell" data-testid="chart-workstation" data-ticker="${escapeHtml(state.ticker)}" data-tf="${state.tf}" data-mode="${state.mode}" data-view-mode="${state.viewMode}" data-fs-backend="${state.fullscreenBackend}" data-req-gen="${state.requestGen}">` +
+      `<div class="ac-cw-shell" data-testid="chart-workstation" data-ticker="${escapeHtml(state.ticker)}" data-tf="${escapeHtml(state.tf)}" data-mode="${escapeHtml(state.mode)}" data-view-mode="${escapeHtml(state.viewMode)}" data-fs-backend="${escapeHtml(state.fullscreenBackend)}" data-req-gen="${Number(state.requestGen) || 0}">` +
         `<span id="acCwPatternFocusBadge" data-focused="${escapeHtml(state.focusedPatternUid || '')}" hidden></span>` +
         `<div class="ac-cw-bar">` +
           `<div class="ac-cw-bar-left">` +
