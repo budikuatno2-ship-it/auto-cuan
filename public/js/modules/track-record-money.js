@@ -28,7 +28,14 @@
     container.innerHTML =
       '<div class="ac-editorial-head"><div><h1>Kelola Keuangan Pribadi &amp; Risiko Modal</h1><p class="ac-editorial-sub">Memuat lembar arus kas bulanan dan kalkulator risiko...</p></div></div>';
 
-    const res = await fetch('/api/workspace/money-management');
+    let res;
+    try {
+      const sig = typeof window !== 'undefined' ? window.__AC_ROUTE_SIGNAL : undefined;
+      res = await fetch('/api/workspace/money-management', sig ? { signal: sig } : undefined);
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      throw err;
+    }
     if (!res.ok) {
       container.innerHTML = '<section class="ac-panel"><h1>Kelola Keuangan</h1><p>Gagal memuat (' + res.status + ').</p></section>';
       return;

@@ -832,10 +832,22 @@
     );
   }
 
+  let activeRouteHost = null;
+  let routeAbortController = null;
+
   function unmountMountedWorkspaces() {
+    if (routeAbortController) {
+      try { routeAbortController.abort(); } catch (_) {}
+      routeAbortController = null;
+    }
+    root.__AC_ROUTE_SIGNAL = undefined;
     try { root.ACDashboardDesk?.unmount?.(); } catch (_) {}
     try { root.ACScreenerWorkspace?.unmount?.(); } catch (_) {}
     try { root.ACChartWorkstation?.unmount?.(); } catch (_) {}
+    if (activeRouteHost) {
+      try { activeRouteHost.innerHTML = ''; activeRouteHost.remove(); } catch (_) {}
+      activeRouteHost = null;
+    }
   }
 
   let routeGen = 0;
@@ -883,6 +895,9 @@
     routeHost.className = 'ac-route-stage';
     routeHost.setAttribute('data-route-gen', String(myRouteGen));
     viewEl.appendChild(routeHost);
+    activeRouteHost = routeHost;
+    routeAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    root.__AC_ROUTE_SIGNAL = routeAbortController ? routeAbortController.signal : undefined;
 
     const meta = MENU_META.find((m) => m.id === state.route) || MENU_META[0];
     if (meta.adminOnly && !state.isAdmin) {
@@ -991,7 +1006,11 @@
       routeHost.querySelector('#transGoDash')?.addEventListener('click', () => navigate('dashboard'));
     }
 
-    if (myRouteGen !== routeGen) return;
+    if (myRouteGen !== routeGen) {
+      try { routeHost.innerHTML = ''; routeHost.remove(); } catch (_) {}
+      if (activeRouteHost === routeHost) activeRouteHost = null;
+      return;
+    }
     if (root.ACIcons) root.ACIcons.hydrate(viewEl);
     viewEl.setAttribute('data-rendered-route', state.route);
     viewEl.setAttribute('data-render-ready', 'true');

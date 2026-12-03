@@ -113,7 +113,14 @@
     if (finChart) { try { finChart.dispose(); } catch (_) {} finChart = null; }
     container.innerHTML = '<section class="ac-panel" role="status"><p>Memuat laporan keuangan dari basis data fundamental BEI...</p></section>';
     const activeTk = String(appState.ticker || 'BBCA').trim().toUpperCase();
-    const r = await fetch(`/api/workspace/financial?ticker=${encodeURIComponent(activeTk)}`);
+    let r;
+    try {
+      const sig = typeof window !== 'undefined' ? window.__AC_ROUTE_SIGNAL : undefined;
+      r = await fetch(`/api/workspace/financial?ticker=${encodeURIComponent(activeTk)}`, sig ? { signal: sig } : undefined);
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      throw err;
+    }
     if (!r.ok) { container.innerHTML = `<section class="ac-panel"><h1>Financial</h1><p>Error ${r.status}</p></section>`; return; }
     const d = await r.json();
 

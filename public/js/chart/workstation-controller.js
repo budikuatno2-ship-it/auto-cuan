@@ -109,7 +109,7 @@
   const indPatCache = new Map();
   const candlesCache = new Map();
   const inFlightCandleFetches = new Map();
-  const MAX_CANDLES_CACHE = 16;
+  const MAX_CANDLES_CACHE = 6;
   const cacheStats = { hits: 0, misses: 0, evictions: 0, coalesced: 0, staleRefreshes: 0, manualRefreshes: 0 };
   let lastCacheIdentity = '';
   let deferredBelowRaf = 0;
@@ -686,7 +686,7 @@
           activeFamilies: state.activePatterns
         });
         cached = { ind: indComp, pat: patComp };
-        if (indPatCache.size >= 12) {
+        if (indPatCache.size >= 4) {
           const oldestKey = indPatCache.keys().next().value;
           indPatCache.delete(oldestKey);
         }
@@ -2044,7 +2044,7 @@
     if (stageEl) stageEl.classList.add('is-loading');
     const ok = await fetchMarketPayload(state.ticker, state.tf, state.mode, opts);
     if (stageEl) stageEl.classList.remove('is-loading');
-    if (!ok || !containerRef) return;
+    if (!ok || !containerRef || !containerRef.isConnected) return;
     destroyCharts();
     const genSnapshot = state.requestGen;
     paintShell(containerRef, opts);
@@ -2320,6 +2320,7 @@
       if (themeObserver) { try { themeObserver.disconnect(); } catch (_) {} themeObserver = null; }
       root.ACStockAiPanel?.unmount();
       destroyCharts();
+      indPatCache.clear();
       if (containerRef) { try { containerRef.innerHTML = ''; } catch (_) {} }
       if (belowHostRef) { try { belowHostRef.innerHTML = ''; } catch (_) {} }
       if (rootContainerRef) { try { rootContainerRef.innerHTML = ''; } catch (_) {} }

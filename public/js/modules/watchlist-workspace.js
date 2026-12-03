@@ -27,7 +27,14 @@
       '<div class="ac-editorial-head"><div><h1>Watchlist Personal</h1><p class="ac-editorial-sub">Daftar pantau saham BEI terisolasi per akun dengan harga penutupan EOD terkini.</p></div></div>' +
       '<section class="ac-panel" data-testid="watchlist-loading"><p style="color:var(--ac-ink-2);">Memuat daftar pantau pribadi Anda...</p></section>';
 
-    const res = await fetch('/api/workspace/watchlist');
+    let res;
+    try {
+      const sig = typeof window !== 'undefined' ? window.__AC_ROUTE_SIGNAL : undefined;
+      res = await fetch('/api/workspace/watchlist', sig ? { signal: sig } : undefined);
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      throw err;
+    }
     if (res.status === 403) {
       container.innerHTML =
         '<div class="ac-editorial-head"><div><h1>Watchlist Personal</h1><p class="ac-editorial-sub">Fitur khusus paket PRO, VIP, dan Admin.</p></div></div>' +
