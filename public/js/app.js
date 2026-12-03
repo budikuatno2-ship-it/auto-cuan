@@ -954,6 +954,24 @@
     viewEl.setAttribute('data-rendered-route', state.route);
     viewEl.setAttribute('data-render-ready', 'true');
     root.ACMotion?.onRouteEnter?.(viewEl, state.route);
+    sendWorkspaceHeartbeat();
+  }
+
+  let _hbTimer = null;
+  let _lastHbAt = 0;
+  function sendWorkspaceHeartbeat(force) {
+    if (!state.authenticated) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    if (!force && now - _lastHbAt < 12000) return;
+    _lastHbAt = now;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 760;
+    const device = isMobile ? 'Mobile · Web' : 'Desktop · Web';
+    fetch('/api/workspace/heartbeat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page: '/' + (state.route || 'dashboard'), device })
+    }).catch(() => {});
   }
 
   async function boot() {
@@ -1003,6 +1021,13 @@
     syncRoleVisibility();
     root.ACMotion?.observeWorkspaceInteractions?.(viewEl);
     await renderCurrentRoute();
+    if (state.authenticated && !_hbTimer) {
+      sendWorkspaceHeartbeat(true);
+      _hbTimer = setInterval(() => sendWorkspaceHeartbeat(false), 60000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') sendWorkspaceHeartbeat(true);
+      });
+    }
   }
 
   boot();

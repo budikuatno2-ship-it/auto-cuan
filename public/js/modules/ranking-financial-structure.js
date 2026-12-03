@@ -20,10 +20,19 @@
   }
 
   let finChart = null;
+  let finThemeObs = null;
   let mktChart = null;
+  let mktThemeObs = null;
   const rkState = { sort: 'valueM', dir: 'desc', q: '', sector: '', page: 1, selected: null };
   const finState = { tab: 'income_statement', view: 'quarterly' };
   const FIN_TICKER_OPTIONS = ['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'ADRO', 'BREN', 'AMMN', 'KLBF', 'ICBP'];
+
+  function formatCompactMarketCap(miliarVal) {
+    if (miliarVal == null || !Number.isFinite(Number(miliarVal))) return '-';
+    const n = Number(miliarVal);
+    if (Math.abs(n) >= 1000) return 'Rp ' + nfDec.format(n / 1000) + ' T';
+    return 'Rp ' + nfDec.format(n) + ' M';
+  }
 
   async function renderRanking(container, appState, navigate, setTicker) {
     container.innerHTML = '<section class="ac-panel"><p>Memuat pemeringkatan emiten BEI...</p></section>';
@@ -100,8 +109,9 @@
   }
 
   async function renderFinancial(container, appState, navigate, setTicker) {
+    if (finThemeObs) { try { finThemeObs.disconnect(); } catch (_) {} finThemeObs = null; }
     if (finChart) { try { finChart.dispose(); } catch (_) {} finChart = null; }
-    container.innerHTML = '<section class="ac-panel"><p>Memuat laporan keuangan dari basis data fundamental BEI...</p></section>';
+    container.innerHTML = '<section class="ac-panel" role="status"><p>Memuat laporan keuangan dari basis data fundamental BEI...</p></section>';
     const activeTk = String(appState.ticker || 'BBCA').trim().toUpperCase();
     const r = await fetch(`/api/workspace/financial?ticker=${encodeURIComponent(activeTk)}`);
     if (!r.ok) { container.innerHTML = `<section class="ac-panel"><h1>Financial</h1><p>Error ${r.status}</p></section>`; return; }
@@ -154,11 +164,12 @@
     const isRows = ((f.quarterly?.income_statement?.rows) || []).filter((x) => x.type !== 'group' && Array.isArray(x.values));
     const revRow = isRows.find((x) => /pendapatan/i.test(String(x.label || '')));
     const netRow = isRows.find((x) => /laba bersih|laba tahun berjalan|entitas induk/i.test(String(x.label || '')));
+    const comp = f.completeness || {};
 
     container.innerHTML =
       `<div data-testid="module-financial" data-unit="${esc(d.unitLabel)}" data-ttm-method="${esc(ttm.ttmMethod || 'UNAVAILABLE')}">` +
         `<header class="ac-editorial-head">` +
-          `<div><h1>Laporan Keuangan ${esc(f.ticker)} · ${esc(f.company_name || f.ticker)}</h1><p class="ac-editorial-sub">Satuan baku: <strong>${esc(d.unitLabel)}</strong> · Periode: ${esc(f.fundamental_period || '-')} · Basis terbit: ${esc(f.publication_basis || '-')}</p></div>` +
+          `<div><h1>Laporan Keuangan ${esc(f.ticker)} · ${esc(f.company_name || f.ticker)}</h1><p class="ac-editorial-sub">Sektor: ${esc(f.sector || '-')} · Satuan baku: <strong>${esc(d.unitLabel)}</strong> · Periode: ${esc(f.fundamental_period || '-')} · Basis terbit: ${esc(f.publication_basis || '-')}</p></div>` +
           `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">` +
             renderFinTickerControlsHtml(activeTk) +
             `<div class="ac-seg-group">` +
@@ -170,19 +181,25 @@
             `</div>` +
           `</div>` +
         `</header>` +
-        `<div class="ac-disclosure-bar">${esc(d.note)}</div>` +
+        `<div class="ac-disclosure-bar">${esc(d.note)}${comp.explanation ? ' ' + esc(comp.explanation) : ''}${comp.bvpsBasisNote ? ' ' + esc(comp.bvpsBasisNote) : ''}</div>` +
         `<section class="ac-ledger-strip">` +
           `<div class="ac-ledger-cell"><div class="ac-ledger-k">Pendapatan TTM</div><div class="ac-ledger-v">${ttm.revenueTtm != null ? nfDec.format(ttm.revenueTtm) + ' M' : '-'}</div><div class="ac-ledger-note">${esc(describeTtmMethod(ttm.ttmMethod))}</div></div>` +
           `<div class="ac-ledger-cell"><div class="ac-ledger-k">Laba Bersih TTM</div><div class="ac-ledger-v">${ttm.netIncomeTtm != null ? nfDec.format(ttm.netIncomeTtm) + ' M' : '-'}</div><div class="ac-ledger-note">OCF TTM: ${ttm.operatingCashFlowTtm != null ? nfDec.format(ttm.operatingCashFlowTtm) + ' M' : '-'}</div></div>` +
-          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Total Ekuitas (${esc(f.fundamental_period || 'Q')})</div><div class="ac-ledger-v">${f.equity != null ? nfDec.format(f.equity) + ' M' : '-'}</div><div class="ac-ledger-note">PBV: ${f.pbv != null ? nfDec.format(f.pbv) + 'x' : '-'} · FF KSEI: ${f.free_float_pct != null ? nfDec.format(f.free_float_pct) + '%' : '-'}</div></div>` +
-          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Kebijakan Terbit</div><div class="ac-ledger-v" style="font-size:1rem;">${esc(String(f.published_at || f.updated_at || '').slice(0, 10) || '-')}</div><div class="ac-ledger-note">Batas 4-5 bulan / manual</div></div>` +
+          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Ekuitas &amp; Valuasi (${esc(f.fundamental_period || 'Q')})</div><div class="ac-ledger-v">${f.equity != null ? nfDec.format(f.equity) + ' M' : '-'}</div><div class="ac-ledger-note">BVPS: ${f.bvps != null ? 'Rp ' + nfDec.format(f.bvps) : '-'} · PBV: ${f.pbv != null ? nfDec.format(f.pbv) + 'x' : '-'} · MCap: ${esc(formatCompactMarketCap(f.market_cap_m))}</div></div>` +
+          `<div class="ac-ledger-cell"><div class="ac-ledger-k">Status Data &amp; Terbit</div><div class="ac-ledger-v" style="font-size:1rem;">${esc(String(f.published_at || f.updated_at || '').slice(0, 10) || '-')}</div><div class="ac-ledger-note">${esc(comp.statusLabel || 'TERSEDIA')} · Snapshot FF ${f.free_float_pct != null ? nfDec.format(f.free_float_pct) + '%' : '-'}${f.free_float_as_of ? ' (' + esc(f.free_float_as_of) + ')' : ''}</div></div>` +
         `</section>` +
-        `<section class="ac-panel" style="margin-bottom:16px;"><div class="ac-panel-head"><h2>Tren Pendapatan &amp; Laba Bersih Kuartalan (${esc(d.unitLabel)})</h2><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="finGoChartBtn">Buka Chart ${esc(f.ticker)}</button></div><div class="ac-viz-box" id="finChartBox" style="height:260px;"></div></section>` +
+        `<section class="ac-panel" style="margin-bottom:16px;"><div class="ac-panel-head"><h2>Tren Pendapatan &amp; Laba Bersih Kuartalan (${esc(d.unitLabel)})</h2><button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="finGoChartBtn">Buka Chart ${esc(f.ticker)}</button></div>` +
+          (f.quarterly?.periods?.length && revRow
+            ? `<div class="ac-viz-box" id="finChartBox" style="height:260px;"></div>`
+            : `<div style="padding:18px;text-align:center;color:var(--ac-ink-3);border:1px dashed var(--ac-border-strong);border-radius:var(--r-sm);">Grafik tren kuartalan tidak ditampilkan karena pos Pendapatan/periode kuartalan belum lengkap.</div>`) +
+        `</section>` +
         `<section class="ac-panel"><div class="ac-data-grid-wrap" tabindex="0" role="region" aria-label="Tabel laporan keuangan emiten"><table class="ac-data-grid is-compact"><thead><tr><th class="ac-sticky-col">Pos (${finState.tab === 'ratios' ? 'Rasio / %' : esc(d.unitLabel)})</th>${periods.map((p) => `<th class="ac-num">${esc(p)}</th>`).join('')}</tr></thead><tbody>` +
-          sRows.map((row) => {
-            if (row.type === 'group') return `<tr><td colspan="${periods.length + 1}" style="background:var(--ac-surface-sunken);font-weight:700;">${esc(row.label)}</td></tr>`;
-            return `<tr style="${row.type === 'total' ? 'font-weight:700;' : ''}"><td class="ac-sticky-col">${esc(row.label)}</td>${(row.values || []).map((v) => `<td class="ac-num">${v == null ? '-' : nfDec.format(Number(v))}</td>`).join('')}</tr>`;
-          }).join('') +
+          (sRows.length
+            ? sRows.map((row) => {
+                if (row.type === 'group') return `<tr><td colspan="${periods.length + 1}" style="background:var(--ac-surface-sunken);font-weight:700;">${esc(row.label)}</td></tr>`;
+                return `<tr style="${row.type === 'total' ? 'font-weight:700;' : ''}"><td class="ac-sticky-col">${esc(row.label)}</td>${(row.values || []).map((v) => `<td class="ac-num">${v == null ? '-' : nfDec.format(Number(v))}</td>`).join('')}</tr>`;
+              }).join('')
+            : `<tr><td colspan="${Math.max(2, periods.length + 1)}" style="text-align:center;color:var(--ac-ink-3);padding:16px;">Data untuk segmen laporan ini belum tersedia pada sumber fundamental.</td></tr>`) +
         `</tbody></table></div></section>` +
       `</div>`;
 
@@ -195,7 +212,7 @@
       try {
         await root.ACVendorLoader.loadECharts();
         const host = container.querySelector('#finChartBox');
-        if (host && root.echarts) {
+        if (host && document.contains(host) && root.echarts) {
           const ordPeriods = [...f.quarterly.periods].reverse();
           const ordRev = [...(revRow.values || [])].reverse();
           const ordNet = netRow ? [...(netRow.values || [])].reverse() : [];
@@ -217,7 +234,8 @@
           };
           paintFin();
           if (typeof MutationObserver !== 'undefined') {
-            new MutationObserver(paintFin).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+            finThemeObs = new MutationObserver(paintFin);
+            finThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
           }
         }
       } catch (_) {}
@@ -331,7 +349,7 @@
           `<div><h2 style="margin:0;font-size:1.05rem;">${esc(det.ticker)} · ${esc(det.companyName)}</h2><div style="font-size:0.78rem;color:var(--ac-ink-3);">${esc(det.sector)} · Papan ${esc(det.board)}</div></div>` +
           `<span class="ac-pill ${hb.cls}">${esc(hb.label)}</span>` +
         `</div>` +
-        `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">` +
+        `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">` +
           `<div style="padding:10px;border:1px solid var(--ac-border-strong);border-radius:var(--r-sm);background:var(--ac-bg);">` +
             `<div style="font-size:0.72rem;font-weight:700;color:var(--ac-brand);">Angka Resmi BEI</div>` +
             `<div style="font-size:1.1rem;font-weight:700;margin:4px 0;">${det.beiOfficial?.available ? nfDec.format(det.beiOfficial.freeFloatPct) + '%' : 'Belum Ada Lampiran'}</div>` +
@@ -340,19 +358,24 @@
           `<div style="padding:10px;border:1px solid var(--ac-border-hairline);border-radius:var(--r-sm);background:var(--ac-bg);">` +
             `<div style="font-size:0.72rem;font-weight:700;color:var(--ac-ink-2);">Estimasi KSEI (${esc(det.kseiEstimate?.asOf || '-')})</div>` +
             `<div style="font-size:1.1rem;font-weight:700;margin:4px 0;">${det.kseiEstimate?.freeFloatPct != null ? nfDec.format(det.kseiEstimate.freeFloatPct) + '%' : '-'}</div>` +
-            `<div style="font-size:0.72rem;color:var(--ac-ink-3);">Pemegang KSEI: ${det.investorCount != null ? nfInt.format(det.investorCount) : '-'}</div>` +
+            `<div style="font-size:0.72rem;color:var(--ac-ink-3);">Pemegang KSEI: ${det.investorCount != null ? nfInt.format(det.investorCount) : '-'}${det.fundamentalSnapshot?.available ? ' · Snap. Fund (' + esc(det.fundamentalSnapshot.asOf || '-') + '): ' + nfDec.format(det.fundamentalSnapshot.freeFloatPct) + '%' : ''}</div>` +
           `</div>` +
         `</div>` +
+        (det.reconciliation?.note
+          ? `<div style="margin-bottom:10px;padding:8px 10px;border-radius:var(--r-sm);border:1px solid var(--ac-border-hairline);background:var(--ac-surface-sunken);font-size:0.75rem;color:var(--ac-ink-2);"><strong>Rekonsiliasi Sumber (${esc(det.reconciliation.canonicalSource || '-')}):</strong> ${esc(det.reconciliation.note)}</div>`
+          : '') +
         (det.kseiEstimate?.holdersAbove5Pct?.length
-          ? `<div style="margin-bottom:12px;"><div style="font-size:0.76rem;font-weight:700;margin-bottom:4px;">Pemegang Tercatat KSEI</div><ul style="margin:0;padding-left:18px;font-size:0.8rem;">${det.kseiEstimate.holdersAbove5Pct.map((h) => `<li>${esc(h.investorName)} (${nfDec.format(h.percentage || 0)}%)</li>`).join('')}</ul></div>`
+          ? `<div style="margin-bottom:12px;"><div style="font-size:0.76rem;font-weight:700;margin-bottom:4px;">Pemegang Tercatat KSEI</div><ul style="margin:0;padding-left:18px;font-size:0.8rem;">${det.kseiEstimate.holdersAbove5Pct.map((h) => `<li>${esc(h.investorName)} (${h.percentage != null ? nfDec.format(h.percentage) + '%' : '-'})</li>`).join('')}</ul></div>`
           : '') +
         `<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--ac-border-hairline);">` +
           `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="spInspChartBtn">Buka Chart ${esc(det.ticker)}</button>` +
           `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="spInspInsiderBtn">Lihat Jaringan Insider</button>` +
+          (appState?.isAdmin ? `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="spInspAdminUploadBtn">Upload KSEI / BEI (Admin)</button>` : '') +
         `</div>`;
       root.ACMotion?.pulseInspector?.(box);
       box.querySelector('#spInspChartBtn')?.addEventListener('click', () => { setTicker(det.ticker); navigate('analisis-saham'); });
       box.querySelector('#spInspInsiderBtn')?.addEventListener('click', () => { setTicker(det.ticker); navigate('insider'); });
+      box.querySelector('#spInspAdminUploadBtn')?.addEventListener('click', () => { appState.adminTab = 7; navigate('admin-console'); });
     }
 
     const applyFilter = (resetPage = true) => {
@@ -402,27 +425,29 @@
 
     if (spState.selectedTicker) await loadDetailInspector(spState.selectedTicker);
 
+    if (mktThemeObs) { try { mktThemeObs.disconnect(); } catch (_) {} mktThemeObs = null; }
     if (root.ACVendorLoader && sectors.length) {
       try {
         await root.ACVendorLoader.loadECharts();
         const ch = container.querySelector('#spSectorChart');
-        if (ch && root.echarts) {
-          const topSec = sectors.slice(0, 8);
+        if (ch && document.contains(ch) && root.echarts) {
+          const topSec = sectors.filter((s) => s.avgFreeFloatPct != null).slice(0, 8);
           mktChart = root.echarts.init(ch);
           const applySectorChartTheme = () => {
             if (!mktChart || mktChart.isDisposed?.()) return;
             const ink = chartInk();
             mktChart.setOption({
-              tooltip: { trigger: 'axis', formatter: (params) => { const p = params[0]; const s = topSec[p.dataIndex]; return `${s.sector}<br/>Jumlah Emiten: ${s.count}<br/>Rata2 Free Float: ${s.avgFreeFloatPct ?? '-'}%`; } },
+              tooltip: { trigger: 'axis', formatter: (params) => { const p = params[0]; const s = topSec[p.dataIndex]; return `${s.sector}<br/>Jumlah Emiten: ${s.count}<br/>Rata2 Free Float: ${s.avgFreeFloatPct != null ? s.avgFreeFloatPct + '%' : '-'}`; } },
               grid: { left: 10, right: 20, top: 14, bottom: 24, containLabel: true },
               xAxis: { type: 'value', name: '% FF', nameTextStyle: { color: ink.muted }, axisLabel: { color: ink.muted, fontSize: 10 }, splitLine: { lineStyle: { color: ink.grid } } },
               yAxis: { type: 'category', inverse: true, data: topSec.map((s) => s.sector), axisLabel: { color: ink.text, fontSize: 11 } },
-              series: [{ type: 'bar', data: topSec.map((s) => ({ value: s.avgFreeFloatPct || 0, itemStyle: { color: s.sector === spState.sector ? ink.highlight : ink.pos } })), barWidth: 15 }]
+              series: [{ type: 'bar', data: topSec.map((s) => ({ value: s.avgFreeFloatPct, itemStyle: { color: s.sector === spState.sector ? ink.highlight : ink.pos } })), barWidth: 15 }]
             });
           };
           applySectorChartTheme();
           if (typeof MutationObserver !== 'undefined') {
-            new MutationObserver(applySectorChartTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+            mktThemeObs = new MutationObserver(applySectorChartTheme);
+            mktThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
           }
           mktChart.on('click', (p) => {
             const picked = topSec[p.dataIndex]?.sector;

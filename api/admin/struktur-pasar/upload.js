@@ -24,7 +24,7 @@ function triggerPostUploadRefresh() {
     if (caches.hotMarketStructureCache) caches.hotMarketStructureCache.clear();
     if (caches.hotSectorCache) caches.hotSectorCache.clear();
   } catch (_) {}
-  if (process.env.NODE_ENV === 'test' || process.env.AUTO_CUAN_SKIP_BG_REFRESH === '1') return false;
+  if (process.env.NODE_ENV === 'test' || process.env.AUTO_CUAN_SKIP_BG_REFRESH === '1' || process.platform === 'win32') return false;
   try {
     const cmd = 'node tools/regenerate-local-snapshots.js && node tools/prewarm-daily-cache.js';
     const child = spawn('sh', ['-c', cmd], {
@@ -33,6 +33,9 @@ function triggerPostUploadRefresh() {
       stdio: 'ignore',
       env: process.env
     });
+    if (child && typeof child.on === 'function') {
+      child.on('error', () => {});
+    }
     if (child && typeof child.unref === 'function') child.unref();
     return true;
   } catch (_) {
@@ -76,19 +79,56 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const rawPayload = (body && typeof body === 'object' && !Array.isArray(body) && body.payload !== undefined)
-      ? body.payload
-      : body;
-    const filename = (body && typeof body === 'object' && body.filename) ? String(body.filename) : 'ksei_upload.json';
-    const asOf = (body && typeof body === 'object' && (body.as_of || body.asOf)) ? String(body.as_of || body.asOf).trim() : null;
-    const source = (body && typeof body === 'object' && body.source) ? String(body.source).trim() : null;
+    const storeRoot = process.env.AUTO_CUAN_OWNERSHIP_ROOT || (process.env.AUTO_CUAN_DATA_DIR ? path.dirname(process.env.AUTO_CUAN_DATA_DIR) : ROOT);
+    const isObj = body && typeof body === 'object' && !Array.isArray(body);
+    const action = isObj && body.action ? String(body.action).trim().toLowerCase() : 'apply';
+    const sourceType = isObj && body.sourceType ? String(body.sourceType).trim().toLowerCase() : 'ksei_json';
+    const rawPayload = (isObj && body.payload !== undefined) ? body.payload : body;
+    const filename = (isObj && body.filename) ? String(body.filename) : (sourceType === 'bei_free_float' ? 'bei_free_float_upload.json' : 'ksei_upload.json');
+    const asOf = (isObj && (body.as_of || body.asOf)) ? String(body.as_of || body.asOf).trim() : null;
+    const source = (isObj && body.source) ? String(body.source).trim() : null;
+    const uploadedBy = (auth.session && auth.session.un) || 'admin';
+
+    if (sourceType === 'bei_free_float') {
+      if (action === 'preview') {
+        const preview = kseiStore.previewBeiFreeFloatOverride(rawPayload, { asOf, source }, storeRoot);
+        return json(res, 200, { success: true, preview });
+      }
+      if (action === 'rollback') {
+        const result = kseiStore.rollbackBeiFreeFloatOverride(body.backupFilename, { uploadedBy }, storeRoot);
+        return json(res, 200, { success: true, message: `Rollback Override BEI berhasil (${result.restored_count} emiten).`, meta: result });
+      }
+      const meta = kseiStore.saveBeiFreeFloatOverride(rawPayload, { filename, asOf, source, uploadedBy }, storeRoot);
+      const snapshotRefreshTriggered = triggerPostUploadRefresh();
+      return json(res, 200, {
+        success: true,
+        message: `Lampiran Free Float BEI berhasil diperbarui (${meta.applied_count} emiten diperbarui, total ${meta.total_override_count}).`,
+        snapshot_refresh_triggered: snapshotRefreshTriggered,
+        meta
+      });
+    }
+
+    if (action === 'preview') {
+      const preview = kseiStore.previewOwnershipUpload(rawPayload, { asOf, source }, storeRoot);
+      return json(res, 200, { success: true, preview });
+    }
+    if (action === 'rollback') {
+      const meta = kseiStore.rollbackOwnershipUpload(body.backupFilename, { asOf, uploadedBy }, storeRoot);
+      const snapshotRefreshTriggered = triggerPostUploadRefresh();
+      return json(res, 200, {
+        success: true,
+        message: `Rollback data KSEI berhasil (${meta.ticker_count} emiten dipulihkan).`,
+        snapshot_refresh_triggered: snapshotRefreshTriggered,
+        meta
+      });
+    }
 
     const meta = kseiStore.saveUploadedOwnership(rawPayload, {
       filename,
       asOf,
       source,
-      uploadedBy: (auth.session && auth.session.un) || 'admin'
-    }, ROOT);
+      uploadedBy
+    }, storeRoot);
     const snapshotRefreshTriggered = triggerPostUploadRefresh();
 
     return json(res, 200, {
