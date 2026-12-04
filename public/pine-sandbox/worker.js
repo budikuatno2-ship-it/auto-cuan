@@ -9,7 +9,19 @@ var LOCKED_POLICY = Object.freeze({
   allowStrategy: false,
   maxCodeBytes: 262144,
   maxCodeLines: 20000,
+  maxParenDepth: 64,
+  maxTranspiledBytes: 2097152,
   maxBars: 1000,
+  maxStepsPerBar: 100000,
+  maxCollectionLength: 50000,
+  maxAggregateUnits: 2000000,
+  maxStringLength: 10000,
+  maxCumulativeStringChars: 2000000,
+  maxRuntimeDrawings: 2000,
+  maxTableCells: 2000,
+  maxSeriesSlots: 250,
+  maxVarSlots: 1000,
+  maxPlotSlots: 64,
   maxOutputBytes: 1048576,
   maxPlots: 200,
   maxDrawings: 500,
@@ -22,11 +34,46 @@ function preflightCodeCheck(code) {
   var bytes = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(code).length : code.length * 2;
   if (bytes > LOCKED_POLICY.maxCodeBytes) return 'CODE_BYTES_EXCEEDED';
   var lines = 1;
-  var pos = -1;
-  while ((pos = code.indexOf('\n', pos + 1)) !== -1) {
-    lines++;
-    if (lines > LOCKED_POLICY.maxCodeLines) return 'CODE_LINES_EXCEEDED';
+  var depth = 0;
+  var inQuote = '';
+  var inLineComment = false;
+  for (var i = 0; i < code.length; i++) {
+    var ch = code[i];
+    if (ch === '\n') {
+      lines++;
+      inLineComment = false;
+      inQuote = '';
+      if (lines > LOCKED_POLICY.maxCodeLines) return 'CODE_LINES_EXCEEDED';
+      continue;
+    }
+    if (inLineComment) continue;
+    if (inQuote) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === inQuote) inQuote = '';
+      continue;
+    }
+    if (ch === '/' && code[i + 1] === '/') { inLineComment = true; i++; continue; }
+    if (ch === '"' || ch === "'") { inQuote = ch; continue; }
+    if (ch === '(' || ch === '[' || ch === '{') {
+      depth++;
+      if (depth > LOCKED_POLICY.maxParenDepth) return 'NESTING_DEPTH_EXCEEDED';
+    } else if (ch === ')' || ch === ']' || ch === '}') {
+      if (depth > 0) depth--;
+    }
   }
+  return null;
+}
+
+function postTranspilePolicyCheck(tr) {
+  if (!tr) return 'TRANSPILE_FAILED';
+  if (!LOCKED_POLICY.allowStrategy && tr.isStrategy) return 'STRATEGY_UNSUPPORTED';
+  if (typeof tr.code === 'string' && tr.code.length > LOCKED_POLICY.maxTranspiledBytes) return 'TRANSPILED_CODE_BYTES_EXCEEDED';
+  var varCount = (Array.isArray(tr.varSlots) ? tr.varSlots.length : Number(tr.varSlots || 0)) + Number(tr.fnVarSlotCount || 0);
+  if (varCount > LOCKED_POLICY.maxVarSlots) return 'VAR_SLOTS_EXCEEDED';
+  var seriesCount = Number(tr.historySlotCount || 0) + Number(tr.refHistorySlotCount || 0) + Number(tr.condCallHistorySlotCount || 0) + Number(tr.condCallRefHistorySlotCount || 0);
+  if (seriesCount > LOCKED_POLICY.maxSeriesSlots) return 'SERIES_SLOTS_EXCEEDED';
+  var plotCount = Array.isArray(tr.plotTitles) ? tr.plotTitles.length : 0;
+  if (plotCount > LOCKED_POLICY.maxPlotSlots) return 'PLOT_SLOTS_EXCEEDED';
   return null;
 }
 
@@ -115,6 +162,16 @@ self.onmessage = function (ev) {
         self.postMessage({
           type: 'COMPILE_RESULT', jobId: cJobId, ok: false, stage: 'COMPILE',
           error: cTr && Array.isArray(cTr.errors) ? cTr.errors.join('; ') : 'TRANSPILE_FAILED',
+          jobDelta: { transpile: 1, compileCacheHit: 0, compileCacheMiss: 1, exec: 0, normalize: 0 },
+          workerMetrics: Object.assign({}, workerMetrics)
+        });
+        return;
+      }
+      var cPostErr = postTranspilePolicyCheck(cTr);
+      if (cPostErr) {
+        self.postMessage({
+          type: 'COMPILE_RESULT', jobId: cJobId, ok: false, stage: 'POST_TRANSPILE_POLICY',
+          error: cPostErr,
           jobDelta: { transpile: 1, compileCacheHit: 0, compileCacheMiss: 1, exec: 0, normalize: 0 },
           workerMetrics: Object.assign({}, workerMetrics)
         });
@@ -211,6 +268,17 @@ self.onmessage = function (ev) {
       }
       putCompileCache(cKey, transpileRes, estimateArtifactBytes(msg.code, transpileRes));
     }
+    var rPostErr = postTranspilePolicyCheck(transpileRes);
+    if (rPostErr) {
+      self.postMessage({
+        type: 'RUNTIME_POLICY_ERROR',
+        jobId: jobId,
+        ok: false,
+        stage: 'POST_TRANSPILE_POLICY',
+        error: rPostErr
+      });
+      return;
+    }
     var t1 = performance.now();
 
     var budgetMs = Math.min(15000, Math.max(100, Number(msg.deadlineBudgetMs) || 2000));
@@ -220,6 +288,17 @@ self.onmessage = function (ev) {
       limits: {
         allowMatrixAlgebra: LOCKED_POLICY.allowMatrixAlgebra,
         allowStrategy: LOCKED_POLICY.allowStrategy,
+        maxBars: LOCKED_POLICY.maxBars,
+        maxStepsPerBar: LOCKED_POLICY.maxStepsPerBar,
+        maxCollectionLength: LOCKED_POLICY.maxCollectionLength,
+        maxAggregateUnits: LOCKED_POLICY.maxAggregateUnits,
+        maxStringLength: LOCKED_POLICY.maxStringLength,
+        maxCumulativeStringChars: LOCKED_POLICY.maxCumulativeStringChars,
+        maxDrawings: LOCKED_POLICY.maxRuntimeDrawings,
+        maxTableCells: LOCKED_POLICY.maxTableCells,
+        maxSeriesSlots: LOCKED_POLICY.maxSeriesSlots,
+        maxVarSlots: LOCKED_POLICY.maxVarSlots,
+        maxPlotSlots: LOCKED_POLICY.maxPlotSlots,
         deadlineMs: Date.now() + budgetMs
       }
     });

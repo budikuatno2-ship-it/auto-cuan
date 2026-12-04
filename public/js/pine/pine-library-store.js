@@ -28,7 +28,7 @@
         if (locksApi && typeof locksApi.request === 'function') {
           return locksApi.request('ac_pine_lib_lock_' + acct, fn);
         }
-        return fn();
+        return Promise.resolve({ ok: false, error: 'WEBLOCK_UNAVAILABLE_WRITE_BLOCKED' });
       };
       var next = prev.then(exec, exec);
       var tail = next.then(function () {
