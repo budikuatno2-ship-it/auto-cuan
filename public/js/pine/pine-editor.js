@@ -149,18 +149,20 @@
       if (gutterEl) gutterEl.scrollTop = textareaEl.scrollTop;
 
       if (highlightEl) {
-        var actualLast = Math.min(count, lastVis);
-        var topPad = firstVis * lineH;
-        var botPad = Math.max(0, (count - actualLast) * lineH);
-        var htmlParts = new Array(visLines.length);
-        for (var li = 0; li < visLines.length; li++) {
-          htmlParts[li] = highlightLine(visLines[li]);
+        var codeStageEl = highlightEl.parentElement;
+        try {
+          var htmlParts = new Array(visLines.length);
+          for (var li = 0; li < visLines.length; li++) {
+            htmlParts[li] = highlightLine(visLines[li]);
+          }
+          highlightEl.innerHTML = htmlParts.join('\n');
+          var offsetY = (firstVis * lineH) - textareaEl.scrollTop;
+          var offsetX = -textareaEl.scrollLeft;
+          highlightEl.style.transform = 'translate3d(' + offsetX + 'px, ' + offsetY + 'px, 0)';
+          if (codeStageEl) codeStageEl.classList.remove('is-plain-fallback');
+        } catch (_hlErr) {
+          if (codeStageEl) codeStageEl.classList.add('is-plain-fallback');
         }
-        highlightEl.style.paddingTop = (8 + topPad) + 'px';
-        highlightEl.style.paddingBottom = (8 + botPad) + 'px';
-        highlightEl.innerHTML = htmlParts.join('\n');
-        highlightEl.scrollTop = textareaEl.scrollTop;
-        highlightEl.scrollLeft = textareaEl.scrollLeft;
       }
     }
 
@@ -197,6 +199,8 @@
       if (nameInpEl) nameInpEl.value = state.name;
       if (textareaEl) {
         textareaEl.value = state.currentSource;
+        textareaEl.scrollTop = 0;
+        textareaEl.scrollLeft = 0;
         updateGutterAndHighlight();
       }
       if (unsavedDotEl) unsavedDotEl.hidden = true;
@@ -428,10 +432,36 @@
 
       textareaEl.addEventListener('input', function () {
         state.currentSource = textareaEl.value;
-        scheduleRender();
+        if (gutterEl) gutterEl.scrollTop = textareaEl.scrollTop;
+        updateGutterAndHighlight();
         syncDirty();
       });
+      textareaEl.addEventListener('paste', function (ev) {
+        var pasted = '';
+        try {
+          pasted = (ev.clipboardData && ev.clipboardData.getData('text/plain')) || '';
+        } catch (_) {}
+        var wasFullReplace = (textareaEl.selectionStart === 0 && textareaEl.selectionEnd === textareaEl.value.length) || textareaEl.value.trim().length <= DEFAULT_TEMPLATE.length;
+        var isLargePaste = pasted.length >= 2000 || (pasted.split('\n').length >= 40);
+        setTimeout(function () {
+          if (!textareaEl) return;
+          state.currentSource = textareaEl.value;
+          if (isLargePaste && wasFullReplace) {
+            textareaEl.scrollTop = 0;
+            textareaEl.scrollLeft = 0;
+            try { textareaEl.setSelectionRange(0, 0); } catch (_) {}
+          }
+          updateGutterAndHighlight();
+          syncDirty();
+        }, 0);
+      });
       textareaEl.addEventListener('scroll', function () {
+        if (gutterEl) gutterEl.scrollTop = textareaEl.scrollTop;
+        if (highlightEl) {
+          var lineH = 18;
+          var firstVis = Math.max(0, Math.floor(textareaEl.scrollTop / lineH) - 8);
+          highlightEl.style.transform = 'translate3d(' + (-textareaEl.scrollLeft) + 'px, ' + ((firstVis * lineH) - textareaEl.scrollTop) + 'px, 0)';
+        }
         scheduleRender();
       });
       textareaEl.addEventListener('keydown', function (e) {

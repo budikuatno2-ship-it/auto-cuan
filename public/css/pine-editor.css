@@ -150,7 +150,7 @@
   background: var(--ac-surface, #ffffff);
 }
 .ac-pine-gutter {
-  width: 46px;
+  width: 50px;
   flex-shrink: 0;
   padding: 8px 6px;
   background: var(--ac-surface-elevated, #f8fafc);
@@ -173,7 +173,9 @@
 }
 .ac-pine-highlight {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  min-width: 100%;
   margin: 0;
   padding: 8px 10px;
   pointer-events: none;
@@ -182,8 +184,18 @@
   line-height: 18px;
   tab-size: 4;
   white-space: pre;
-  overflow: hidden;
+  overflow: visible;
+  will-change: transform;
   color: var(--ac-ink, #0f172a);
+}
+.ac-pine-code-stage.is-plain-fallback .ac-pine-highlight {
+  display: none;
+}
+.ac-pine-code-stage.is-plain-fallback .ac-pine-textarea {
+  color: var(--ac-ink, #0f172a);
+}
+[data-theme="dark"] .ac-pine-code-stage.is-plain-fallback .ac-pine-textarea {
+  color: var(--ac-ink, #E9EEEB);
 }
 .ac-pine-textarea {
   position: relative;
