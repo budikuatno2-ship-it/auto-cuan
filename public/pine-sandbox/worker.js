@@ -4,7 +4,11 @@ importScripts('/pine-sandbox/resin-f0.iife.js', '/pine-sandbox/full_normalizer.j
 
 var LOCKED_POLICY = Object.freeze({
   allowMatrixAlgebra: false,
-  allowStrategy: false
+  allowStrategy: false,
+  maxBars: 1000,
+  maxOutputBytes: 1048576,
+  maxPlots: 200,
+  maxDrawings: 500
 });
 
 self.onmessage = function (ev) {
@@ -21,6 +25,17 @@ self.onmessage = function (ev) {
         ok: false,
         stage: 'POLICY_OVERRIDE_FORBIDDEN',
         error: 'USER_POLICY_OVERRIDE_REJECTED'
+      });
+      return;
+    }
+
+    if (!msg.bars || !Array.isArray(msg.bars.time) || msg.bars.time.length === 0 || msg.bars.time.length > LOCKED_POLICY.maxBars) {
+      self.postMessage({
+        type: 'RUNTIME_POLICY_ERROR',
+        jobId: jobId,
+        ok: false,
+        stage: 'POLICY_BARS_LIMIT',
+        error: 'BARS_LIMIT_EXCEEDED'
       });
       return;
     }
@@ -55,6 +70,29 @@ self.onmessage = function (ev) {
 
     var normalized = self.FullNormalizer.normalizeFullOutput(out, msg.bars.time, transpileRes.warnings);
     var t3 = performance.now();
+
+    if (normalized.viz.plots.length > LOCKED_POLICY.maxPlots || normalized.viz.drawings.length > LOCKED_POLICY.maxDrawings) {
+      self.postMessage({
+        type: 'WORKER_ERROR',
+        jobId: jobId,
+        ok: false,
+        stage: 'WORKER_OUTPUT_BUDGET',
+        error: 'OUTPUT_PRIMITIVE_COUNT_EXCEEDED'
+      });
+      return;
+    }
+    var serialized = JSON.stringify(normalized);
+    var outBytes = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(serialized).length : serialized.length;
+    if (outBytes > LOCKED_POLICY.maxOutputBytes) {
+      self.postMessage({
+        type: 'WORKER_ERROR',
+        jobId: jobId,
+        ok: false,
+        stage: 'WORKER_OUTPUT_BUDGET',
+        error: 'OUTPUT_SIZE_EXCEEDED_BEFORE_TRANSFER'
+      });
+      return;
+    }
 
     self.postMessage({
       type: 'RESULT',

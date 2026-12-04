@@ -9,11 +9,11 @@
   var LOCKED_POLICY = Object.freeze({
     runtimeVersion: 'resin-f0-0.4.0',
     schemaVersion: '2.0-dr',
-    policyVersion: 'pol-f1-1.0',
+    policyVersion: 'pol-f2-1.0',
     allowMatrixAlgebra: false,
     allowStrategy: false,
     maxCodeBytes: 262144,
-    maxBars: 10000,
+    maxBars: 1000,
     minBudgetMs: 100,
     maxBudgetMs: 15000,
     defaultBudgetMs: 2000,

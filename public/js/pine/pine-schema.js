@@ -9,7 +9,7 @@
   var SCHEMA_VERSION = '2.0-dr';
   var MAX_OUTPUT_BYTES = 1048576;
   var MAX_CODE_BYTES = 262144;
-  var MAX_BARS = 10000;
+  var MAX_BARS = 1000;
   var MAX_DEPTH = 8;
   var MAX_TEXT_LEN = 2048;
   var MAX_WARNING_LEN = 512;

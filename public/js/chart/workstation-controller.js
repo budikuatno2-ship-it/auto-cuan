@@ -101,7 +101,8 @@
     univActiveIdx: 0
   };
 
-  let mainChart = null, dualChartA = null, dualChartB = null, candleSeries = null;
+  let mainChart = null, dualChartA = null, dualChartB = null, candleSeries = null, pineAdapter = null;
+  let chartCreationCount = 0, chartDisposalCount = 0;
   let drawingSession = null, resizeObserver = null, dualResizeObserver = null, themeObserver = null;
   let fetchController = null, dualFetchController = null, univFetchController = null;
   let vpvrTimer = null, rootContainerRef = null, containerRef = null, belowHostRef = null, hostNavigate = null;
@@ -217,9 +218,10 @@
     if (vpvrTimer) { clearTimeout(vpvrTimer); vpvrTimer = null; }
     if (resizeObserver) { try { resizeObserver.disconnect(); } catch (_) {} resizeObserver = null; }
     if (dualResizeObserver) { try { dualResizeObserver.disconnect(); } catch (_) {} dualResizeObserver = null; }
+    if (pineAdapter) { try { pineAdapter.destroy(); } catch (_) {} pineAdapter = null; }
     if (drawingSession) { try { drawingSession.destroy(); } catch (_) {} drawingSession = null; }
     for (const ch of [mainChart, dualChartA, dualChartB]) {
-      if (ch) { try { ch.remove(); } catch (_) {} }
+      if (ch) { try { ch.remove(); chartDisposalCount++; } catch (_) {} }
     }
     mainChart = dualChartA = dualChartB = candleSeries = null;
     lastMainBoxSize = { w: 0, h: 0 };
@@ -236,6 +238,7 @@
         lastMainBoxSize = { w: box.clientWidth, h: box.clientHeight };
         mainChart.applyOptions({ width: box.clientWidth, height: box.clientHeight });
         drawingSession?.render();
+        pineAdapter?.redrawAllSvgInstances();
       }
     }
     const elA = containerRef.querySelector('#acCwDual1D');
@@ -631,6 +634,7 @@
     const boxW = box.clientWidth || 780;
     const boxH = state.viewMode === 'fullscreen' ? (box.clientHeight || targetH) : targetH;
     const chart = LightweightCharts.createChart(box, buildChartOptions(pal, isIntraday, boxW, boxH));
+    chartCreationCount++;
 
     const cs = chart.addSeries(LightweightCharts.CandlestickSeries, {
       upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down, borderVisible: false
@@ -2366,6 +2370,34 @@
     },
     enterFullscreen,
     exitFullscreen,
+    renderPineNormalized: function (instanceId, normalized, opts) {
+      if (!mainChart || !candleSeries || !containerRef) return { ok: false, reason: 'CHART_NOT_READY' };
+      const candles = getVisibleCandles();
+      const expectedTs = candles.map((c) => (c.time > 1e11 ? c.time : c.time * 1000));
+      if (root.ACPineSchema && typeof root.ACPineSchema.validateFullOutput === 'function') {
+        root.ACPineSchema.validateFullOutput(normalized, expectedTs);
+      }
+      if (!pineAdapter && root.ACPineOverlayRenderer) {
+        pineAdapter = root.ACPineOverlayRenderer.createPineOverlayAdapter({
+          getChart: () => mainChart,
+          getCandleSeries: () => candleSeries,
+          getBox: () => containerRef?.querySelector('#acCwMainBox'),
+          getCandles: () => getVisibleCandles(),
+          LightweightCharts: root.LightweightCharts
+        });
+      }
+      return pineAdapter ? pineAdapter.renderNormalized(instanceId, normalized, opts) : { ok: false, reason: 'PINE_RENDERER_UNAVAILABLE' };
+    },
+    removePineInstance: function (instanceId) {
+      return pineAdapter ? pineAdapter.removeInstance(instanceId) : false;
+    },
+    clearPineOverlays: function () {
+      if (pineAdapter) pineAdapter.clearAll();
+    },
+    getPineDiagnostics: function () {
+      const diag = pineAdapter ? pineAdapter.getDiagnostics() : { activeInstanceCount: 0, instanceIds: [], seriesCount: 0, priceLineCount: 0, svgNodeCount: 0, tableCount: 0, renderInvocations: 0, limitations: [] };
+      return { ...diag, chartCreationCount, chartDisposalCount };
+    },
     getState: () => {
       const boxEl = containerRef?.querySelector(state.dualMode ? '#acCwDualWrap' : '#acCwMainBox');
       const rect = boxEl ? boxEl.getBoundingClientRect() : null;

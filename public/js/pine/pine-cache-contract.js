@@ -52,11 +52,14 @@
       scriptSha256: await sha256Hex(p.code),
       scriptRevision: String(p.scriptRevision || '1'),
       runtimeVersion: String(p.runtimeVersion || 'resin-f0-0.4.0'),
-      policyVersion: String(p.policyVersion || 'pol-f1-1.0'),
+      adapterVersion: String(p.adapterVersion || 'pine-renderer-f2-1.0'),
+      policyVersion: String(p.policyVersion || 'pol-f2-1.0'),
       schemaVersion: String(p.schemaVersion || '2.0-dr'),
       ticker: String(p.ticker || ''),
       chartTf: String(p.chartTf || ''),
-      timestampsSha256: await sha256Hex(JSON.stringify(p.timestamps || [])),
+      syminfoSha256: await sha256Hex(stableStringify(p.syminfo || {})),
+      ohlcvSha256: await sha256Hex(JSON.stringify(p.bars || { time: p.timestamps || [] })),
+      replayCutoff: p.replayCutoff !== undefined && p.replayCutoff !== null ? String(p.replayCutoff) : 'none',
       inputsSha256: await sha256Hex(stableStringify(p.inputs || {}))
     };
     return sha256Hex(stableStringify(payload));

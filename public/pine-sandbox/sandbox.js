@@ -28,6 +28,13 @@
         });
       }
     }
+    if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+      const keys = await caches.keys();
+      for (const k of keys) {
+        const deleted = await caches.delete(k);
+        if (!deleted) throw new Error('CACHE_STORAGE_DELETE_FAILED:' + k);
+      }
+    }
   }
 
   function bootWorker() {
