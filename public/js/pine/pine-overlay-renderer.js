@@ -179,6 +179,7 @@
 
       var boxW = hosts.box.clientWidth || 780;
       var boxH = hosts.box.clientHeight || 420;
+      var placedLabels = [];
       var coords = computeCoords(chart, cs, candles);
       var xCoord = function (v, xloc) { return xloc === 'bar_time' ? coords.xBarTime(v) : coords.xIdx(v); };
 
@@ -301,6 +302,7 @@
           var px = xCoord(lbs.x, lbs.xloc);
           var py = coords.yPrice(lbs.y);
           if (px !== null && py !== null && lbs.text) {
+            if (!placedLabels) placedLabels = [];
             var lines = String(lbs.text).split('\n');
             var longest = 0;
             for (var li = 0; li < lines.length; li++) if (lines[li].length > longest) longest = lines[li].length;
@@ -308,6 +310,21 @@
             var pillH = lines.length * 14 + 10;
             var clampedX = Math.max(4, Math.min(boxW - pillW - 64, px - pillW / 2));
             var clampedY = Math.max(4, Math.min(boxH - pillH - 28, py - pillH / 2));
+            for (var attempt = 0; attempt < 6; attempt++) {
+              var collides = false;
+              for (var plIdx = 0; plIdx < placedLabels.length; plIdx++) {
+                var ob = placedLabels[plIdx];
+                if (clampedX < ob.x + ob.w + 4 && clampedX + pillW + 4 > ob.x &&
+                    clampedY < ob.y + ob.h + 4 && clampedY + pillH + 4 > ob.y) {
+                  collides = true;
+                  var nextY = clampedY + (attempt % 2 === 0 ? (pillH + 6) : -(pillH + 6) * (attempt + 1));
+                  clampedY = Math.max(4, Math.min(boxH - pillH - 28, nextY));
+                  break;
+                }
+              }
+              if (!collides) break;
+            }
+            placedLabels.push({ x: clampedX, y: clampedY, w: pillW, h: pillH });
 
             if (Math.abs(clampedX + pillW / 2 - px) > 8) {
               g.appendChild(elSvg('line', {
@@ -411,6 +428,7 @@
         inst = {
           instanceId: instanceId,
           title: (opts && opts.title) || instanceId,
+          renderIdentity: (opts && opts.renderIdentity) || null,
           paneIndex: resolvePaneIndex(normalized.viz),
           lwcSeries: [],
           priceLines: [],

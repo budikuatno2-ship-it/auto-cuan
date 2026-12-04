@@ -46,19 +46,42 @@
   }
 
   ResultCacheStore.prototype.buildResultKey = async function (p) {
+    if (!p || typeof p !== 'object') throw new Error('NOT_CACHEABLE:INVALID_PARAMS');
+    if (p.limits !== undefined || p.policy !== undefined || p.overridePolicy !== undefined) {
+      throw new Error('NOT_CACHEABLE:POLICY_OVERRIDE');
+    }
+    if (!p.accountId || !p.workspaceId || !p.code || !p.ticker || !p.chartTf) {
+      throw new Error('NOT_CACHEABLE:MISSING_IDENTITY');
+    }
+    if (!p.bars || !Array.isArray(p.bars.time) || !p.bars.time.length ||
+        !Array.isArray(p.bars.close) || p.bars.close.length !== p.bars.time.length) {
+      throw new Error('NOT_CACHEABLE:MISSING_OHLCV');
+    }
+    if (!p.syminfo || typeof p.syminfo !== 'object') {
+      throw new Error('NOT_CACHEABLE:MISSING_SYMINFO');
+    }
+    var n = p.bars.time.length;
+    for (var i = 0; i < n; i++) {
+      if (!Number.isFinite(p.bars.time[i]) || !Number.isFinite(p.bars.open[i]) ||
+          !Number.isFinite(p.bars.high[i]) || !Number.isFinite(p.bars.low[i]) ||
+          !Number.isFinite(p.bars.close[i])) {
+        throw new Error('NOT_CACHEABLE:NON_FINITE_OHLCV');
+      }
+    }
     var payload = {
-      accountId: String(p.accountId || ''),
-      workspaceId: String(p.workspaceId || ''),
+      accountId: String(p.accountId),
+      workspaceId: String(p.workspaceId),
       scriptSha256: await sha256Hex(p.code),
       scriptRevision: String(p.scriptRevision || '1'),
-      runtimeVersion: String(p.runtimeVersion || 'resin-f0-0.4.0'),
-      adapterVersion: String(p.adapterVersion || 'pine-renderer-f2-1.0'),
-      policyVersion: String(p.policyVersion || 'pol-f2-1.0'),
-      schemaVersion: String(p.schemaVersion || '2.0-dr'),
-      ticker: String(p.ticker || ''),
-      chartTf: String(p.chartTf || ''),
-      syminfoSha256: await sha256Hex(stableStringify(p.syminfo || {})),
-      ohlcvSha256: await sha256Hex(JSON.stringify(p.bars || { time: p.timestamps || [] })),
+      runtimeVersion: 'resin-f0-0.4.0',
+      adapterVersion: 'pine-renderer-f3-1.0',
+      policyVersion: 'pol-f3-1.0',
+      schemaVersion: '2.0-dr',
+      ticker: String(p.ticker),
+      chartTf: String(p.chartTf),
+      adjustmentConvention: String(p.adjustmentConvention || 'raw'),
+      syminfoSha256: await sha256Hex(stableStringify(p.syminfo)),
+      ohlcvSha256: await sha256Hex(JSON.stringify(p.bars)),
       replayCutoff: p.replayCutoff !== undefined && p.replayCutoff !== null ? String(p.replayCutoff) : 'none',
       inputsSha256: await sha256Hex(stableStringify(p.inputs || {}))
     };

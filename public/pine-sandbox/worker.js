@@ -3,16 +3,75 @@
 importScripts('/pine-sandbox/resin-f0.iife.js', '/pine-sandbox/full_normalizer.js');
 
 var LOCKED_POLICY = Object.freeze({
+  runtimeVersion: 'resin-f0-0.4.0',
+  policyVersion: 'pol-f3-1.0',
   allowMatrixAlgebra: false,
   allowStrategy: false,
   maxBars: 1000,
   maxOutputBytes: 1048576,
   maxPlots: 200,
-  maxDrawings: 500
+  maxDrawings: 500,
+  maxCompileEntries: 16,
+  maxCompileBytes: 2097152
 });
+
+var compileCache = new Map();
+var compileTotalBytes = 0;
+var workerMetrics = {
+  transpileCount: 0,
+  compileCacheHits: 0,
+  compileCacheMisses: 0,
+  compileCacheEvictions: 0,
+  execCount: 0,
+  normalizeCount: 0
+};
+
+function estimateArtifactBytes(code, tr) {
+  var codeLen = typeof code === 'string' ? code.length * 2 : 0;
+  var warnLen = tr && Array.isArray(tr.warnings) ? tr.warnings.length * 64 : 0;
+  return Math.max(1024, codeLen * 2 + warnLen);
+}
+
+function getCompileCacheKey(msg) {
+  var s = msg.syminfo || {};
+  return JSON.stringify([
+    String(msg.workspaceId || 'default'),
+    LOCKED_POLICY.runtimeVersion,
+    LOCKED_POLICY.policyVersion,
+    String(msg.chartTf || '60'),
+    String(s.ticker || msg.ticker || ''),
+    String(s.prefix || ''),
+    String(s.timezone || ''),
+    Number(s.mintick || 1),
+    Number(s.minmove || 1),
+    Number(s.pricescale || 1),
+    String(msg.code || '')
+  ]);
+}
+
+function putCompileCache(key, tr, bytes) {
+  if (bytes > LOCKED_POLICY.maxCompileBytes) return;
+  if (compileCache.has(key)) {
+    compileTotalBytes -= compileCache.get(key).bytes;
+    compileCache.delete(key);
+  }
+  while ((compileCache.size >= LOCKED_POLICY.maxCompileEntries || compileTotalBytes + bytes > LOCKED_POLICY.maxCompileBytes) && compileCache.size > 0) {
+    var oldestKey = compileCache.keys().next().value;
+    compileTotalBytes -= compileCache.get(oldestKey).bytes;
+    compileCache.delete(oldestKey);
+    workerMetrics.compileCacheEvictions++;
+  }
+  compileCache.set(key, { tr: tr, bytes: bytes });
+  compileTotalBytes += bytes;
+}
 
 self.onmessage = function (ev) {
   var msg = ev.data || {};
+  if (msg.type === 'CLEAR_COMPILE_CACHE') {
+    compileCache.clear();
+    compileTotalBytes = 0;
+    return;
+  }
   if (msg.type !== 'RUN') return;
 
   var jobId = msg.jobId;
@@ -41,23 +100,41 @@ self.onmessage = function (ev) {
     }
 
     var rt = self.ResinRuntime;
-    var transpileRes = rt.transpile(msg.code, {
-      chartTf: String(msg.chartTf || '60'),
-      syminfo: msg.syminfo
-    });
-    if (!transpileRes || transpileRes.ok === false) {
-      self.postMessage({
-        type: 'WORKER_ERROR',
-        jobId: jobId,
-        ok: false,
-        stage: 'COMPILE',
-        error: transpileRes && Array.isArray(transpileRes.errors) ? transpileRes.errors.join('; ') : 'TRANSPILE_FAILED'
+    var cKey = getCompileCacheKey(msg);
+    var cachedCompile = !msg.bypassCompileCache ? compileCache.get(cKey) : null;
+    var transpileRes = null;
+    var compileHit = false;
+
+    if (cachedCompile) {
+      compileCache.delete(cKey);
+      compileCache.set(cKey, cachedCompile);
+      transpileRes = cachedCompile.tr;
+      compileHit = true;
+      workerMetrics.compileCacheHits++;
+    } else {
+      workerMetrics.compileCacheMisses++;
+      workerMetrics.transpileCount++;
+      transpileRes = rt.transpile(msg.code, {
+        chartTf: String(msg.chartTf || '60'),
+        syminfo: msg.syminfo
       });
-      return;
+      if (!transpileRes || transpileRes.ok === false) {
+        self.postMessage({
+          type: 'WORKER_ERROR',
+          jobId: jobId,
+          ok: false,
+          stage: 'COMPILE',
+          error: transpileRes && Array.isArray(transpileRes.errors) ? transpileRes.errors.join('; ') : 'TRANSPILE_FAILED',
+          workerMetrics: Object.assign({}, workerMetrics)
+        });
+        return;
+      }
+      putCompileCache(cKey, transpileRes, estimateArtifactBytes(msg.code, transpileRes));
     }
     var t1 = performance.now();
 
     var budgetMs = Math.min(15000, Math.max(100, Number(msg.deadlineBudgetMs) || 2000));
+    workerMetrics.execCount++;
     var out = rt.run(transpileRes, msg.bars, {
       inputs: msg.inputs || {},
       limits: {
@@ -68,6 +145,7 @@ self.onmessage = function (ev) {
     });
     var t2 = performance.now();
 
+    workerMetrics.normalizeCount++;
     var normalized = self.FullNormalizer.normalizeFullOutput(out, msg.bars.time, transpileRes.warnings);
     var t3 = performance.now();
 
@@ -99,6 +177,8 @@ self.onmessage = function (ev) {
       jobId: jobId,
       ok: true,
       normalized: normalized,
+      compileCacheHit: compileHit,
+      workerMetrics: Object.assign({}, workerMetrics, { compileEntries: compileCache.size, compileBytes: compileTotalBytes }),
       timing: {
         compileMs: +(t1 - t0).toFixed(2),
         execMs: +(t2 - t1).toFixed(2),
@@ -113,7 +193,8 @@ self.onmessage = function (ev) {
       jobId: jobId,
       ok: false,
       stage: stage,
-      error: errMsg
+      error: errMsg,
+      workerMetrics: Object.assign({}, workerMetrics)
     });
   }
 };

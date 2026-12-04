@@ -2388,6 +2388,59 @@
       }
       return pineAdapter ? pineAdapter.renderNormalized(instanceId, normalized, opts) : { ok: false, reason: 'PINE_RENDERER_UNAVAILABLE' };
     },
+    executeAndRenderPine: async function (supervisor, instanceId, opts) {
+      if (!supervisor || typeof supervisor.executeWithCache !== 'function') return { ok: false, stage: 'SUPERVISOR_UNAVAILABLE' };
+      const reqTicker = state.ticker;
+      const reqTf = state.tf;
+      const candles = getVisibleCandles();
+      if (!candles.length) return { ok: false, stage: 'NO_CANDLES' };
+      const reqReplay = state.replay.active ? getReplayCutoffCloseEpoch(candles) : null;
+      const pineTf = reqTf === '1H' ? '60' : (reqTf === '1D' ? 'D' : reqTf);
+      const bars = {
+        time: candles.map((c) => (c.time > 1e11 ? c.time : c.time * 1000)),
+        open: candles.map((c) => c.open),
+        high: candles.map((c) => c.high),
+        low: candles.map((c) => c.low),
+        close: candles.map((c) => c.close),
+        volume: candles.map((c) => (c.volume === undefined ? null : c.volume))
+      };
+      const syminfo = (opts && opts.syminfo) || { ticker: reqTicker, prefix: 'IDX', timezone: 'Asia/Jakarta', mintick: 1, minmove: 1, pricescale: 1 };
+      const tExec0 = performance.now();
+      const execRes = await supervisor.executeWithCache({
+        accountId: state.userId || 'anon',
+        workspaceId: (opts && opts.workspaceId) || 'ws_' + (state.userId || 'anon'),
+        code: opts.code,
+        scriptRevision: (opts && opts.scriptRevision) || '1',
+        bars,
+        chartTf: pineTf,
+        ticker: reqTicker,
+        syminfo,
+        inputs: (opts && opts.inputs) || {},
+        replayCutoff: reqReplay,
+        bypassResultCache: Boolean(opts && opts.bypassResultCache),
+        bypassCompileCache: Boolean(opts && opts.bypassCompileCache),
+        deadlineBudgetMs: opts && opts.deadlineBudgetMs
+      });
+      const tExec1 = performance.now();
+      if (!execRes.ok) return execRes;
+      const curCandles = getVisibleCandles();
+      const curReplay = state.replay.active ? getReplayCutoffCloseEpoch(curCandles) : null;
+      if (state.ticker !== reqTicker || state.tf !== reqTf || curReplay !== reqReplay) {
+        return { ok: false, staleOrCancelled: true, stage: 'STALE_CHART_IDENTITY_REJECTED' };
+      }
+      const tRen0 = performance.now();
+      const ren = this.renderPineNormalized(instanceId, execRes.normalized, {
+        title: (opts && opts.title) || instanceId,
+        renderIdentity: { accountId: state.userId || 'anon', ticker: reqTicker, tf: reqTf, replayCutoff: reqReplay, cacheKey: execRes.cacheKey }
+      });
+      const tRen1 = performance.now();
+      return {
+        ...execRes,
+        renderOk: ren.ok,
+        renderMs: +(tRen1 - tRen0).toFixed(2),
+        totalOrchestratedMs: +(tRen1 - tExec0).toFixed(2)
+      };
+    },
     removePineInstance: function (instanceId) {
       return pineAdapter ? pineAdapter.removeInstance(instanceId) : false;
     },

@@ -30,6 +30,7 @@
     var currentWorkspaceId = null;
     var currentAccountId = 'anon';
     var jobCounter = 0;
+    var cacheRequestSeq = 0;
     var activeJob = null;
     var messageListenerAttached = false;
 
@@ -40,7 +41,16 @@
       staleOrWrongJobCount: 0,
       unexpectedOriginCount: 0,
       portsClosedCount: 0,
-      bootTimeoutsCount: 0
+      bootTimeoutsCount: 0,
+      validationCount: 0,
+      resultCacheLookups: 0,
+      resultCacheHits: 0,
+      resultCacheMisses: 0,
+      compileCacheHits: 0,
+      compileCacheMisses: 0,
+      transpileCount: 0,
+      execCount: 0,
+      normalizeCount: 0
     };
 
     var resultCache = cacheApi ? new cacheApi.ResultCacheStore({
@@ -152,10 +162,18 @@
           metrics.staleOrWrongJobCount++;
           return;
         }
+        if (msg.workerMetrics) {
+          metrics.transpileCount = msg.workerMetrics.transpileCount || metrics.transpileCount;
+          metrics.compileCacheHits = msg.workerMetrics.compileCacheHits || metrics.compileCacheHits;
+          metrics.compileCacheMisses = msg.workerMetrics.compileCacheMisses || metrics.compileCacheMisses;
+          metrics.execCount = msg.workerMetrics.execCount || metrics.execCount;
+          metrics.normalizeCount = msg.workerMetrics.normalizeCount || metrics.normalizeCount;
+        }
         if (msg.type === 'RESULT' && msg.ok && activeJob.expectedTimestamps) {
           try {
+            metrics.validationCount++;
             var validated = schemaApi.validateFullOutput(msg.normalized, activeJob.expectedTimestamps);
-            settleJob(activeJob, { ok: true, normalized: msg.normalized, bytes: validated.bytes, serialized: validated.serialized, timing: msg.timing || null });
+            settleJob(activeJob, { ok: true, normalized: msg.normalized, bytes: validated.bytes, serialized: validated.serialized, timing: msg.timing || null, compileCacheHit: Boolean(msg.compileCacheHit), workerMetrics: msg.workerMetrics || null });
           } catch (valErr) {
             settleJob(activeJob, { ok: false, stage: 'SCHEMA_VALIDATION', error: valErr.message });
           }
@@ -238,11 +256,12 @@
       return readyPromise;
     }
 
-    function runInWorker(params) {
+    function runInWorker(params, runOpts) {
       var cfg = resolveCfg();
       if (!cfg.enabled) {
         return Promise.resolve({ ok: false, stage: 'DISABLED_FAIL_CLOSED', error: 'PINE_DISABLED_FAIL_CLOSED' });
       }
+      var rOpts = runOpts || {};
       try {
         schemaApi.validateExecutionInput(params);
       } catch (inErr) {
@@ -269,6 +288,9 @@
       }
 
       return new Promise(function (resolve) {
+        var waitMs = Number.isInteger(rOpts.maxJobWallMs) && rOpts.maxJobWallMs > 0
+          ? rOpts.maxJobWallMs
+          : (Number.isInteger(opts.maxJobWallMs) && opts.maxJobWallMs > 0 ? opts.maxJobWallMs : (budgetMs + 800));
         var timer = setTimeout(function () {
           if (activeJob && activeJob.jobId === jobId) {
             metrics.terminationCount++;
@@ -282,7 +304,7 @@
             }
             settleJob(activeJob, { ok: false, cancelled: true, stage: 'SUPERVISOR_TIMEOUT' });
           }
-        }, budgetMs + 800);
+        }, waitMs);
 
         var job = {
           jobId: jobId,
@@ -307,7 +329,8 @@
             ticker: params.ticker,
             syminfo: params.syminfo,
             inputs: params.inputs || {},
-            deadlineBudgetMs: budgetMs
+            deadlineBudgetMs: budgetMs,
+            bypassCompileCache: Boolean(rOpts.bypassCompileCache)
           });
         }).catch(function (err) {
           if (activeJob && activeJob.jobId === jobId) {
@@ -339,9 +362,136 @@
       return bootSandbox({ workspaceId: 'ws_' + currentAccountId, clearStorage: true });
     }
 
+    async function executeWithCache(params) {
+      var cfg = resolveCfg();
+      if (!cfg.enabled) {
+        return { ok: false, hit: false, stage: 'DISABLED_FAIL_CLOSED', error: 'PINE_DISABLED_FAIL_CLOSED' };
+      }
+      if (!resultCache) {
+        return { ok: false, hit: false, stage: 'CACHE_UNAVAILABLE', error: 'CACHE_CONTRACT_MISSING' };
+      }
+
+      var myReqSeq = ++cacheRequestSeq;
+      var startAccount = String(params.accountId || currentAccountId);
+      var startGen = resultCache.generation;
+      var workerInput = {
+        workspaceId: params.workspaceId,
+        code: params.code,
+        bars: params.bars,
+        chartTf: String(params.chartTf),
+        ticker: params.ticker,
+        syminfo: params.syminfo,
+        inputs: params.inputs || {},
+        deadlineBudgetMs: params.deadlineBudgetMs
+      };
+      try {
+        schemaApi.validateExecutionInput(workerInput);
+      } catch (inErr) {
+        resultCache.stats.rejected++;
+        return { ok: false, hit: false, stage: 'INPUT_VALIDATION', error: inErr.message };
+      }
+
+      var tKey0 = performance.now();
+      var cacheKey;
+      try {
+        cacheKey = await resultCache.buildResultKey({
+          accountId: startAccount,
+          workspaceId: params.workspaceId,
+          code: params.code,
+          scriptRevision: params.scriptRevision,
+          ticker: params.ticker,
+          chartTf: String(params.chartTf),
+          syminfo: params.syminfo,
+          bars: params.bars,
+          adjustmentConvention: params.adjustmentConvention,
+          replayCutoff: params.replayCutoff,
+          inputs: params.inputs || {}
+        });
+      } catch (keyErr) {
+        resultCache.stats.rejected++;
+        return { ok: false, hit: false, stage: 'KEY_IDENTITY_ERROR', error: keyErr.message };
+      }
+      var tKey1 = performance.now();
+
+      if (startGen !== resultCache.generation || startAccount !== currentAccountId) {
+        resultCache.stats.staleDrops++;
+        return { ok: false, hit: false, staleOrCancelled: true, stage: 'STALE_BEFORE_LOOKUP' };
+      }
+
+      if (!params.bypassResultCache) {
+        metrics.resultCacheLookups++;
+        var tLk0 = performance.now();
+        var hitEntry = resultCache.get(cacheKey, startAccount);
+        var tLk1 = performance.now();
+        if (hitEntry) {
+          // Cancel obsolete in-flight Worker job so it cannot overwrite this HIT
+          if (activeJob && !activeJob.settled) {
+            settleJob(activeJob, { ok: false, cancelled: true, stage: 'CANCELLED_BY_CACHE_HIT' });
+            metrics.terminationCount++;
+            if (bootState === 'READY' && port) {
+              bootState = 'WAITING_READY';
+              readyPromise = new Promise(function (res, rej) { readyResolve = res; readyReject = rej; });
+              port.postMessage({ type: 'TERMINATE_AND_RECREATE', workspaceId: params.workspaceId });
+            }
+          }
+          metrics.resultCacheHits++;
+          var tVal0 = performance.now();
+          var parsed = JSON.parse(hitEntry.serialized);
+          metrics.validationCount++;
+          schemaApi.validateFullOutput(parsed, params.bars.time);
+          var tVal1 = performance.now();
+          return {
+            ok: true,
+            hit: true,
+            cacheKey: cacheKey,
+            outputHash: hitEntry.outputHash,
+            bytes: hitEntry.bytes,
+            normalized: parsed,
+            timing: {
+              keyGenMs: +(tKey1 - tKey0).toFixed(2),
+              lookupMs: +(tLk1 - tLk0).toFixed(2),
+              validateMs: +(tVal1 - tVal0).toFixed(2)
+            }
+          };
+        }
+        metrics.resultCacheMisses++;
+      }
+
+      var workerRes = await runInWorker(workerInput, { bypassCompileCache: Boolean(params.bypassCompileCache), maxJobWallMs: params.maxJobWallMs });
+      if (!workerRes.ok) {
+        resultCache.stats.rejected++;
+        return { ok: false, hit: false, cancelled: Boolean(workerRes.cancelled), stage: workerRes.stage, error: workerRes.error };
+      }
+
+      if (startGen !== resultCache.generation || startAccount !== currentAccountId || myReqSeq !== cacheRequestSeq) {
+        resultCache.stats.staleDrops++;
+        return { ok: false, hit: false, staleOrCancelled: true, stage: 'STALE_AFTER_EXEC' };
+      }
+
+      var outputHash = await cacheApi.sha256Hex(workerRes.serialized);
+      if (!params.bypassResultCache) {
+        resultCache.set(cacheKey, startAccount, workerRes.serialized, workerRes.bytes, outputHash);
+      }
+      return {
+        ok: true,
+        hit: false,
+        cacheKey: cacheKey,
+        outputHash: outputHash,
+        bytes: workerRes.bytes,
+        normalized: workerRes.normalized,
+        compileCacheHit: Boolean(workerRes.compileCacheHit),
+        workerMetrics: workerRes.workerMetrics || null,
+        timing: Object.assign({}, workerRes.timing || {}, { keyGenMs: +(tKey1 - tKey0).toFixed(2) })
+      };
+    }
+
     return Object.freeze({
       bootSandbox: bootSandbox,
       runInWorker: runInWorker,
+      executeWithCache: executeWithCache,
+      clearCompileCache: function () {
+        if (port && bootState === 'READY') port.postMessage({ type: 'CLEAR_COMPILE_CACHE' });
+      },
       teardown: teardown,
       switchAccountOrLogout: switchAccountOrLogout,
       getResultCache: function () { return resultCache; },
