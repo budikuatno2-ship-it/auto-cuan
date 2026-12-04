@@ -80,6 +80,42 @@ self.onmessage = function (ev) {
     });
     return;
   }
+  if (msg.type === 'COMPILE_ONLY') {
+    var cJobId = msg.jobId;
+    var ct0 = performance.now();
+    try {
+      var cRt = self.ResinRuntime;
+      var cTr = cRt.transpile(msg.code, { chartTf: String(msg.chartTf || '60'), syminfo: msg.syminfo });
+      var ct1 = performance.now();
+      if (!cTr || cTr.ok === false) {
+        self.postMessage({
+          type: 'COMPILE_RESULT', jobId: cJobId, ok: false, stage: 'COMPILE',
+          error: cTr && Array.isArray(cTr.errors) ? cTr.errors.join('; ') : 'TRANSPILE_FAILED',
+          jobDelta: { transpile: 1, compileCacheHit: 0, compileCacheMiss: 1, exec: 0, normalize: 0 },
+          workerMetrics: Object.assign({}, workerMetrics)
+        });
+        return;
+      }
+      workerMetrics.transpileCount++;
+      workerMetrics.compileCacheMisses++;
+      putCompileCache(getCompileCacheKey(msg), cTr, estimateArtifactBytes(msg.code, cTr));
+      self.postMessage({
+        type: 'COMPILE_RESULT', jobId: cJobId, ok: true,
+        warnings: cTr.warnings || [],
+        compileMs: +(ct1 - ct0).toFixed(2),
+        jobDelta: { transpile: 1, compileCacheHit: 0, compileCacheMiss: 1, exec: 0, normalize: 0 },
+        workerMetrics: Object.assign({}, workerMetrics, { compileEntries: compileCache.size, compileBytes: compileTotalBytes })
+      });
+    } catch (cErr) {
+      self.postMessage({
+        type: 'COMPILE_RESULT', jobId: cJobId, ok: false, stage: 'COMPILE',
+        error: cErr && cErr.message ? cErr.message : String(cErr),
+        jobDelta: { transpile: 1, compileCacheHit: 0, compileCacheMiss: 1, exec: 0, normalize: 0 },
+        workerMetrics: Object.assign({}, workerMetrics)
+      });
+    }
+    return;
+  }
   if (msg.type !== 'RUN') return;
 
   var jobId = msg.jobId;
@@ -186,6 +222,13 @@ self.onmessage = function (ev) {
       ok: true,
       normalized: normalized,
       compileCacheHit: compileHit,
+      jobDelta: {
+        transpile: compileHit ? 0 : 1,
+        compileCacheHit: compileHit ? 1 : 0,
+        compileCacheMiss: compileHit ? 0 : 1,
+        exec: 1,
+        normalize: 1
+      },
       workerMetrics: Object.assign({}, workerMetrics, { compileEntries: compileCache.size, compileBytes: compileTotalBytes }),
       timing: {
         compileMs: +(t1 - t0).toFixed(2),

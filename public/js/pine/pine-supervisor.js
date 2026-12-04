@@ -191,17 +191,21 @@
         return;
       }
 
-      if (msg.type === 'RESULT' || msg.type === 'WORKER_ERROR' || msg.type === 'RUNTIME_POLICY_ERROR') {
+      if (msg.type === 'RESULT' || msg.type === 'COMPILE_RESULT' || msg.type === 'WORKER_ERROR' || msg.type === 'RUNTIME_POLICY_ERROR') {
         if (!activeJob || msg.jobId !== activeJob.jobId || msg.workerGen !== currentWorkerGen) {
           metrics.staleOrWrongJobCount++;
           return;
         }
-        if (msg.workerMetrics) {
-          metrics.transpileCount = msg.workerMetrics.transpileCount || metrics.transpileCount;
-          metrics.compileCacheHits = msg.workerMetrics.compileCacheHits || metrics.compileCacheHits;
-          metrics.compileCacheMisses = msg.workerMetrics.compileCacheMisses || metrics.compileCacheMisses;
-          metrics.execCount = msg.workerMetrics.execCount || metrics.execCount;
-          metrics.normalizeCount = msg.workerMetrics.normalizeCount || metrics.normalizeCount;
+        if (msg.jobDelta) {
+          metrics.transpileCount += (msg.jobDelta.transpile || 0);
+          metrics.compileCacheHits += (msg.jobDelta.compileCacheHit || 0);
+          metrics.compileCacheMisses += (msg.jobDelta.compileCacheMiss || 0);
+          metrics.execCount += (msg.jobDelta.exec || 0);
+          metrics.normalizeCount += (msg.jobDelta.normalize || 0);
+        }
+        if (msg.type === 'COMPILE_RESULT') {
+          settleJob(activeJob, msg);
+          return;
         }
         if (msg.type === 'RESULT' && msg.ok && activeJob.expectedTimestamps) {
           try {
@@ -317,6 +321,18 @@
 
       bootSandbox({ workspaceId: job.workspaceId }).then(function () {
         if (!activeJob || activeJob.jobId !== job.jobId || job.settled) return;
+        if (job.isCompileOnly) {
+          port.postMessage({
+            type: 'COMPILE_ONLY',
+            jobId: job.jobId,
+            workspaceId: job.workspaceId,
+            code: job.params.code,
+            chartTf: String(job.params.chartTf || '60'),
+            ticker: job.params.ticker || 'SYN',
+            syminfo: job.params.syminfo
+          });
+          return;
+        }
         port.postMessage({
           schemaVersion: POLICY.schemaVersion,
           type: 'RUN',
@@ -616,9 +632,41 @@
       return bootSandbox({ workspaceId: 'ws_' + currentAccountId, clearStorage: true });
     }
 
+    function compileOnly(params) {
+      var cfg = resolveCfg();
+      if (!cfg.enabled) {
+        return Promise.resolve({ ok: false, stage: 'DISABLED_FAIL_CLOSED', error: 'PINE_DISABLED_FAIL_CLOSED' });
+      }
+      var codeStr = String((params && params.code) || '');
+      var codeBytes = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(codeStr).length : codeStr.length;
+      if (!codeStr || codeBytes > POLICY.maxCodeBytes) {
+        return Promise.resolve({ ok: false, stage: 'INPUT_VALIDATION', error: !codeStr ? 'EMPTY_CODE' : 'CODE_TOO_LARGE' });
+      }
+      var ownerId = String((params && params.instanceId) || '__editor_compile__');
+      var workspaceId = String((params && params.workspaceId) || ('ws_' + currentAccountId));
+      var jobId = ++jobCounter;
+      cancelOwnerWork(ownerId, 'SUPERSEDED_COMPILE');
+      return new Promise(function (resolve) {
+        var job = {
+          jobId: jobId,
+          ownerId: ownerId,
+          workspaceId: workspaceId,
+          isCompileOnly: true,
+          params: { code: codeStr, chartTf: String((params && params.chartTf) || '60'), ticker: (params && params.ticker) || 'WOWS', syminfo: (params && params.syminfo) || { ticker: 'WOWS', prefix: 'IDX', timezone: 'Asia/Jakarta', mintick: 1, minmove: 1, pricescale: 1 } },
+          waitMs: 4000,
+          timer: null,
+          settled: false,
+          resolve: resolve
+        };
+        if (!activeJob) dispatchJob(job);
+        else jobQueue.push(job);
+      });
+    }
+
     return Object.freeze({
       bootSandbox: bootSandbox,
       runInWorker: runInWorker,
+      compileOnly: compileOnly,
       executeWithCache: executeWithCache,
       cancelInstance: cancelInstance,
       clearCompileCache: clearCompileCache,

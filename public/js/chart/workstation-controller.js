@@ -104,7 +104,148 @@
   let mainChart = null, dualChartA = null, dualChartB = null, candleSeries = null, pineAdapter = null;
   let dualSeriesA = null, dualSeriesB = null, dualCandlesA = [], dualCandlesB = [], dualPineAdapterA = null, dualPineAdapterB = null;
   const activePineSpecs = new Map();
+  const pineHiddenInstances = new Set();
+  const pineInstanceSettingsOpen = new Set();
   let pineRuntimeSupervisor = null;
+  let pineEditorController = null;
+  let pineUiLoadPromise = null;
+  let pineInstanceSeq = 0;
+
+  function isPineFeatureEnabled() {
+    try {
+      return Boolean(root.ACPineConfig && root.ACPineConfig.resolveRuntimeConfig().enabled);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[data-ac-lazy-src="${src}"]`);
+      if (existing) {
+        if (existing.getAttribute('data-ac-loaded') === '1') return resolve();
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.setAttribute('data-ac-lazy-src', src);
+      s.onload = () => { s.setAttribute('data-ac-loaded', '1'); resolve(); };
+      s.onerror = () => reject(new Error(`Failed to load ${src}`));
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensurePineUiLoaded() {
+    if (!isPineFeatureEnabled()) return Promise.resolve(false);
+    if (root.ACPineLibraryStore && root.ACPineEditor) return Promise.resolve(true);
+    if (!pineUiLoadPromise) {
+      pineUiLoadPromise = (async () => {
+        if (!root.ACPineLibraryStore) await loadScriptOnce('/js/pine/pine-library-store.js');
+        if (!root.ACPineEditor) await loadScriptOnce('/js/pine/pine-editor.js');
+        return Boolean(root.ACPineLibraryStore && root.ACPineEditor);
+      })().catch((err) => {
+        pineUiLoadPromise = null;
+        throw err;
+      });
+    }
+    return pineUiLoadPromise;
+  }
+
+  function ensurePineSupervisor() {
+    if (!isPineFeatureEnabled() || !root.ACPineSupervisor) return null;
+    if (!pineRuntimeSupervisor) {
+      pineRuntimeSupervisor = root.ACPineSupervisor.createSupervisor();
+      if (typeof pineRuntimeSupervisor.switchAccountOrLogout === 'function') {
+        pineRuntimeSupervisor.switchAccountOrLogout(state.userId || 'anon');
+      }
+    }
+    return pineRuntimeSupervisor;
+  }
+
+  async function applyPineSpecToChart(hostEl, spec) {
+    const sup = ensurePineSupervisor();
+    if (!sup || !spec || !spec.instanceId) return { ok: false, error: 'RUNTIME_DISABLED' };
+    if (pineHiddenInstances.has(spec.instanceId)) {
+      activePineSpecs.set(spec.instanceId, { ...spec });
+      root.ACChartWorkstation?.removePineInstance?.(spec.instanceId);
+      return { ok: true, hidden: true, instanceId: spec.instanceId };
+    }
+    let res;
+    if (state.dualMode) {
+      const r1 = await root.ACChartWorkstation.renderPineOnDualChart('1D', sup, spec.instanceId, spec);
+      const r2 = await root.ACChartWorkstation.renderPineOnDualChart('1H', sup, spec.instanceId, spec);
+      res = r2.ok ? r2 : r1;
+    } else {
+      res = await root.ACChartWorkstation.executeAndRenderPine(sup, spec.instanceId, spec);
+    }
+    if (res && res.ok) {
+      activePineSpecs.set(spec.instanceId, { ...spec });
+    }
+    return res;
+  }
+
+  async function ensurePineEditorController(hostEl) {
+    const ok = await ensurePineUiLoaded();
+    if (!ok || !root.ACPineEditor) return null;
+    const editorHost = hostEl?.querySelector('#acCwPineEditorHost');
+    if (!editorHost) return null;
+    if (!pineEditorController) {
+      pineEditorController = root.ACPineEditor.createEditorController({
+        libraryStore: root.ACPineLibraryStore,
+        getAccountId: () => state.userId || 'anon',
+        onCompile: async ({ code, revision }) => {
+          const sup = ensurePineSupervisor();
+          if (!sup) return { ok: false, error: 'RUNTIME_DISABLED' };
+          return sup.compileOnly({ code, scriptRevision: String(revision || 1), accountId: state.userId || 'anon' });
+        },
+        onApplyChart: async ({ scriptId, name, code, revision, instanceId: passedInstanceId, activeInstanceId }) => {
+          const instanceId = passedInstanceId || activeInstanceId || `pine_${scriptId || 'unsaved'}_${++pineInstanceSeq}`;
+          const prev = activePineSpecs.get(instanceId);
+          const schema = root.ACPineLibraryStore ? root.ACPineLibraryStore.parseInputSchema(code) : [];
+          const nextInputs = {};
+          schema.forEach((f) => {
+            if (prev && prev.inputs && Object.prototype.hasOwnProperty.call(prev.inputs, f.id)) {
+              nextInputs[f.id] = prev.inputs[f.id];
+            } else {
+              nextInputs[f.id] = f.defaultValue;
+            }
+          });
+          const spec = {
+            instanceId,
+            scriptId: scriptId || null,
+            title: name || 'Untitled Indicator',
+            code,
+            scriptRevision: String(revision || 1),
+            inputs: nextInputs
+          };
+          const res = await applyPineSpecToChart(hostEl, spec);
+          if (state.indManagerOpen) renderIndicatorManager(hostEl);
+          return { ...res, instanceId };
+        },
+        onStop: (instanceId) => {
+          if (pineRuntimeSupervisor && instanceId) pineRuntimeSupervisor.cancelInstance(instanceId);
+        },
+        onLibraryChanged: () => {
+          if (state.indManagerOpen && containerRef) renderIndicatorManager(containerRef);
+        },
+        onScriptDeleted: (scriptId) => {
+          Array.from(activePineSpecs.values()).forEach((sp) => {
+            if (sp.scriptId === scriptId) {
+              root.ACChartWorkstation?.unregisterActivePineIndicator?.(pineRuntimeSupervisor, sp.instanceId);
+              pineHiddenInstances.delete(sp.instanceId);
+              pineInstanceSettingsOpen.delete(sp.instanceId);
+            }
+          });
+          if (state.indManagerOpen && containerRef) renderIndicatorManager(containerRef);
+        }
+      });
+    }
+    pineEditorController.mount(editorHost);
+    return pineEditorController;
+  }
   let chartCreationCount = 0, chartDisposalCount = 0;
   let drawingSession = null, resizeObserver = null, dualResizeObserver = null, themeObserver = null;
   let fetchController = null, dualFetchController = null, univFetchController = null;
@@ -1290,6 +1431,13 @@
       updateOhlcvStrip(hostEl, primaryBars, null, ind1D);
       renderInspectorContent(hostEl, primaryBars, ind1D, pat1D, getEffectivePlan(primaryBars));
     }
+    if (activePineSpecs.size && pineRuntimeSupervisor) {
+      Array.from(activePineSpecs.values()).forEach((sp) => {
+        if (pineHiddenInstances.has(sp.instanceId)) return;
+        root.ACChartWorkstation?.renderPineOnDualChart?.('1D', pineRuntimeSupervisor, sp.instanceId, sp);
+        root.ACChartWorkstation?.renderPineOnDualChart?.('1H', pineRuntimeSupervisor, sp.instanceId, sp);
+      });
+    }
 
     requestAnimationFrame(() => resizeChartsToContainer());
     setTimeout(() => resizeChartsToContainer(), 80);
@@ -1479,6 +1627,70 @@
           `</div>`;
         }).join('');
 
+    let pineSectionHtml = '';
+    if (isPineFeatureEnabled()) {
+      const store = root.ACPineLibraryStore;
+      const acct = state.userId || 'anon';
+      const savedScripts = store ? store.listScripts(acct) : [];
+      const activeSpecs = Array.from(activePineSpecs.values());
+      const activeRows = activeSpecs.map((sp) => {
+        const isHidden = pineHiddenInstances.has(sp.instanceId);
+        const isSetOpen = pineInstanceSettingsOpen.has(sp.instanceId);
+        const schema = store ? store.parseInputSchema(sp.code) : [];
+        const settingsHtml = isSetOpen
+          ? `<div style="width:100%;margin-top:6px;padding:8px;background:var(--ac-bg-subtle,rgba(0,0,0,0.03));border-radius:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;" data-pine-settings="${escapeHtml(sp.instanceId)}">` +
+              (schema.length
+                ? schema.map((f) => {
+                    const curVal = sp.inputs && Object.prototype.hasOwnProperty.call(sp.inputs, f.id) ? sp.inputs[f.id] : f.defaultValue;
+                    if (f.type === 'bool') {
+                      return `<label style="display:flex;align-items:center;gap:4px;font-size:0.75rem;"><input type="checkbox" data-pine-in="${escapeHtml(sp.instanceId)}:${escapeHtml(f.id)}" data-pine-type="bool" ${curVal ? 'checked' : ''}><span>${escapeHtml(f.title)}</span></label>`;
+                    }
+                    const inpType = (f.type === 'int' || f.type === 'float') ? 'number' : (f.type === 'color' ? 'color' : 'text');
+                    const stepAttr = f.type === 'float' ? 'step="any"' : (f.type === 'int' ? 'step="1"' : '');
+                    return `<label style="display:flex;align-items:center;gap:4px;font-size:0.75rem;"><span>${escapeHtml(f.title)}</span><input type="${inpType}" ${stepAttr} data-pine-in="${escapeHtml(sp.instanceId)}:${escapeHtml(f.id)}" data-pine-type="${escapeHtml(f.type)}" value="${escapeHtml(curVal)}" style="width:${inpType === 'color' ? '32px' : '72px'};padding:2px 5px;border:1px solid var(--ac-border-control);border-radius:4px;"></label>`;
+                  }).join('') + `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" data-pine-apply-in="${escapeHtml(sp.instanceId)}">Terapkan</button>`
+                : `<span style="font-size:0.75rem;color:var(--ac-text-muted);">Tidak ada parameter input.* pada skrip ini.</span>`) +
+            `</div>`
+          : '';
+        return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--ac-border-hairline);font-size:0.8rem;" data-pine-active-row="${escapeHtml(sp.instanceId)}">` +
+          `<div><strong>${escapeHtml(sp.title)}</strong> <span class="ac-pill ac-pill-ok">Aktif</span></div>` +
+          `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
+            `<button type="button" class="ac-cw-btn" data-pine-eye="${escapeHtml(sp.instanceId)}" style="min-height:28px;padding:2px 7px;">${isHidden ? 'Tampilkan' : 'Sembunyi'}</button>` +
+            `<button type="button" class="ac-cw-btn" data-pine-cfg="${escapeHtml(sp.instanceId)}" aria-expanded="${isSetOpen}" style="min-height:28px;padding:2px 7px;">Pengaturan</button>` +
+            `<button type="button" class="ac-cw-btn" data-pine-edit-inst="${escapeHtml(sp.instanceId)}" style="min-height:28px;padding:2px 7px;">Buka di Editor</button>` +
+            `<button type="button" class="ac-cw-btn" data-pine-rm="${escapeHtml(sp.instanceId)}" aria-label="Hapus ${escapeHtml(sp.title)}" style="min-height:28px;padding:2px 7px;">×</button>` +
+          `</div>` +
+          settingsHtml +
+        `</div>`;
+      }).join('');
+
+      const savedRows = store
+        ? (savedScripts.length
+            ? savedScripts.map((s) =>
+                `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--ac-border-hairline);font-size:0.8rem;" data-pine-saved-row="${escapeHtml(s.scriptId)}">` +
+                  `<div><strong>${escapeHtml(s.name)}</strong> <span class="ac-pill ac-pill-neutral">rev ${Number(s.revision) || 1}</span></div>` +
+                  `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
+                    `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" data-pine-add-lib="${escapeHtml(s.scriptId)}">+ Tambah ke Chart</button>` +
+                    `<button type="button" class="ac-cw-btn" data-pine-open-lib="${escapeHtml(s.scriptId)}" style="min-height:28px;padding:2px 7px;">Edit</button>` +
+                    `<button type="button" class="ac-cw-btn" data-pine-dup-lib="${escapeHtml(s.scriptId)}" style="min-height:28px;padding:2px 7px;">Duplikat</button>` +
+                    `<button type="button" class="ac-cw-btn" data-pine-del-lib="${escapeHtml(s.scriptId)}" style="min-height:28px;padding:2px 7px;">Hapus</button>` +
+                  `</div>` +
+                `</div>`
+              ).join('')
+            : `<div style="font-size:0.78rem;color:var(--ac-text-muted);padding:4px 0;">Belum ada skrip Pine tersimpan untuk akun ini.</div>`)
+        : `<div style="font-size:0.78rem;color:var(--ac-text-muted);padding:4px 0;">Memuat Indikator Saya (Pine)...</div>`;
+
+      pineSectionHtml =
+        `<div class="ac-cw-pine-lib-sec" id="acCwPineMyIndicators" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ac-border-hairline);">` +
+          `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">` +
+            `<strong>Indikator Saya (Pine)</strong>` +
+            `<button type="button" class="ac-btn ac-btn-primary ac-btn-sm" id="cwPineOpenEditorFromMgrBtn">+ Editor Pine</button>` +
+          `</div>` +
+          (activeRows ? `<div style="margin-bottom:6px;">${activeRows}</div>` : '') +
+          `<div>${savedRows}</div>` +
+        `</div>`;
+    }
+
     return `<section class="ac-cw-ind-modal" id="acCwIndModal" role="dialog" aria-label="Indicator Manager dan Pengatur Pola">` +
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">` +
         `<strong>Indicator &amp; Pattern Manager (Konfigurasi Live)</strong>` +
@@ -1491,6 +1703,7 @@
         cats.map((c) => `<button type="button" class="ac-cw-btn" data-ind-cat="${c}" aria-pressed="${state.indCategory === c}">${c}</button>`).join('') +
       `</div>` +
       `<div>${bodyHtml}</div>` +
+      pineSectionHtml +
     `</section>`;
   }
 
@@ -1733,6 +1946,112 @@
       if (cb.checked) state.activePatterns.add(id); else state.activePatterns.delete(id);
       if (!state.dualMode) renderMainChart(hostEl);
     }));
+
+    if (isPineFeatureEnabled()) {
+      if (!root.ACPineLibraryStore) {
+        ensurePineUiLoaded().then(() => { if (state.indManagerOpen && containerRef) renderIndicatorManager(containerRef); });
+      }
+      slot.querySelector('#cwPineOpenEditorFromMgrBtn')?.addEventListener('click', async () => {
+        const ctrl = await ensurePineEditorController(hostEl);
+        const editorHost = hostEl.querySelector('#acCwPineEditorHost');
+        if (ctrl && editorHost) {
+          ctrl.open(editorHost);
+          hostEl.querySelector('#cwPineEditorBtn')?.setAttribute('aria-pressed', 'true');
+        }
+      });
+      slot.querySelectorAll('[data-pine-eye]').forEach((b) => b.addEventListener('click', async () => {
+        const iid = b.getAttribute('data-pine-eye');
+        if (pineHiddenInstances.has(iid)) pineHiddenInstances.delete(iid); else pineHiddenInstances.add(iid);
+        const sp = activePineSpecs.get(iid);
+        if (sp) await applyPineSpecToChart(hostEl, sp);
+        renderIndicatorManager(hostEl);
+      }));
+      slot.querySelectorAll('[data-pine-cfg]').forEach((b) => b.addEventListener('click', () => {
+        const iid = b.getAttribute('data-pine-cfg');
+        if (pineInstanceSettingsOpen.has(iid)) pineInstanceSettingsOpen.delete(iid); else pineInstanceSettingsOpen.add(iid);
+        renderIndicatorManager(hostEl);
+      }));
+      slot.querySelectorAll('[data-pine-apply-in]').forEach((b) => b.addEventListener('click', async () => {
+        const iid = b.getAttribute('data-pine-apply-in');
+        const sp = activePineSpecs.get(iid);
+        if (!sp) return;
+        const box = slot.querySelector(`[data-pine-settings="${CSS.escape(iid)}"]`);
+        const nextInputs = { ...(sp.inputs || {}) };
+        box?.querySelectorAll('[data-pine-in]').forEach((inp) => {
+          const [, key] = inp.getAttribute('data-pine-in').split(':');
+          const typ = inp.getAttribute('data-pine-type');
+          if (typ === 'bool') nextInputs[key] = Boolean(inp.checked);
+          else if (typ === 'int') nextInputs[key] = parseInt(inp.value, 10) || 0;
+          else if (typ === 'float') nextInputs[key] = parseFloat(inp.value) || 0;
+          else nextInputs[key] = String(inp.value || '');
+        });
+        const nextSpec = { ...sp, inputs: nextInputs };
+        await applyPineSpecToChart(hostEl, nextSpec);
+        renderIndicatorManager(hostEl);
+      }));
+      slot.querySelectorAll('[data-pine-edit-inst]').forEach((b) => b.addEventListener('click', async () => {
+        const iid = b.getAttribute('data-pine-edit-inst');
+        const sp = activePineSpecs.get(iid);
+        if (!sp) return;
+        const ctrl = await ensurePineEditorController(hostEl);
+        const editorHost = hostEl.querySelector('#acCwPineEditorHost');
+        if (ctrl && editorHost) {
+          ctrl.open(editorHost, { id: sp.scriptId, name: sp.title, source: sp.code, revision: Number(sp.scriptRevision) || 1 }, iid);
+          hostEl.querySelector('#cwPineEditorBtn')?.setAttribute('aria-pressed', 'true');
+        }
+      }));
+      slot.querySelectorAll('[data-pine-rm]').forEach((b) => b.addEventListener('click', () => {
+        const iid = b.getAttribute('data-pine-rm');
+        pineHiddenInstances.delete(iid);
+        pineInstanceSettingsOpen.delete(iid);
+        root.ACChartWorkstation?.unregisterActivePineIndicator?.(pineRuntimeSupervisor, iid);
+        renderIndicatorManager(hostEl);
+      }));
+      slot.querySelectorAll('[data-pine-add-lib]').forEach((b) => b.addEventListener('click', async () => {
+        const sid = b.getAttribute('data-pine-add-lib');
+        const s = root.ACPineLibraryStore?.getScript(state.userId || 'anon', sid);
+        if (!s) return;
+        const instanceId = `pine_${s.scriptId}_${++pineInstanceSeq}`;
+        const schema = root.ACPineLibraryStore.parseInputSchema(s.source);
+        const inputs = {};
+        schema.forEach((f) => { inputs[f.id] = f.defaultValue; });
+        await applyPineSpecToChart(hostEl, {
+          instanceId,
+          scriptId: s.scriptId,
+          title: s.name,
+          code: s.source,
+          scriptRevision: String(s.revision || 1),
+          inputs
+        });
+        renderIndicatorManager(hostEl);
+      }));
+      slot.querySelectorAll('[data-pine-open-lib]').forEach((b) => b.addEventListener('click', async () => {
+        const sid = b.getAttribute('data-pine-open-lib');
+        const s = root.ACPineLibraryStore?.getScript(state.userId || 'anon', sid);
+        if (!s) return;
+        const ctrl = await ensurePineEditorController(hostEl);
+        const editorHost = hostEl.querySelector('#acCwPineEditorHost');
+        if (ctrl && editorHost) {
+          ctrl.open(editorHost, s, null);
+          hostEl.querySelector('#cwPineEditorBtn')?.setAttribute('aria-pressed', 'true');
+        }
+      }));
+      slot.querySelectorAll('[data-pine-dup-lib]').forEach((b) => b.addEventListener('click', async () => {
+        const sid = b.getAttribute('data-pine-dup-lib');
+        await root.ACPineLibraryStore?.duplicateScript(state.userId || 'anon', sid);
+        renderIndicatorManager(hostEl);
+      }));
+      slot.querySelectorAll('[data-pine-del-lib]').forEach((b) => b.addEventListener('click', () => {
+        const sid = b.getAttribute('data-pine-del-lib');
+        root.ACPineLibraryStore?.deleteScript(state.userId || 'anon', sid);
+        Array.from(activePineSpecs.values()).forEach((sp) => {
+          if (sp.scriptId === sid) {
+            root.ACChartWorkstation?.unregisterActivePineIndicator?.(pineRuntimeSupervisor, sp.instanceId);
+          }
+        });
+        renderIndicatorManager(hostEl);
+      }));
+    }
     if (prevSearchActive) {
       const inp = slot.querySelector('#cwIndSearchInp');
       if (inp) {
@@ -1848,6 +2167,7 @@
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwAutoFitBtn" title="Auto-Fit Skala Harga">Fit Y</button>` +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwRefreshBtn" title="Segarkan Data Pasar (Lewati Cache)">Segarkan</button>` +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwIndMgrBtn" aria-pressed="false">Indikator &amp; Pola</button>` +
+            (isPineFeatureEnabled() ? `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwPineEditorBtn" aria-pressed="false">Editor Pine</button>` : '') +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwDualBtn" aria-pressed="false">Dual 1D+1H</button>` +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwReplayBtn" aria-pressed="false">Replay</button>` +
             `<button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" id="cwCsvBtn">CSV</button>` +
@@ -1899,12 +2219,14 @@
           `<div class="ac-cw-mob-tabs">` +
             `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobFullscreenBtn">${isFs ? 'Keluar' : 'Layar Penuh'}</button>` +
             `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobIndBtn">Indikator &amp; Pola</button>` +
+            (isPineFeatureEnabled() ? `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobPineBtn">Editor Pine</button>` : '') +
             `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobDualBtn">Dual 1D+1H</button>` +
             `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobReplayBtn">Replay</button>` +
           `</div>` +
 
           `<aside class="ac-cw-inspector" id="acCwInspectorBody" aria-label="Panel Rencana Trading dan Pola"></aside>` +
         `</div>` +
+        (isPineFeatureEnabled() ? `<div id="acCwPineEditorHost"></div>` : '') +
       `</div>`;
 
     // Bind persistent shell handlers ONCE
@@ -1939,6 +2261,28 @@
     };
     hostEl.querySelector('#cwIndMgrBtn')?.addEventListener('click', toggleIndMgr);
     hostEl.querySelector('#cwMobIndBtn')?.addEventListener('click', toggleIndMgr);
+
+    if (isPineFeatureEnabled()) {
+      const togglePineEditor = async () => {
+        const preEditorHost = hostEl.querySelector('#acCwPineEditorHost');
+        const hadDockBefore = Boolean(preEditorHost && preEditorHost.querySelector('#acPineEditorDock'));
+        const ctrl = await ensurePineEditorController(hostEl);
+        const editorHost = hostEl.querySelector('#acCwPineEditorHost');
+        if (!ctrl || !editorHost) return;
+        const st = ctrl.getState();
+        const dockEl = editorHost.querySelector('#acPineEditorDock');
+        const isVisible = Boolean(hadDockBefore && dockEl && !dockEl.hidden);
+        if (st.open && isVisible) {
+          ctrl.close();
+          hostEl.querySelector('#cwPineEditorBtn')?.setAttribute('aria-pressed', 'false');
+        } else {
+          ctrl.open(editorHost);
+          hostEl.querySelector('#cwPineEditorBtn')?.setAttribute('aria-pressed', 'true');
+        }
+      };
+      hostEl.querySelector('#cwPineEditorBtn')?.addEventListener('click', togglePineEditor);
+      hostEl.querySelector('#cwMobPineBtn')?.addEventListener('click', togglePineEditor);
+    }
 
     const toggleDual = () => {
       state.dualMode = !state.dualMode;
@@ -2203,6 +2547,12 @@
       const nextIdent = cacheIdentity();
       if (lastCacheIdentity && lastCacheIdentity !== nextIdent) {
         clearAllCaches();
+        pineHiddenInstances.clear();
+        pineInstanceSettingsOpen.clear();
+        if (pineEditorController) { try { pineEditorController.close(); } catch (_) {} }
+        if (pineRuntimeSupervisor || activePineSpecs.size) {
+          root.ACChartWorkstation?.cleanupPineSession?.(pineRuntimeSupervisor, state.userId || 'anon');
+        }
       }
       lastCacheIdentity = nextIdent;
       if (appState?.ticker) state.ticker = normalizeChartTicker(appState.ticker, state.ticker);
@@ -2408,7 +2758,6 @@
       const candles = getVisibleCandles();
       if (!candles.length) return { ok: false, stage: 'NO_CANDLES' };
       const reqReplay = state.replay.active ? getReplayCutoffCloseEpoch(candles) : null;
-      const fp = `${candles.length}:${candles[0]?.time}:${candles[candles.length - 1]?.time}:${candles[candles.length - 1]?.close}:${candles[candles.length - 1]?.volume ?? 0}`;
       const pineTf = reqTf === '1H' ? '60' : (reqTf === '1D' ? 'D' : reqTf);
       const bars = {
         time: candles.map((c) => (c.time > 1e11 ? c.time : c.time * 1000)),
@@ -2418,6 +2767,9 @@
         close: candles.map((c) => c.close),
         volume: candles.map((c) => (c.volume === undefined ? null : c.volume))
       };
+      const fp = root.ACPineCacheContract
+        ? await root.ACPineCacheContract.sha256Hex(JSON.stringify(bars))
+        : `${candles.length}:${candles[0]?.time}:${candles[candles.length - 1]?.time}:${candles[candles.length - 1]?.close}:${candles[candles.length - 1]?.volume ?? 0}`;
       const syminfo = (opts && opts.syminfo) || { ticker: reqTicker, prefix: 'IDX', timezone: 'Asia/Jakarta', mintick: 1, minmove: 1, pricescale: 1 };
       const tExec0 = performance.now();
       const execRes = await supervisor.executeWithCache({
@@ -2440,7 +2792,17 @@
       if (!execRes.ok) return execRes;
       const curCandles = getVisibleCandles();
       const curReplay = state.replay.active ? getReplayCutoffCloseEpoch(curCandles) : null;
-      const curFp = curCandles.length ? `${curCandles.length}:${curCandles[0]?.time}:${curCandles[curCandles.length - 1]?.time}:${curCandles[curCandles.length - 1]?.close}:${curCandles[curCandles.length - 1]?.volume ?? 0}` : '';
+      const curBars = {
+        time: curCandles.map((c) => (c.time > 1e11 ? c.time : c.time * 1000)),
+        open: curCandles.map((c) => c.open),
+        high: curCandles.map((c) => c.high),
+        low: curCandles.map((c) => c.low),
+        close: curCandles.map((c) => c.close),
+        volume: curCandles.map((c) => (c.volume === undefined ? null : c.volume))
+      };
+      const curFp = curCandles.length
+        ? (root.ACPineCacheContract ? await root.ACPineCacheContract.sha256Hex(JSON.stringify(curBars)) : `${curCandles.length}:${curCandles[curCandles.length - 1]?.close}`)
+        : '';
       if ((state.userId || 'anon') !== reqAccount || state.ticker !== reqTicker || state.tf !== reqTf || curReplay !== reqReplay || chartCreationCount !== reqChartGen || curFp !== fp) {
         return { ok: false, staleOrCancelled: true, stage: 'STALE_CHART_IDENTITY_REJECTED' };
       }
@@ -2474,21 +2836,28 @@
         close: candles.map((c) => c.close),
         volume: candles.map((c) => (c.volume === undefined ? null : c.volume))
       };
-      const syminfo = (opts && opts.syminfo) || { ticker: state.ticker, prefix: 'IDX', timezone: 'Asia/Jakarta', mintick: 1, minmove: 1, pricescale: 1 };
+      const reqDualTicker = state.ticker;
+      const reqDualAccount = state.userId || 'anon';
+      const reqDualChartGen = chartCreationCount;
+      const syminfo = (opts && opts.syminfo) || { ticker: reqDualTicker, prefix: 'IDX', timezone: 'Asia/Jakarta', mintick: 1, minmove: 1, pricescale: 1 };
+      const dualFp = root.ACPineCacheContract ? await root.ACPineCacheContract.sha256Hex(JSON.stringify(bars)) : String(candles.length);
       const execRes = await supervisor.executeWithCache({
         instanceId: `dual_${paneKey}_${instanceId}`,
-        accountId: reqAccount,
-        workspaceId: (opts && opts.workspaceId) || 'ws_' + reqAccount,
+        accountId: reqDualAccount,
+        workspaceId: (opts && opts.workspaceId) || 'ws_' + reqDualAccount,
         code: opts.code,
         scriptRevision: (opts && opts.scriptRevision) || '1',
         bars,
         chartTf: pineTf,
-        ticker: state.ticker,
+        ticker: reqDualTicker,
         syminfo,
         inputs: (opts && opts.inputs) || {},
         replayCutoff: state.replay.active ? getReplayCutoffCloseEpoch(getVisibleCandles()) : null
       });
       if (!execRes.ok) return execRes;
+      if ((state.userId || 'anon') !== reqDualAccount || state.ticker !== reqDualTicker || chartCreationCount !== reqDualChartGen || !state.dualMode) {
+        return { ok: false, staleOrCancelled: true, stage: 'STALE_DUAL_IDENTITY_REJECTED' };
+      }
       if (!root.ACPineOverlayRenderer) return { ok: false, stage: 'PINE_RENDERER_UNAVAILABLE' };
       if (is1D && !dualPineAdapterA) {
         dualPineAdapterA = root.ACPineOverlayRenderer.createPineOverlayAdapter({ getChart: () => dualChartA, getCandleSeries: () => dualSeriesA, getBox: () => containerRef?.querySelector('#acCwDual1D'), getCandles: () => dualCandlesA, LightweightCharts: root.LightweightCharts });
@@ -2508,9 +2877,19 @@
       if (supervisor && typeof supervisor.cancelInstance === 'function') supervisor.cancelInstance(instanceId);
       this.removePineInstance(instanceId);
     },
+    cleanupPineSession: async function (supervisor, newAccountId) {
+      activePineSpecs.clear();
+      this.clearPineOverlays();
+      if (dualPineAdapterA) { try { dualPineAdapterA.destroy(); } catch (_) {} dualPineAdapterA = null; }
+      if (dualPineAdapterB) { try { dualPineAdapterB.destroy(); } catch (_) {} dualPineAdapterB = null; }
+      if (supervisor && typeof supervisor.switchAccountOrLogout === 'function') {
+        return supervisor.switchAccountOrLogout(newAccountId || 'anon');
+      }
+      return { cleared: true };
+    },
     syncActivePineIndicators: async function () {
       if (!pineRuntimeSupervisor || !activePineSpecs.size) return [];
-      const specs = Array.from(activePineSpecs.values());
+      const specs = Array.from(activePineSpecs.values()).filter((sp) => !pineHiddenInstances.has(sp.instanceId));
       return Promise.all(specs.map((sp) => this.executeAndRenderPine(pineRuntimeSupervisor, sp.instanceId, sp)));
     },
     removePineInstance: function (instanceId) {
