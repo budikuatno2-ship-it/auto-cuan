@@ -2887,7 +2887,11 @@
       const targetSeries = is1D ? dualSeriesA : dualSeriesB;
       const targetBox = containerRef?.querySelector(is1D ? '#acCwDual1D' : '#acCwDual1H');
       const candles = is1D ? dualCandlesA : dualCandlesB;
-      if (!targetChart || !targetSeries || !targetBox || !candles.length || !supervisor) return { ok: false, stage: 'DUAL_CHART_NOT_READY' };
+      if (!targetChart || !targetSeries || !targetBox || !candles.length || !supervisor) {
+        if (is1D && dualPineAdapterA) { try { dualPineAdapterA.clearAll(); } catch (_) {} }
+        if (!is1D && dualPineAdapterB) { try { dualPineAdapterB.clearAll(); } catch (_) {} }
+        return { ok: false, stage: 'DUAL_CHART_NOT_READY' };
+      }
       const pineTf = is1D ? 'D' : '60';
       const reqAccount = state.userId || 'anon';
       const bars = {

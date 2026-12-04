@@ -71,12 +71,13 @@ body.ac-route-chart .ac-workspace {
   max-width: calc(100vw - 24px);
   max-height: 360px;
   overflow-y: auto;
-  z-index: 45;
+  z-index: 950;
   background: var(--ac-surface);
+  color: var(--ac-ink);
   border: 1px solid var(--ac-border-strong);
   border-radius: 8px;
   padding: 8px;
-  box-shadow: 0 10px 26px rgba(14, 25, 34, 0.16);
+  box-shadow: var(--shadow-2, 0 10px 26px rgba(14, 25, 34, 0.16));
 }
 .ac-cw-univ-item {
   width: 100%;
@@ -625,7 +626,9 @@ body.ac-route-chart .ac-workspace {
   min-height: 34px;
   gap: 3px 5px;
   flex-wrap: nowrap;
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 30;
 }
 .ac-cw-shell.is-fullscreen .ac-cw-h1,
 .ac-cw-shell.is-fullscreen [aria-label="Pilih Mode"] {
@@ -801,14 +804,20 @@ body.ac-route-chart .ac-workspace {
   min-height: 240px;
 }
 
+.ac-cw-shell.is-pine-editor-open:not(.is-fullscreen) #acCwPineEditorHost:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 @media (max-height: 850px) and (min-width: 769px) {
   .ac-cw-shell.is-pine-editor-open:not(.is-fullscreen) .ac-cw-chart-box {
     height: 240px;
     min-height: 200px;
   }
   .ac-cw-shell.is-pine-editor-open .ac-pine-dock:not(.is-collapsed):not(.is-focus) {
-    height: 185px !important;
-    min-height: 145px !important;
+    min-height: 185px;
   }
 }
 

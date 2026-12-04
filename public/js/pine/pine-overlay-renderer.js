@@ -7,6 +7,7 @@
   'use strict';
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
+  var adapterSeq = 0;
 
   function elSvg(tag, attrs) {
     var n = root.document.createElementNS(SVG_NS, tag);
@@ -24,6 +25,8 @@
   function createPineOverlayAdapter(deps) {
     var instances = new Map();
     var svgEl = null;
+    var clipRectEl = null;
+    var clipId = 'acPineClip_' + (++adapterSeq);
     var tableHostEl = null;
     var unsubRange = null;
     var resizeObs = null;
@@ -42,17 +45,28 @@
     function ensureOverlayHosts() {
       var box = getBox();
       if (!box) return null;
+      try {
+        if (root.getComputedStyle && root.getComputedStyle(box).position === 'static') {
+          box.style.position = 'relative';
+        }
+      } catch (_) {}
       if (!svgEl || !box.contains(svgEl)) {
         svgEl = root.document.createElementNS(SVG_NS, 'svg');
-        svgEl.setAttribute('id', 'acCwPineSvg');
         svgEl.setAttribute('class', 'ac-pine-svg');
-        svgEl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:4;';
+        svgEl.setAttribute('data-pine-svg', clipId);
+        svgEl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden;z-index:4;';
+        var defs = elSvg('defs');
+        var cp = elSvg('clipPath', { id: clipId });
+        clipRectEl = elSvg('rect', { x: 0, y: 0, width: box.clientWidth || 780, height: box.clientHeight || 420 });
+        cp.appendChild(clipRectEl);
+        defs.appendChild(cp);
+        svgEl.appendChild(defs);
         box.appendChild(svgEl);
       }
       if (!tableHostEl || !box.contains(tableHostEl)) {
         tableHostEl = root.document.createElement('div');
-        tableHostEl.setAttribute('id', 'acCwPineTableHost');
-        tableHostEl.style.cssText = 'position:absolute;top:10px;right:74px;z-index:6;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:340px;';
+        tableHostEl.setAttribute('class', 'ac-pine-table-host');
+        tableHostEl.style.cssText = 'position:absolute;top:10px;right:74px;z-index:6;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:min(340px,calc(100% - 84px));max-height:calc(100% - 28px);overflow:hidden;';
         box.appendChild(tableHostEl);
       }
       return { box: box, svg: svgEl, tableHost: tableHostEl };
@@ -169,8 +183,10 @@
       if (!hosts || !chart || !cs || !candles.length || !inst.normalized) return;
 
       if (!inst.svgGroup || !hosts.svg.contains(inst.svgGroup)) {
-        inst.svgGroup = elSvg('g', { 'data-pine-instance': inst.instanceId });
+        inst.svgGroup = elSvg('g', { 'data-pine-instance': inst.instanceId, 'clip-path': 'url(#' + clipId + ')' });
         hosts.svg.appendChild(inst.svgGroup);
+      } else {
+        inst.svgGroup.setAttribute('clip-path', 'url(#' + clipId + ')');
       }
       var g = inst.svgGroup;
       var frag = root.document.createDocumentFragment();
@@ -183,6 +199,14 @@
 
       var boxW = hosts.box.clientWidth || 780;
       var boxH = hosts.box.clientHeight || 420;
+      var rightAxisW = 0;
+      var timeAxisH = 26;
+      try { rightAxisW = chart.priceScale('right').width() || 0; } catch (_) {}
+      try { timeAxisH = chart.timeScale().height() || 26; } catch (_) {}
+      if (clipRectEl) {
+        clipRectEl.setAttribute('width', String(Math.max(1, boxW - rightAxisW)));
+        clipRectEl.setAttribute('height', String(Math.max(1, boxH - timeAxisH)));
+      }
       var placedLabels = [];
       var overlapCount = 0;
       var clippedCount = 0;
