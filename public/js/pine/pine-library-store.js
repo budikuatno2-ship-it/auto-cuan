@@ -21,15 +21,25 @@
 
   function withAccountLock(accountId, fn) {
     var acct = String(accountId || 'anon');
-    var prev = accountLocks.get(acct) || Promise.resolve();
-    var next = prev.then(fn, fn);
-    var tail = next.then(function () {
-      if (accountLocks.get(acct) === tail) accountLocks.delete(acct);
-    }, function () {
-      if (accountLocks.get(acct) === tail) accountLocks.delete(acct);
-    });
-    accountLocks.set(acct, tail);
-    return next;
+    var runInTab = function () {
+      var prev = accountLocks.get(acct) || Promise.resolve();
+      var exec = function () {
+        var locksApi = root && root.navigator && root.navigator.locks;
+        if (locksApi && typeof locksApi.request === 'function') {
+          return locksApi.request('ac_pine_lib_lock_' + acct, fn);
+        }
+        return fn();
+      };
+      var next = prev.then(exec, exec);
+      var tail = next.then(function () {
+        if (accountLocks.get(acct) === tail) accountLocks.delete(acct);
+      }, function () {
+        if (accountLocks.get(acct) === tail) accountLocks.delete(acct);
+      });
+      accountLocks.set(acct, tail);
+      return next;
+    };
+    return runInTab();
   }
 
   function utf8Bytes(str) {

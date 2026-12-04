@@ -165,17 +165,11 @@
     return pineRuntimeSupervisor;
   }
 
-  const ohlcvHashMemo = new Map();
   async function getBarsSha256(bars, candles) {
     if (!root.ACPineCacheContract || !candles || !candles.length) {
       return candles && candles.length ? `${candles.length}:${candles[0]?.time}:${candles[candles.length - 1]?.time}:${candles[candles.length - 1]?.close}:${candles[candles.length - 1]?.volume ?? 0}` : '';
     }
-    const memoKey = `${candles.length}|${candles[0]?.time}|${candles[candles.length - 1]?.time}|${candles[candles.length - 1]?.close}|${candles[candles.length - 1]?.volume ?? 0}`;
-    if (ohlcvHashMemo.has(memoKey)) return ohlcvHashMemo.get(memoKey);
-    const hex = await root.ACPineCacheContract.sha256Hex(JSON.stringify(bars));
-    if (ohlcvHashMemo.size >= 6) ohlcvHashMemo.delete(ohlcvHashMemo.keys().next().value);
-    ohlcvHashMemo.set(memoKey, hex);
-    return hex;
+    return root.ACPineCacheContract.sha256Hex(JSON.stringify(bars));
   }
 
   async function applyPineSpecToChart(hostEl, spec) {
@@ -2922,7 +2916,17 @@
         replayCutoff: state.replay.active ? getReplayCutoffCloseEpoch(getVisibleCandles()) : null
       });
       if (!execRes.ok) return execRes;
-      if ((state.userId || 'anon') !== reqDualAccount || state.ticker !== reqDualTicker || chartCreationCount !== reqDualChartGen || !state.dualMode) {
+      const dualCandlesNow = is1D ? dualCandlesA : dualCandlesB;
+      const curDualBars = {
+        time: dualCandlesNow.map((c) => (c.time > 1e11 ? c.time : c.time * 1000)),
+        open: dualCandlesNow.map((c) => c.open),
+        high: dualCandlesNow.map((c) => c.high),
+        low: dualCandlesNow.map((c) => c.low),
+        close: dualCandlesNow.map((c) => c.close),
+        volume: dualCandlesNow.map((c) => (c.volume === undefined ? null : c.volume))
+      };
+      const curDualFp = root.ACPineCacheContract ? await root.ACPineCacheContract.sha256Hex(JSON.stringify(curDualBars)) : String(dualCandlesNow.length);
+      if ((state.userId || 'anon') !== reqDualAccount || state.ticker !== reqDualTicker || chartCreationCount !== reqDualChartGen || !state.dualMode || curDualFp !== dualFp) {
         return { ok: false, staleOrCancelled: true, stage: 'STALE_DUAL_IDENTITY_REJECTED' };
       }
       if (!root.ACPineOverlayRenderer) return { ok: false, stage: 'PINE_RENDERER_UNAVAILABLE' };
@@ -2946,7 +2950,6 @@
     },
     cleanupPineSession: async function (supervisor, newAccountId) {
       activePineSpecs.clear();
-      ohlcvHashMemo.clear();
       this.clearPineOverlays();
       if (dualPineAdapterA) { try { dualPineAdapterA.destroy(); } catch (_) {} dualPineAdapterA = null; }
       if (dualPineAdapterB) { try { dualPineAdapterB.destroy(); } catch (_) {} dualPineAdapterB = null; }

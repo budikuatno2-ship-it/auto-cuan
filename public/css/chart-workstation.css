@@ -801,6 +801,17 @@ body.ac-route-chart .ac-workspace {
   min-height: 240px;
 }
 
+@media (max-height: 850px) and (min-width: 769px) {
+  .ac-cw-shell.is-pine-editor-open:not(.is-fullscreen) .ac-cw-chart-box {
+    height: 240px;
+    min-height: 200px;
+  }
+  .ac-cw-shell.is-pine-editor-open .ac-pine-dock:not(.is-collapsed):not(.is-focus) {
+    height: 185px !important;
+    min-height: 145px !important;
+  }
+}
+
 .ac-cw-shell.is-fullscreen .ac-cw-replay-bar {
   border-radius: 0;
   border-left: 0;
