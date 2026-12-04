@@ -175,6 +175,26 @@
       };
     }
 
+    function getMainPaneHeight(chart, box, fallbackH) {
+      try {
+        if (chart && typeof chart.panes === 'function') {
+          var panes = chart.panes();
+          if (panes && panes[0] && typeof panes[0].getHeight === 'function') {
+            var ph = panes[0].getHeight();
+            if (Number.isFinite(ph) && ph > 20) return ph;
+          }
+        }
+      } catch (_) {}
+      try {
+        var firstPaneCanvas = box.querySelector('.tv-lightweight-charts table tr:first-child td canvas');
+        if (firstPaneCanvas) {
+          var r = firstPaneCanvas.getBoundingClientRect();
+          if (r && r.height > 20) return Math.round(r.height);
+        }
+      } catch (_) {}
+      return fallbackH;
+    }
+
     function renderSvgForInstance(inst) {
       var hosts = ensureOverlayHosts();
       var chart = getChart();
@@ -203,9 +223,14 @@
       var timeAxisH = 26;
       try { rightAxisW = chart.priceScale('right').width() || 0; } catch (_) {}
       try { timeAxisH = chart.timeScale().height() || 26; } catch (_) {}
+      var pane0H = getMainPaneHeight(chart, hosts.box, Math.max(1, boxH - timeAxisH));
+      var plotW = Math.max(1, boxW - rightAxisW);
       if (clipRectEl) {
-        clipRectEl.setAttribute('width', String(Math.max(1, boxW - rightAxisW)));
-        clipRectEl.setAttribute('height', String(Math.max(1, boxH - timeAxisH)));
+        clipRectEl.setAttribute('width', String(plotW));
+        clipRectEl.setAttribute('height', String(Math.max(1, pane0H)));
+      }
+      if (hosts.tableHost) {
+        hosts.tableHost.style.maxHeight = Math.max(60, pane0H - 16) + 'px';
       }
       var placedLabels = [];
       var overlapCount = 0;
@@ -233,7 +258,7 @@
           if (x0 === null || x1 === null) continue;
           var left = Math.min(x0, x1);
           var w = Math.max(1, Math.abs(x1 - x0));
-          frag.appendChild(elSvg('rect', { x: left.toFixed(1), y: 0, width: w.toFixed(1), height: boxH, fill: col, 'fill-opacity': '0.22' }));
+          frag.appendChild(elSvg('rect', { x: left.toFixed(1), y: 0, width: w.toFixed(1), height: pane0H, fill: col, 'fill-opacity': '0.22' }));
         }
       }
 
@@ -349,8 +374,10 @@
             for (var li = 0; li < lines.length; li++) if (lines[li].length > longest) longest = lines[li].length;
             var pillW = Math.min(260, Math.max(54, longest * 6.8 + 14));
             var pillH = lines.length * 14 + 10;
-            var clampedX = Math.max(4, Math.min(boxW - pillW - 64, px - pillW / 2));
-            var clampedY = Math.max(4, Math.min(boxH - pillH - 28, py - pillH / 2));
+            var maxLabelX = Math.max(4, plotW - pillW - 6);
+            var maxLabelY = Math.max(4, pane0H - pillH - 4);
+            var clampedX = Math.max(4, Math.min(maxLabelX, px - pillW / 2));
+            var clampedY = Math.max(4, Math.min(maxLabelY, py - pillH / 2));
             var bestX = clampedX;
             var bestY = clampedY;
             var foundFree = false;
@@ -358,8 +385,8 @@
             var dySteps = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5];
             for (var dxi = 0; dxi < dxSteps.length && !foundFree; dxi++) {
               for (var dyi = 0; dyi < dySteps.length && !foundFree; dyi++) {
-                var candX = Math.max(4, Math.min(boxW - pillW - 64, clampedX + dxSteps[dxi]));
-                var candY = Math.max(4, Math.min(boxH - pillH - 28, clampedY + dySteps[dyi] * (pillH + 4)));
+                var candX = Math.max(4, Math.min(maxLabelX, clampedX + dxSteps[dxi]));
+                var candY = Math.max(4, Math.min(maxLabelY, clampedY + dySteps[dyi] * (pillH + 4)));
                 var hit = false;
                 for (var plIdx = 0; plIdx < placedLabels.length; plIdx++) {
                   var ob = placedLabels[plIdx];
@@ -373,12 +400,12 @@
               }
             }
             if (!foundFree) overlapCount++;
-            if (bestX < 4 || bestX + pillW > boxW - 60 || bestY < 4 || bestY + pillH > boxH - 4) clippedCount++;
+            if (bestX < 4 || bestX + pillW > plotW || bestY < 4 || bestY + pillH > pane0H) clippedCount++;
             clampedX = bestX;
             clampedY = bestY;
             placedLabels.push({ x: clampedX, y: clampedY, w: pillW, h: pillH });
 
-            if (Math.abs(clampedX + pillW / 2 - px) > 8) {
+            if (Math.abs(clampedX + pillW / 2 - px) > 8 || Math.abs(clampedY + pillH / 2 - py) > 8) {
               frag.appendChild(elSvg('line', {
                 x1: px.toFixed(1), y1: py.toFixed(1),
                 x2: (clampedX + pillW / 2).toFixed(1), y2: (clampedY + pillH / 2).toFixed(1),
