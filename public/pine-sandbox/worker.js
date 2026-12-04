@@ -7,6 +7,8 @@ var LOCKED_POLICY = Object.freeze({
   policyVersion: 'pol-f3-1.0',
   allowMatrixAlgebra: false,
   allowStrategy: false,
+  maxCodeBytes: 262144,
+  maxCodeLines: 20000,
   maxBars: 1000,
   maxOutputBytes: 1048576,
   maxPlots: 200,
@@ -14,6 +16,19 @@ var LOCKED_POLICY = Object.freeze({
   maxCompileEntries: 16,
   maxCompileBytes: 2097152
 });
+
+function preflightCodeCheck(code) {
+  if (typeof code !== 'string' || !code.length) return 'EMPTY_CODE';
+  var bytes = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(code).length : code.length * 2;
+  if (bytes > LOCKED_POLICY.maxCodeBytes) return 'CODE_BYTES_EXCEEDED';
+  var lines = 1;
+  var pos = -1;
+  while ((pos = code.indexOf('\n', pos + 1)) !== -1) {
+    lines++;
+    if (lines > LOCKED_POLICY.maxCodeLines) return 'CODE_LINES_EXCEEDED';
+  }
+  return null;
+}
 
 var compileCache = new Map();
 var compileTotalBytes = 0;
@@ -84,6 +99,15 @@ self.onmessage = function (ev) {
     var cJobId = msg.jobId;
     var ct0 = performance.now();
     try {
+      if (msg.limits !== undefined || msg.policy !== undefined) {
+        self.postMessage({ type: 'COMPILE_RESULT', jobId: cJobId, ok: false, stage: 'POLICY_OVERRIDE_FORBIDDEN', error: 'USER_POLICY_OVERRIDE_REJECTED' });
+        return;
+      }
+      var cPrefErr = preflightCodeCheck(msg.code);
+      if (cPrefErr) {
+        self.postMessage({ type: 'COMPILE_RESULT', jobId: cJobId, ok: false, stage: 'PREFLIGHT_CODE_LIMIT', error: cPrefErr });
+        return;
+      }
       var cRt = self.ResinRuntime;
       var cTr = cRt.transpile(msg.code, { chartTf: String(msg.chartTf || '60'), syminfo: msg.syminfo });
       var ct1 = performance.now();
@@ -128,6 +152,18 @@ self.onmessage = function (ev) {
         ok: false,
         stage: 'POLICY_OVERRIDE_FORBIDDEN',
         error: 'USER_POLICY_OVERRIDE_REJECTED'
+      });
+      return;
+    }
+
+    var rPrefErr = preflightCodeCheck(msg.code);
+    if (rPrefErr) {
+      self.postMessage({
+        type: 'RUNTIME_POLICY_ERROR',
+        jobId: jobId,
+        ok: false,
+        stage: 'PREFLIGHT_CODE_LIMIT',
+        error: rPrefErr
       });
       return;
     }

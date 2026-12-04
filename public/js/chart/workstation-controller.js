@@ -166,8 +166,9 @@
   }
 
   async function getBarsSha256(bars, candles) {
-    if (!root.ACPineCacheContract || !candles || !candles.length) {
-      return candles && candles.length ? `${candles.length}:${candles[0]?.time}:${candles[candles.length - 1]?.time}:${candles[candles.length - 1]?.close}:${candles[candles.length - 1]?.volume ?? 0}` : '';
+    if (!candles || !candles.length) return '';
+    if (!root.ACPineCacheContract || typeof root.ACPineCacheContract.sha256Hex !== 'function') {
+      throw new Error('PINE_CRYPTO_HASH_UNAVAILABLE');
     }
     return root.ACPineCacheContract.sha256Hex(JSON.stringify(bars));
   }
@@ -2901,7 +2902,10 @@
       const reqDualAccount = state.userId || 'anon';
       const reqDualChartGen = chartCreationCount;
       const syminfo = (opts && opts.syminfo) || { ticker: reqDualTicker, prefix: 'IDX', timezone: 'Asia/Jakarta', mintick: 1, minmove: 1, pricescale: 1 };
-      const dualFp = root.ACPineCacheContract ? await root.ACPineCacheContract.sha256Hex(JSON.stringify(bars)) : String(candles.length);
+      if (!root.ACPineCacheContract || typeof root.ACPineCacheContract.sha256Hex !== 'function') {
+        return { ok: false, stage: 'PINE_CRYPTO_HASH_UNAVAILABLE' };
+      }
+      const dualFp = await root.ACPineCacheContract.sha256Hex(JSON.stringify(bars));
       const execRes = await supervisor.executeWithCache({
         instanceId: `dual_${paneKey}_${instanceId}`,
         accountId: reqDualAccount,
@@ -2925,7 +2929,7 @@
         close: dualCandlesNow.map((c) => c.close),
         volume: dualCandlesNow.map((c) => (c.volume === undefined ? null : c.volume))
       };
-      const curDualFp = root.ACPineCacheContract ? await root.ACPineCacheContract.sha256Hex(JSON.stringify(curDualBars)) : String(dualCandlesNow.length);
+      const curDualFp = await root.ACPineCacheContract.sha256Hex(JSON.stringify(curDualBars));
       if ((state.userId || 'anon') !== reqDualAccount || state.ticker !== reqDualTicker || chartCreationCount !== reqDualChartGen || !state.dualMode || curDualFp !== dualFp) {
         return { ok: false, staleOrCancelled: true, stage: 'STALE_DUAL_IDENTITY_REJECTED' };
       }

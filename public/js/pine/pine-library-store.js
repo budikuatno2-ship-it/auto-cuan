@@ -116,6 +116,10 @@
     if (!opts || !opts.forceReset) {
       var pre = readBucketState(acct, st);
       if (!pre.ok) return { ok: false, error: pre.error, corrupt: Boolean(pre.corrupt) };
+      var expectedRev = Number(bucket.bucketRev) || 0;
+      if (pre.bucket && Number(pre.bucket.bucketRev) !== expectedRev) {
+        return { ok: false, error: 'CONCURRENT_WRITE_CONFLICT' };
+      }
     }
     var nextBucket = Object.assign({}, bucket, {
       schemaVersion: SCHEMA_VERSION,
