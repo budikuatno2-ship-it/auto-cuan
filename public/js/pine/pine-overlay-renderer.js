@@ -173,10 +173,13 @@
         hosts.svg.appendChild(inst.svgGroup);
       }
       var g = inst.svgGroup;
-      while (g.firstChild) g.removeChild(g.firstChild);
+      var frag = root.document.createDocumentFragment();
 
       var viz = inst.normalized.viz;
-      if (!viz.overlay) return; // SVG overlays bind directly to main candle price scale (pane 0)
+      if (!viz.overlay) {
+        g.replaceChildren();
+        return; // SVG overlays bind directly to main candle price scale (pane 0)
+      }
 
       var boxW = hosts.box.clientWidth || 780;
       var boxH = hosts.box.clientHeight || 420;
@@ -186,12 +189,19 @@
       var coords = computeCoords(chart, cs, candles);
       var xCoord = function (v, xloc) { return xloc === 'bar_time' ? coords.xBarTime(v) : coords.xIdx(v); };
 
-      // 1. bgcolors
+      var visRange = null;
+      try { visRange = chart.timeScale().getVisibleLogicalRange(); } catch (_) {}
+      var visFrom = visRange && Number.isFinite(visRange.from) ? Math.max(0, Math.floor(visRange.from) - 3) : 0;
+      var visTo = visRange && Number.isFinite(visRange.to) ? Math.min(candles.length - 1, Math.ceil(visRange.to) + 3) : (candles.length - 1);
+
+      // 1. bgcolors (culled to visible range)
       for (var bgi = 0; bgi < viz.bgcolors.length; bgi++) {
         var bg = viz.bgcolors[bgi];
         var cols = bg.colors || [];
         var off = bg.offset || 0;
-        for (var i = 0; i < candles.length; i++) {
+        var bgStart = Math.max(0, visFrom - off);
+        var bgEnd = Math.min(candles.length - 1, visTo - off);
+        for (var i = bgStart; i <= bgEnd; i++) {
           var col = cols[i] || bg.color;
           if (!col) continue;
           var x0 = coords.xIdx(i + off - 0.5);
@@ -199,11 +209,11 @@
           if (x0 === null || x1 === null) continue;
           var left = Math.min(x0, x1);
           var w = Math.max(1, Math.abs(x1 - x0));
-          g.appendChild(elSvg('rect', { x: left.toFixed(1), y: 0, width: w.toFixed(1), height: boxH, fill: col, 'fill-opacity': '0.22' }));
+          frag.appendChild(elSvg('rect', { x: left.toFixed(1), y: 0, width: w.toFixed(1), height: boxH, fill: col, 'fill-opacity': '0.22' }));
         }
       }
 
-      // 2. fills between two plots or hlines
+      // 2. fills between two plots (culled to visible range)
       for (var fi = 0; fi < viz.fills.length; fi++) {
         var fl = viz.fills[fi];
         var fCol = fl.color || 'rgba(59, 130, 246, 0.16)';
@@ -213,7 +223,7 @@
           if (pA && pB) {
             var topPts = [];
             var botPts = [];
-            for (var pi = 0; pi < candles.length; pi++) {
+            for (var pi = visFrom; pi <= visTo; pi++) {
               var va = pA.values[pi];
               var vb = pB.values[pi];
               if (va === null || vb === null) continue;
@@ -225,17 +235,19 @@
               botPts.unshift(px.toFixed(1) + ',' + yb.toFixed(1));
             }
             if (topPts.length >= 2) {
-              g.appendChild(elSvg('polygon', { points: topPts.concat(botPts).join(' '), fill: fCol, stroke: 'none' }));
+              frag.appendChild(elSvg('polygon', { points: topPts.concat(botPts).join(' '), fill: fCol, stroke: 'none' }));
             }
           }
         }
       }
 
-      // 3. shapes / chars / arrows
+      // 3. shapes / chars / arrows (culled to visible range)
       for (var si = 0; si < viz.shapes.length; si++) {
         var sh = viz.shapes[si];
         var sOff = sh.offset || 0;
-        for (var k = 0; k < candles.length; k++) {
+        var shStart = Math.max(0, visFrom - sOff);
+        var shEnd = Math.min(candles.length - 1, visTo - sOff);
+        for (var k = shStart; k <= shEnd; k++) {
           if (!sh.condition[k]) continue;
           var sx = coords.xIdx(k + sOff);
           var priceAnchor = sh.location === 'belowbar' ? candles[k].low : candles[k].high;
@@ -243,11 +255,11 @@
           if (sx === null || sy === null) continue;
           var sCol = (sh.colors && sh.colors[k]) || sh.color || '#2563EB';
           var dy = sh.location === 'belowbar' ? 12 : -12;
-          g.appendChild(elSvg('circle', { cx: sx.toFixed(1), cy: (sy + dy).toFixed(1), r: 4, fill: sCol }));
+          frag.appendChild(elSvg('circle', { cx: sx.toFixed(1), cy: (sy + dy).toFixed(1), r: 4, fill: sCol }));
           if (sh.text) {
             var stxt = elSvg('text', { x: sx.toFixed(1), y: (sy + dy + (dy > 0 ? 12 : -7)).toFixed(1), 'text-anchor': 'middle', fill: sh.textcolor || sCol, 'font-size': '10', 'font-weight': '600' });
             stxt.textContent = sh.text;
-            g.appendChild(stxt);
+            frag.appendChild(stxt);
           }
         }
       }
@@ -255,14 +267,16 @@
       for (var ci = 0; ci < viz.chars.length; ci++) {
         var ch = viz.chars[ci];
         var cOff = ch.offset || 0;
-        for (var ck = 0; ck < candles.length; ck++) {
+        var chStart = Math.max(0, visFrom - cOff);
+        var chEnd = Math.min(candles.length - 1, visTo - cOff);
+        for (var ck = chStart; ck <= chEnd; ck++) {
           if (!ch.condition[ck]) continue;
           var cx = coords.xIdx(ck + cOff);
           var cy = coords.yPrice(ch.location === 'belowbar' ? candles[ck].low : candles[ck].high);
           if (cx === null || cy === null) continue;
           var ctxt = elSvg('text', { x: cx.toFixed(1), y: (cy + (ch.location === 'belowbar' ? 14 : -10)).toFixed(1), 'text-anchor': 'middle', fill: (ch.colors && ch.colors[ck]) || ch.color || '#0F172A', 'font-size': '11', 'font-weight': '700' });
           ctxt.textContent = ch.char || '*';
-          g.appendChild(ctxt);
+          frag.appendChild(ctxt);
         }
       }
 
@@ -280,7 +294,7 @@
             var ry = Math.min(by1, by2);
             var rw = Math.max(2, Math.abs(bx2 - bx1));
             var rh = Math.max(2, Math.abs(by2 - by1));
-            g.appendChild(elSvg('rect', {
+            frag.appendChild(elSvg('rect', {
               x: rx.toFixed(1), y: ry.toFixed(1), width: rw.toFixed(1), height: rh.toFixed(1),
               fill: bs.bgcolor || 'rgba(16,185,129,0.12)',
               stroke: bs.border_color || '#10B981',
@@ -295,7 +309,7 @@
           var ly2 = coords.yPrice(ls.y2);
           if (lx1 !== null && ly1 !== null && lx2 !== null && ly2 !== null) {
             var dash = ls.style === 'dashed' ? '6 4' : (ls.style === 'dotted' ? '2 3' : null);
-            g.appendChild(elSvg('line', {
+            frag.appendChild(elSvg('line', {
               x1: lx1.toFixed(1), y1: ly1.toFixed(1), x2: lx2.toFixed(1), y2: ly2.toFixed(1),
               stroke: ls.color || '#0284C7', 'stroke-width': ls.width || 1.5, 'stroke-dasharray': dash
             }));
@@ -341,13 +355,13 @@
             placedLabels.push({ x: clampedX, y: clampedY, w: pillW, h: pillH });
 
             if (Math.abs(clampedX + pillW / 2 - px) > 8) {
-              g.appendChild(elSvg('line', {
+              frag.appendChild(elSvg('line', {
                 x1: px.toFixed(1), y1: py.toFixed(1),
                 x2: (clampedX + pillW / 2).toFixed(1), y2: (clampedY + pillH / 2).toFixed(1),
                 stroke: lbs.color || '#475569', 'stroke-width': 1, 'stroke-dasharray': '2 2'
               }));
             }
-            g.appendChild(elSvg('rect', {
+            frag.appendChild(elSvg('rect', {
               x: clampedX.toFixed(1), y: clampedY.toFixed(1), width: pillW.toFixed(1), height: pillH.toFixed(1),
               rx: 5, fill: lbs.color || '#1E293B', 'fill-opacity': '0.92'
             }));
@@ -357,11 +371,12 @@
                 fill: lbs.textcolor || '#FFFFFF', 'font-size': '11', 'font-family': 'Inter, system-ui, sans-serif'
               });
               tEl.textContent = lines[lt];
-              g.appendChild(tEl);
+              frag.appendChild(tEl);
             }
           }
         }
       }
+      g.replaceChildren(frag);
       lastLabelLayout = { placedCount: placedLabels.length, overlapCount: overlapCount, clippedCount: clippedCount };
     }
 
