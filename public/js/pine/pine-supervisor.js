@@ -15,6 +15,7 @@
 
     var POLICY = configApi.LOCKED_POLICY;
     var bootTimeoutMs = Number.isInteger(opts.bootTimeoutMs) && opts.bootTimeoutMs > 0 ? opts.bootTimeoutMs : POLICY.bootTimeoutMs;
+    var MAX_QUEUE_LEN = 16;
 
     var iframe = null;
     var port = null;
@@ -30,8 +31,12 @@
     var currentWorkspaceId = null;
     var currentAccountId = 'anon';
     var jobCounter = 0;
-    var cacheRequestSeq = 0;
     var activeJob = null;
+    var jobQueue = [];
+    var ownerSeqMap = new Map();
+    var removedOwners = new Set();
+    var clearReqCounter = 0;
+    var pendingClears = new Map();
     var messageListenerAttached = false;
 
     var metrics = {
@@ -48,6 +53,7 @@
       resultCacheMisses: 0,
       compileCacheHits: 0,
       compileCacheMisses: 0,
+      compileCacheClears: 0,
       transpileCount: 0,
       execCount: 0,
       normalizeCount: 0
@@ -76,6 +82,11 @@
         port = null;
         metrics.portsClosedCount++;
       }
+      pendingClears.forEach(function (entry) {
+        clearTimeout(entry.timer);
+        entry.resolve({ cleared: false, reason: 'PORT_CLOSED' });
+      });
+      pendingClears.clear();
     }
 
     function destroyIframe() {
@@ -95,9 +106,21 @@
         clearTimeout(job.timer);
         job.timer = null;
       }
-      if (activeJob && activeJob.jobId === job.jobId) activeJob = null;
+      var wasActive = activeJob && activeJob.jobId === job.jobId;
+      if (wasActive) activeJob = null;
       job.resolve(result);
+      if (wasActive) pumpQueue();
       return true;
+    }
+
+    function pumpQueue() {
+      if (activeJob || !jobQueue.length) return;
+      var nextJob = jobQueue.shift();
+      if (!nextJob || nextJob.settled) {
+        pumpQueue();
+        return;
+      }
+      dispatchJob(nextJob);
     }
 
     function rejectPendingBoot(reason) {
@@ -140,6 +163,17 @@
         return;
       }
 
+      if (msg.type === 'COMPILE_CACHE_CLEARED') {
+        var clr = pendingClears.get(msg.requestId);
+        if (clr) {
+          clearTimeout(clr.timer);
+          pendingClears.delete(msg.requestId);
+          metrics.compileCacheClears++;
+          clr.resolve({ cleared: true, clearedEntries: msg.clearedEntries || 0, clearedBytes: msg.clearedBytes || 0 });
+        }
+        return;
+      }
+
       if (msg.type === 'READY') {
         if (bootState === 'READY' && msg.workerGen === currentWorkerGen) {
           metrics.duplicateReadyCount++;
@@ -173,7 +207,15 @@
           try {
             metrics.validationCount++;
             var validated = schemaApi.validateFullOutput(msg.normalized, activeJob.expectedTimestamps);
-            settleJob(activeJob, { ok: true, normalized: msg.normalized, bytes: validated.bytes, serialized: validated.serialized, timing: msg.timing || null, compileCacheHit: Boolean(msg.compileCacheHit), workerMetrics: msg.workerMetrics || null });
+            settleJob(activeJob, {
+              ok: true,
+              normalized: msg.normalized,
+              bytes: validated.bytes,
+              serialized: validated.serialized,
+              timing: msg.timing || null,
+              compileCacheHit: Boolean(msg.compileCacheHit),
+              workerMetrics: msg.workerMetrics || null
+            });
           } catch (valErr) {
             settleJob(activeJob, { ok: false, stage: 'SCHEMA_VALIDATION', error: valErr.message });
           }
@@ -256,6 +298,74 @@
       return readyPromise;
     }
 
+    function dispatchJob(job) {
+      activeJob = job;
+      job.timer = setTimeout(function () {
+        if (activeJob && activeJob.jobId === job.jobId) {
+          metrics.terminationCount++;
+          if (port && bootState === 'READY') {
+            bootState = 'WAITING_READY';
+            readyPromise = new Promise(function (res, rej) { readyResolve = res; readyReject = rej; });
+            port.postMessage({ type: 'TERMINATE_AND_RECREATE', workspaceId: job.workspaceId });
+          } else {
+            destroyIframe();
+            bootState = 'TERMINATED';
+          }
+          settleJob(job, { ok: false, cancelled: true, stage: 'SUPERVISOR_TIMEOUT' });
+        }
+      }, job.waitMs);
+
+      bootSandbox({ workspaceId: job.workspaceId }).then(function () {
+        if (!activeJob || activeJob.jobId !== job.jobId || job.settled) return;
+        port.postMessage({
+          schemaVersion: POLICY.schemaVersion,
+          type: 'RUN',
+          jobId: job.jobId,
+          workspaceId: job.workspaceId,
+          code: job.params.code,
+          bars: job.params.bars,
+          chartTf: String(job.params.chartTf),
+          ticker: job.params.ticker,
+          syminfo: job.params.syminfo,
+          inputs: job.params.inputs || {},
+          deadlineBudgetMs: job.budgetMs,
+          bypassCompileCache: job.bypassCompileCache
+        });
+      }).catch(function (err) {
+        if (activeJob && activeJob.jobId === job.jobId) {
+          settleJob(job, { ok: false, stage: 'BOOT_OR_STORAGE_ERROR', error: err.message });
+        }
+      });
+    }
+
+    function cancelOwnerWork(ownerId, reasonStage) {
+      var remaining = [];
+      for (var i = 0; i < jobQueue.length; i++) {
+        var q = jobQueue[i];
+        if (q.ownerId === ownerId && !q.settled) {
+          settleJob(q, { ok: false, cancelled: true, stage: reasonStage || 'CANCELLED_FOR_OWNER' });
+        } else {
+          remaining.push(q);
+        }
+      }
+      jobQueue = remaining;
+
+      if (activeJob && !activeJob.settled && activeJob.ownerId === ownerId) {
+        var oldJob = activeJob;
+        metrics.terminationCount++;
+        if (bootState === 'READY' && port) {
+          bootState = 'WAITING_READY';
+          readyPromise = new Promise(function (res, rej) { readyResolve = res; readyReject = rej; });
+          port.postMessage({ type: 'TERMINATE_AND_RECREATE', workspaceId: oldJob.workspaceId });
+        } else if (bootState === 'WAITING_BOOT' || bootState === 'WAITING_READY') {
+          destroyIframe();
+          bootState = 'TERMINATED';
+          rejectPendingBoot(new Error('BOOT_SUPERSEDED'));
+        }
+        settleJob(oldJob, { ok: false, cancelled: true, stage: reasonStage || 'SUPERSEDED_PHYSICALLY_TERMINATED' });
+      }
+    }
+
     function runInWorker(params, runOpts) {
       var cfg = resolveCfg();
       if (!cfg.enabled) {
@@ -268,80 +378,224 @@
         return Promise.resolve({ ok: false, stage: 'INPUT_VALIDATION', error: inErr.message });
       }
 
+      var ownerId = String(rOpts.ownerId || '__default__');
       var workspaceId = params.workspaceId;
       var budgetMs = params.deadlineBudgetMs || POLICY.defaultBudgetMs;
+      var waitMs = Number.isInteger(rOpts.maxJobWallMs) && rOpts.maxJobWallMs > 0
+        ? rOpts.maxJobWallMs
+        : (Number.isInteger(opts.maxJobWallMs) && opts.maxJobWallMs > 0 ? opts.maxJobWallMs : (budgetMs + 800));
       var jobId = ++jobCounter;
       var expectedTimestamps = params.bars.time.slice();
 
-      if (activeJob && !activeJob.settled) {
-        settleJob(activeJob, { ok: false, cancelled: true, stage: 'SUPERSEDED_PHYSICALLY_TERMINATED' });
-        metrics.terminationCount++;
-        if (bootState === 'READY' && port) {
-          bootState = 'WAITING_READY';
-          readyPromise = new Promise(function (res, rej) { readyResolve = res; readyReject = rej; });
-          port.postMessage({ type: 'TERMINATE_AND_RECREATE', workspaceId: workspaceId });
-        } else if (bootState === 'WAITING_BOOT' || bootState === 'WAITING_READY') {
-          destroyIframe();
-          bootState = 'TERMINATED';
-          rejectPendingBoot(new Error('BOOT_SUPERSEDED'));
-        }
+      // Only supersede obsolete work belonging to THIS owner! Preserve unrelated valid indicator jobs.
+      cancelOwnerWork(ownerId, 'SUPERSEDED_PHYSICALLY_TERMINATED');
+
+      if (jobQueue.length >= MAX_QUEUE_LEN) {
+        return Promise.resolve({ ok: false, stage: 'QUEUE_BOUND_EXCEEDED', error: 'WORKER_QUEUE_FULL' });
       }
 
       return new Promise(function (resolve) {
-        var waitMs = Number.isInteger(rOpts.maxJobWallMs) && rOpts.maxJobWallMs > 0
-          ? rOpts.maxJobWallMs
-          : (Number.isInteger(opts.maxJobWallMs) && opts.maxJobWallMs > 0 ? opts.maxJobWallMs : (budgetMs + 800));
-        var timer = setTimeout(function () {
-          if (activeJob && activeJob.jobId === jobId) {
-            metrics.terminationCount++;
-            if (port && bootState === 'READY') {
-              bootState = 'WAITING_READY';
-              readyPromise = new Promise(function (res, rej) { readyResolve = res; readyReject = rej; });
-              port.postMessage({ type: 'TERMINATE_AND_RECREATE', workspaceId: workspaceId });
-            } else {
-              destroyIframe();
-              bootState = 'TERMINATED';
-            }
-            settleJob(activeJob, { ok: false, cancelled: true, stage: 'SUPERVISOR_TIMEOUT' });
-          }
-        }, waitMs);
-
         var job = {
           jobId: jobId,
+          ownerId: ownerId,
           workspaceId: workspaceId,
+          params: params,
+          budgetMs: budgetMs,
+          waitMs: waitMs,
+          bypassCompileCache: Boolean(rOpts.bypassCompileCache),
           expectedTimestamps: expectedTimestamps,
-          timer: timer,
+          timer: null,
           settled: false,
           resolve: resolve
         };
-        activeJob = job;
+        if (!activeJob) {
+          dispatchJob(job);
+        } else {
+          jobQueue.push(job);
+        }
+      });
+    }
 
-        bootSandbox({ workspaceId: workspaceId }).then(function () {
-          if (!activeJob || activeJob.jobId !== jobId || job.settled) return;
-          port.postMessage({
-            schemaVersion: POLICY.schemaVersion,
-            type: 'RUN',
-            jobId: jobId,
-            workspaceId: workspaceId,
-            code: params.code,
-            bars: params.bars,
-            chartTf: String(params.chartTf),
-            ticker: params.ticker,
-            syminfo: params.syminfo,
-            inputs: params.inputs || {},
-            deadlineBudgetMs: budgetMs,
-            bypassCompileCache: Boolean(rOpts.bypassCompileCache)
-          });
-        }).catch(function (err) {
-          if (activeJob && activeJob.jobId === jobId) {
-            settleJob(job, { ok: false, stage: 'BOOT_OR_STORAGE_ERROR', error: err.message });
-          }
+    async function executeWithCache(params) {
+      var cfg = resolveCfg();
+      if (!cfg.enabled) {
+        return { ok: false, hit: false, stage: 'DISABLED_FAIL_CLOSED', error: 'PINE_DISABLED_FAIL_CLOSED' };
+      }
+      if (!resultCache) {
+        return { ok: false, hit: false, stage: 'CACHE_UNAVAILABLE', error: 'CACHE_CONTRACT_MISSING' };
+      }
+
+      var ownerId = String(params.instanceId || '__default__');
+      removedOwners.delete(ownerId);
+      var mySeq = (ownerSeqMap.get(ownerId) || 0) + 1;
+      ownerSeqMap.set(ownerId, mySeq);
+
+      var startAccount = String(params.accountId || currentAccountId);
+      var startWorkspace = String(params.workspaceId || '');
+      var startGen = resultCache.generation;
+
+      // Snapshot inputs before async boundaries to prevent caller mutation mismatches
+      var workerInput = {
+        workspaceId: startWorkspace,
+        code: String(params.code || ''),
+        bars: {
+          time: params.bars && Array.isArray(params.bars.time) ? params.bars.time.slice() : null,
+          open: params.bars && Array.isArray(params.bars.open) ? params.bars.open.slice() : null,
+          high: params.bars && Array.isArray(params.bars.high) ? params.bars.high.slice() : null,
+          low: params.bars && Array.isArray(params.bars.low) ? params.bars.low.slice() : null,
+          close: params.bars && Array.isArray(params.bars.close) ? params.bars.close.slice() : null,
+          volume: params.bars && Array.isArray(params.bars.volume) ? params.bars.volume.slice() : undefined
+        },
+        chartTf: String(params.chartTf || ''),
+        ticker: String(params.ticker || ''),
+        syminfo: params.syminfo && typeof params.syminfo === 'object' ? Object.assign({}, params.syminfo) : null,
+        inputs: params.inputs ? JSON.parse(JSON.stringify(params.inputs)) : {},
+        deadlineBudgetMs: params.deadlineBudgetMs
+      };
+      try {
+        schemaApi.validateExecutionInput(workerInput);
+      } catch (inErr) {
+        resultCache.stats.rejected++;
+        return { ok: false, hit: false, stage: 'INPUT_VALIDATION', error: inErr.message };
+      }
+
+      function isStale() {
+        return removedOwners.has(ownerId) ||
+          ownerSeqMap.get(ownerId) !== mySeq ||
+          startGen !== resultCache.generation ||
+          startAccount !== currentAccountId ||
+          (currentWorkspaceId && startWorkspace !== currentWorkspaceId);
+      }
+
+      var tKey0 = performance.now();
+      var cacheKey;
+      try {
+        cacheKey = await resultCache.buildResultKey({
+          accountId: startAccount,
+          workspaceId: startWorkspace,
+          code: workerInput.code,
+          scriptRevision: params.scriptRevision,
+          ticker: workerInput.ticker,
+          chartTf: workerInput.chartTf,
+          syminfo: workerInput.syminfo,
+          bars: workerInput.bars,
+          adjustmentConvention: params.adjustmentConvention,
+          replayCutoff: params.replayCutoff,
+          inputs: workerInput.inputs,
+          overridePolicy: params.overridePolicy
         });
+      } catch (keyErr) {
+        resultCache.stats.rejected++;
+        return { ok: false, hit: false, stage: 'KEY_IDENTITY_ERROR', error: keyErr.message };
+      }
+      var tKey1 = performance.now();
+
+      if (isStale()) {
+        resultCache.stats.staleDrops++;
+        return { ok: false, hit: false, staleOrCancelled: true, stage: 'STALE_BEFORE_LOOKUP' };
+      }
+
+      if (!params.bypassResultCache) {
+        metrics.resultCacheLookups++;
+        var tLk0 = performance.now();
+        var hitEntry = resultCache.get(cacheKey, startAccount);
+        var tLk1 = performance.now();
+        if (hitEntry) {
+          cancelOwnerWork(ownerId, 'CANCELLED_BY_CACHE_HIT');
+          if (isStale()) {
+            resultCache.stats.staleDrops++;
+            return { ok: false, hit: false, staleOrCancelled: true, stage: 'STALE_ON_HIT' };
+          }
+          metrics.resultCacheHits++;
+          var tVal0 = performance.now();
+          var parsed = JSON.parse(hitEntry.serialized);
+          metrics.validationCount++;
+          schemaApi.validateFullOutput(parsed, workerInput.bars.time);
+          var tVal1 = performance.now();
+          return {
+            ok: true,
+            hit: true,
+            cacheKey: cacheKey,
+            outputHash: hitEntry.outputHash,
+            bytes: hitEntry.bytes,
+            normalized: parsed,
+            timing: {
+              keyGenMs: +(tKey1 - tKey0).toFixed(2),
+              lookupMs: +(tLk1 - tLk0).toFixed(2),
+              validateMs: +(tVal1 - tVal0).toFixed(2)
+            }
+          };
+        }
+        metrics.resultCacheMisses++;
+      }
+
+      var workerRes = await runInWorker(workerInput, {
+        ownerId: ownerId,
+        bypassCompileCache: Boolean(params.bypassCompileCache),
+        maxJobWallMs: params.maxJobWallMs
+      });
+      if (!workerRes.ok) {
+        resultCache.stats.rejected++;
+        return { ok: false, hit: false, cancelled: Boolean(workerRes.cancelled), stage: workerRes.stage, error: workerRes.error };
+      }
+
+      if (isStale()) {
+        resultCache.stats.staleDrops++;
+        return { ok: false, hit: false, staleOrCancelled: true, stage: 'STALE_AFTER_EXEC' };
+      }
+
+      var outputHash = await cacheApi.sha256Hex(workerRes.serialized);
+      if (isStale()) {
+        resultCache.stats.staleDrops++;
+        return { ok: false, hit: false, staleOrCancelled: true, stage: 'STALE_AFTER_HASH' };
+      }
+
+      if (!params.bypassResultCache) {
+        resultCache.set(cacheKey, startAccount, workerRes.serialized, outputHash);
+      }
+      return {
+        ok: true,
+        hit: false,
+        cacheKey: cacheKey,
+        outputHash: outputHash,
+        bytes: workerRes.bytes,
+        normalized: JSON.parse(workerRes.serialized),
+        compileCacheHit: Boolean(workerRes.compileCacheHit),
+        workerMetrics: workerRes.workerMetrics || null,
+        timing: Object.assign({}, workerRes.timing || {}, { keyGenMs: +(tKey1 - tKey0).toFixed(2) })
+      };
+    }
+
+    function cancelInstance(instanceId) {
+      var ownerId = String(instanceId || '__default__');
+      removedOwners.add(ownerId);
+      ownerSeqMap.set(ownerId, (ownerSeqMap.get(ownerId) || 0) + 1);
+      cancelOwnerWork(ownerId, 'CANCELLED_ON_INSTANCE_REMOVE');
+    }
+
+    function clearCompileCache() {
+      if (!port || bootState !== 'READY') {
+        return Promise.resolve({ cleared: false, reason: 'WORKER_NOT_READY' });
+      }
+      var requestId = 'clr_' + (++clearReqCounter);
+      return new Promise(function (resolve) {
+        var timer = setTimeout(function () {
+          if (pendingClears.has(requestId)) {
+            pendingClears.delete(requestId);
+            resolve({ cleared: false, reason: 'CLEAR_ACK_TIMEOUT' });
+          }
+        }, 1500);
+        pendingClears.set(requestId, { timer: timer, resolve: resolve });
+        port.postMessage({ type: 'CLEAR_COMPILE_CACHE', requestId: requestId });
       });
     }
 
     function teardown(reasonStage) {
       bootToken++;
+      for (var i = 0; i < jobQueue.length; i++) {
+        settleJob(jobQueue[i], { ok: false, cancelled: true, stage: reasonStage || 'TEARDOWN_TERMINATED' });
+      }
+      jobQueue = [];
       if (activeJob && !activeJob.settled) {
         metrics.terminationCount++;
         settleJob(activeJob, { ok: false, cancelled: true, stage: reasonStage || 'TEARDOWN_TERMINATED' });
@@ -362,136 +616,12 @@
       return bootSandbox({ workspaceId: 'ws_' + currentAccountId, clearStorage: true });
     }
 
-    async function executeWithCache(params) {
-      var cfg = resolveCfg();
-      if (!cfg.enabled) {
-        return { ok: false, hit: false, stage: 'DISABLED_FAIL_CLOSED', error: 'PINE_DISABLED_FAIL_CLOSED' };
-      }
-      if (!resultCache) {
-        return { ok: false, hit: false, stage: 'CACHE_UNAVAILABLE', error: 'CACHE_CONTRACT_MISSING' };
-      }
-
-      var myReqSeq = ++cacheRequestSeq;
-      var startAccount = String(params.accountId || currentAccountId);
-      var startGen = resultCache.generation;
-      var workerInput = {
-        workspaceId: params.workspaceId,
-        code: params.code,
-        bars: params.bars,
-        chartTf: String(params.chartTf),
-        ticker: params.ticker,
-        syminfo: params.syminfo,
-        inputs: params.inputs || {},
-        deadlineBudgetMs: params.deadlineBudgetMs
-      };
-      try {
-        schemaApi.validateExecutionInput(workerInput);
-      } catch (inErr) {
-        resultCache.stats.rejected++;
-        return { ok: false, hit: false, stage: 'INPUT_VALIDATION', error: inErr.message };
-      }
-
-      var tKey0 = performance.now();
-      var cacheKey;
-      try {
-        cacheKey = await resultCache.buildResultKey({
-          accountId: startAccount,
-          workspaceId: params.workspaceId,
-          code: params.code,
-          scriptRevision: params.scriptRevision,
-          ticker: params.ticker,
-          chartTf: String(params.chartTf),
-          syminfo: params.syminfo,
-          bars: params.bars,
-          adjustmentConvention: params.adjustmentConvention,
-          replayCutoff: params.replayCutoff,
-          inputs: params.inputs || {}
-        });
-      } catch (keyErr) {
-        resultCache.stats.rejected++;
-        return { ok: false, hit: false, stage: 'KEY_IDENTITY_ERROR', error: keyErr.message };
-      }
-      var tKey1 = performance.now();
-
-      if (startGen !== resultCache.generation || startAccount !== currentAccountId) {
-        resultCache.stats.staleDrops++;
-        return { ok: false, hit: false, staleOrCancelled: true, stage: 'STALE_BEFORE_LOOKUP' };
-      }
-
-      if (!params.bypassResultCache) {
-        metrics.resultCacheLookups++;
-        var tLk0 = performance.now();
-        var hitEntry = resultCache.get(cacheKey, startAccount);
-        var tLk1 = performance.now();
-        if (hitEntry) {
-          // Cancel obsolete in-flight Worker job so it cannot overwrite this HIT
-          if (activeJob && !activeJob.settled) {
-            settleJob(activeJob, { ok: false, cancelled: true, stage: 'CANCELLED_BY_CACHE_HIT' });
-            metrics.terminationCount++;
-            if (bootState === 'READY' && port) {
-              bootState = 'WAITING_READY';
-              readyPromise = new Promise(function (res, rej) { readyResolve = res; readyReject = rej; });
-              port.postMessage({ type: 'TERMINATE_AND_RECREATE', workspaceId: params.workspaceId });
-            }
-          }
-          metrics.resultCacheHits++;
-          var tVal0 = performance.now();
-          var parsed = JSON.parse(hitEntry.serialized);
-          metrics.validationCount++;
-          schemaApi.validateFullOutput(parsed, params.bars.time);
-          var tVal1 = performance.now();
-          return {
-            ok: true,
-            hit: true,
-            cacheKey: cacheKey,
-            outputHash: hitEntry.outputHash,
-            bytes: hitEntry.bytes,
-            normalized: parsed,
-            timing: {
-              keyGenMs: +(tKey1 - tKey0).toFixed(2),
-              lookupMs: +(tLk1 - tLk0).toFixed(2),
-              validateMs: +(tVal1 - tVal0).toFixed(2)
-            }
-          };
-        }
-        metrics.resultCacheMisses++;
-      }
-
-      var workerRes = await runInWorker(workerInput, { bypassCompileCache: Boolean(params.bypassCompileCache), maxJobWallMs: params.maxJobWallMs });
-      if (!workerRes.ok) {
-        resultCache.stats.rejected++;
-        return { ok: false, hit: false, cancelled: Boolean(workerRes.cancelled), stage: workerRes.stage, error: workerRes.error };
-      }
-
-      if (startGen !== resultCache.generation || startAccount !== currentAccountId || myReqSeq !== cacheRequestSeq) {
-        resultCache.stats.staleDrops++;
-        return { ok: false, hit: false, staleOrCancelled: true, stage: 'STALE_AFTER_EXEC' };
-      }
-
-      var outputHash = await cacheApi.sha256Hex(workerRes.serialized);
-      if (!params.bypassResultCache) {
-        resultCache.set(cacheKey, startAccount, workerRes.serialized, workerRes.bytes, outputHash);
-      }
-      return {
-        ok: true,
-        hit: false,
-        cacheKey: cacheKey,
-        outputHash: outputHash,
-        bytes: workerRes.bytes,
-        normalized: workerRes.normalized,
-        compileCacheHit: Boolean(workerRes.compileCacheHit),
-        workerMetrics: workerRes.workerMetrics || null,
-        timing: Object.assign({}, workerRes.timing || {}, { keyGenMs: +(tKey1 - tKey0).toFixed(2) })
-      };
-    }
-
     return Object.freeze({
       bootSandbox: bootSandbox,
       runInWorker: runInWorker,
       executeWithCache: executeWithCache,
-      clearCompileCache: function () {
-        if (port && bootState === 'READY') port.postMessage({ type: 'CLEAR_COMPILE_CACHE' });
-      },
+      cancelInstance: cancelInstance,
+      clearCompileCache: clearCompileCache,
       teardown: teardown,
       switchAccountOrLogout: switchAccountOrLogout,
       getResultCache: function () { return resultCache; },
@@ -503,6 +633,7 @@
           currentWorkspaceId: currentWorkspaceId,
           currentAccountId: currentAccountId,
           hasActiveJob: Boolean(activeJob && !activeJob.settled),
+          queueLength: jobQueue.length,
           metrics: Object.assign({}, metrics)
         };
       }

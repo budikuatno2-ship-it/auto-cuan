@@ -78,6 +78,10 @@
           bootWorker();
           return;
         }
+        if (pmsg.type === 'CLEAR_COMPILE_CACHE' && worker) {
+          worker.postMessage({ type: 'CLEAR_COMPILE_CACHE', requestId: pmsg.requestId });
+          return;
+        }
         if (pmsg.type === 'RUN' && worker) {
           worker.postMessage(pmsg);
         }

@@ -31,6 +31,7 @@
     var boundChart = null;
     var renderInvocations = 0;
     var limitations = [];
+    var lastLabelLayout = { placedCount: 0, overlapCount: 0, clippedCount: 0 };
 
     function getChart() { return deps.getChart(); }
     function getCandleSeries() { return deps.getCandleSeries(); }
@@ -180,6 +181,8 @@
       var boxW = hosts.box.clientWidth || 780;
       var boxH = hosts.box.clientHeight || 420;
       var placedLabels = [];
+      var overlapCount = 0;
+      var clippedCount = 0;
       var coords = computeCoords(chart, cs, candles);
       var xCoord = function (v, xloc) { return xloc === 'bar_time' ? coords.xBarTime(v) : coords.xIdx(v); };
 
@@ -310,20 +313,31 @@
             var pillH = lines.length * 14 + 10;
             var clampedX = Math.max(4, Math.min(boxW - pillW - 64, px - pillW / 2));
             var clampedY = Math.max(4, Math.min(boxH - pillH - 28, py - pillH / 2));
-            for (var attempt = 0; attempt < 6; attempt++) {
-              var collides = false;
-              for (var plIdx = 0; plIdx < placedLabels.length; plIdx++) {
-                var ob = placedLabels[plIdx];
-                if (clampedX < ob.x + ob.w + 4 && clampedX + pillW + 4 > ob.x &&
-                    clampedY < ob.y + ob.h + 4 && clampedY + pillH + 4 > ob.y) {
-                  collides = true;
-                  var nextY = clampedY + (attempt % 2 === 0 ? (pillH + 6) : -(pillH + 6) * (attempt + 1));
-                  clampedY = Math.max(4, Math.min(boxH - pillH - 28, nextY));
-                  break;
+            var bestX = clampedX;
+            var bestY = clampedY;
+            var foundFree = false;
+            var dxSteps = [0, -Math.min(120, pillW + 8), Math.min(120, pillW + 8)];
+            var dySteps = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5];
+            for (var dxi = 0; dxi < dxSteps.length && !foundFree; dxi++) {
+              for (var dyi = 0; dyi < dySteps.length && !foundFree; dyi++) {
+                var candX = Math.max(4, Math.min(boxW - pillW - 64, clampedX + dxSteps[dxi]));
+                var candY = Math.max(4, Math.min(boxH - pillH - 28, clampedY + dySteps[dyi] * (pillH + 4)));
+                var hit = false;
+                for (var plIdx = 0; plIdx < placedLabels.length; plIdx++) {
+                  var ob = placedLabels[plIdx];
+                  if (candX < ob.x + ob.w + 3 && candX + pillW + 3 > ob.x &&
+                      candY < ob.y + ob.h + 3 && candY + pillH + 3 > ob.y) {
+                    hit = true;
+                    break;
+                  }
                 }
+                if (!hit) { bestX = candX; bestY = candY; foundFree = true; }
               }
-              if (!collides) break;
             }
+            if (!foundFree) overlapCount++;
+            if (bestX < 4 || bestX + pillW > boxW - 60 || bestY < 4 || bestY + pillH > boxH - 4) clippedCount++;
+            clampedX = bestX;
+            clampedY = bestY;
             placedLabels.push({ x: clampedX, y: clampedY, w: pillW, h: pillH });
 
             if (Math.abs(clampedX + pillW / 2 - px) > 8) {
@@ -348,6 +362,7 @@
           }
         }
       }
+      lastLabelLayout = { placedCount: placedLabels.length, overlapCount: overlapCount, clippedCount: clippedCount };
     }
 
     function renderTablesForInstance(inst) {
@@ -440,6 +455,8 @@
         instances.set(instanceId, inst);
       }
       clearInstanceLwc(inst);
+      inst.title = (opts && opts.title) || inst.title;
+      inst.renderIdentity = (opts && opts.renderIdentity) || null;
       inst.normalized = normalized;
       var viz = normalized.viz;
 
@@ -555,18 +572,22 @@
       var priceLineTotal = 0;
       var svgNodes = svgEl ? svgEl.querySelectorAll('*').length : 0;
       var tablesTotal = tableHostEl ? tableHostEl.querySelectorAll('table').length : 0;
+      var outIdentities = {};
       instances.forEach(function (inst) {
         seriesTotal += inst.lwcSeries.length;
         priceLineTotal += inst.priceLines.length;
+        outIdentities[inst.instanceId] = inst.renderIdentity || null;
       });
       return {
         activeInstanceCount: instances.size,
         instanceIds: Array.from(instances.keys()),
+        renderIdentities: outIdentities,
         seriesCount: seriesTotal,
         priceLineCount: priceLineTotal,
         svgNodeCount: svgNodes,
         tableCount: tablesTotal,
         renderInvocations: renderInvocations,
+        labelLayout: Object.assign({}, lastLabelLayout),
         limitations: limitations.slice()
       };
     }

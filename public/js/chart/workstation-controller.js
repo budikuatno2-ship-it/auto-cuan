@@ -102,6 +102,9 @@
   };
 
   let mainChart = null, dualChartA = null, dualChartB = null, candleSeries = null, pineAdapter = null;
+  let dualSeriesA = null, dualSeriesB = null, dualCandlesA = [], dualCandlesB = [], dualPineAdapterA = null, dualPineAdapterB = null;
+  const activePineSpecs = new Map();
+  let pineRuntimeSupervisor = null;
   let chartCreationCount = 0, chartDisposalCount = 0;
   let drawingSession = null, resizeObserver = null, dualResizeObserver = null, themeObserver = null;
   let fetchController = null, dualFetchController = null, univFetchController = null;
@@ -219,11 +222,14 @@
     if (resizeObserver) { try { resizeObserver.disconnect(); } catch (_) {} resizeObserver = null; }
     if (dualResizeObserver) { try { dualResizeObserver.disconnect(); } catch (_) {} dualResizeObserver = null; }
     if (pineAdapter) { try { pineAdapter.destroy(); } catch (_) {} pineAdapter = null; }
+    if (dualPineAdapterA) { try { dualPineAdapterA.destroy(); } catch (_) {} dualPineAdapterA = null; }
+    if (dualPineAdapterB) { try { dualPineAdapterB.destroy(); } catch (_) {} dualPineAdapterB = null; }
     if (drawingSession) { try { drawingSession.destroy(); } catch (_) {} drawingSession = null; }
     for (const ch of [mainChart, dualChartA, dualChartB]) {
       if (ch) { try { ch.remove(); chartDisposalCount++; } catch (_) {} }
     }
-    mainChart = dualChartA = dualChartB = candleSeries = null;
+    mainChart = dualChartA = dualChartB = candleSeries = dualSeriesA = dualSeriesB = null;
+    dualCandlesA = []; dualCandlesB = [];
     lastMainBoxSize = { w: 0, h: 0 };
     if (containerRef) {
       containerRef.querySelectorAll('.ac-cw-note-pop').forEach((n) => n.remove());
@@ -970,6 +976,9 @@
     }
     renderPatternAndPlanSvg(hostEl, candles, ind, pat, effectivePlan, cs);
     renderPaneManagementBar(hostEl, activePanesRendered);
+    if (activePineSpecs.size && pineRuntimeSupervisor) {
+      root.ACChartWorkstation?.syncActivePineIndicators?.();
+    }
 
     // BR-05: Dynamically recompute VPVR (POC/VAH/VAL) when visible logical range changes (80ms debounce)
     chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
@@ -1204,6 +1213,8 @@
     dualChartB = LightweightCharts.createChart(elB, buildChartOptions(pal, true, wB, hB));
     const sA = dualChartA.addSeries(LightweightCharts.CandlestickSeries, { upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down, borderVisible: false });
     const sB = dualChartB.addSeries(LightweightCharts.CandlestickSeries, { upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down, borderVisible: false });
+    dualSeriesA = sA; dualSeriesB = sB;
+    dualCandlesA = c1d; dualCandlesB = c1h;
     sA.setData(c1d.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
     sB.setData(c1h.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
 
@@ -2392,9 +2403,12 @@
       if (!supervisor || typeof supervisor.executeWithCache !== 'function') return { ok: false, stage: 'SUPERVISOR_UNAVAILABLE' };
       const reqTicker = state.ticker;
       const reqTf = state.tf;
+      const reqAccount = state.userId || 'anon';
+      const reqChartGen = chartCreationCount;
       const candles = getVisibleCandles();
       if (!candles.length) return { ok: false, stage: 'NO_CANDLES' };
       const reqReplay = state.replay.active ? getReplayCutoffCloseEpoch(candles) : null;
+      const fp = `${candles.length}:${candles[0]?.time}:${candles[candles.length - 1]?.time}:${candles[candles.length - 1]?.close}:${candles[candles.length - 1]?.volume ?? 0}`;
       const pineTf = reqTf === '1H' ? '60' : (reqTf === '1D' ? 'D' : reqTf);
       const bars = {
         time: candles.map((c) => (c.time > 1e11 ? c.time : c.time * 1000)),
@@ -2407,8 +2421,9 @@
       const syminfo = (opts && opts.syminfo) || { ticker: reqTicker, prefix: 'IDX', timezone: 'Asia/Jakarta', mintick: 1, minmove: 1, pricescale: 1 };
       const tExec0 = performance.now();
       const execRes = await supervisor.executeWithCache({
-        accountId: state.userId || 'anon',
-        workspaceId: (opts && opts.workspaceId) || 'ws_' + (state.userId || 'anon'),
+        instanceId,
+        accountId: reqAccount,
+        workspaceId: (opts && opts.workspaceId) || 'ws_' + reqAccount,
         code: opts.code,
         scriptRevision: (opts && opts.scriptRevision) || '1',
         bars,
@@ -2419,27 +2434,84 @@
         replayCutoff: reqReplay,
         bypassResultCache: Boolean(opts && opts.bypassResultCache),
         bypassCompileCache: Boolean(opts && opts.bypassCompileCache),
-        deadlineBudgetMs: opts && opts.deadlineBudgetMs
+        deadlineBudgetMs: opts && opts.deadlineBudgetMs,
+        maxJobWallMs: opts && opts.maxJobWallMs
       });
-      const tExec1 = performance.now();
       if (!execRes.ok) return execRes;
       const curCandles = getVisibleCandles();
       const curReplay = state.replay.active ? getReplayCutoffCloseEpoch(curCandles) : null;
-      if (state.ticker !== reqTicker || state.tf !== reqTf || curReplay !== reqReplay) {
+      const curFp = curCandles.length ? `${curCandles.length}:${curCandles[0]?.time}:${curCandles[curCandles.length - 1]?.time}:${curCandles[curCandles.length - 1]?.close}:${curCandles[curCandles.length - 1]?.volume ?? 0}` : '';
+      if ((state.userId || 'anon') !== reqAccount || state.ticker !== reqTicker || state.tf !== reqTf || curReplay !== reqReplay || chartCreationCount !== reqChartGen || curFp !== fp) {
         return { ok: false, staleOrCancelled: true, stage: 'STALE_CHART_IDENTITY_REJECTED' };
       }
       const tRen0 = performance.now();
       const ren = this.renderPineNormalized(instanceId, execRes.normalized, {
         title: (opts && opts.title) || instanceId,
-        renderIdentity: { accountId: state.userId || 'anon', ticker: reqTicker, tf: reqTf, replayCutoff: reqReplay, cacheKey: execRes.cacheKey }
+        renderIdentity: { accountId: reqAccount, chartCreationCount: reqChartGen, instanceId, ticker: reqTicker, tf: reqTf, ohlcvFp: fp, replayCutoff: reqReplay, cacheKey: execRes.cacheKey, scriptRevision: (opts && opts.scriptRevision) || '1' }
       });
       const tRen1 = performance.now();
       return {
         ...execRes,
-        renderOk: ren.ok,
+        renderOk: Boolean(ren && ren.ok),
         renderMs: +(tRen1 - tRen0).toFixed(2),
         totalOrchestratedMs: +(tRen1 - tExec0).toFixed(2)
       };
+    },
+    renderPineOnDualChart: async function (paneKey, supervisor, instanceId, opts) {
+      const is1D = paneKey === '1D';
+      const targetChart = is1D ? dualChartA : dualChartB;
+      const targetSeries = is1D ? dualSeriesA : dualSeriesB;
+      const targetBox = containerRef?.querySelector(is1D ? '#acCwDual1D' : '#acCwDual1H');
+      const candles = is1D ? dualCandlesA : dualCandlesB;
+      if (!targetChart || !targetSeries || !targetBox || !candles.length || !supervisor) return { ok: false, stage: 'DUAL_CHART_NOT_READY' };
+      const pineTf = is1D ? 'D' : '60';
+      const reqAccount = state.userId || 'anon';
+      const bars = {
+        time: candles.map((c) => (c.time > 1e11 ? c.time : c.time * 1000)),
+        open: candles.map((c) => c.open),
+        high: candles.map((c) => c.high),
+        low: candles.map((c) => c.low),
+        close: candles.map((c) => c.close),
+        volume: candles.map((c) => (c.volume === undefined ? null : c.volume))
+      };
+      const syminfo = (opts && opts.syminfo) || { ticker: state.ticker, prefix: 'IDX', timezone: 'Asia/Jakarta', mintick: 1, minmove: 1, pricescale: 1 };
+      const execRes = await supervisor.executeWithCache({
+        instanceId: `dual_${paneKey}_${instanceId}`,
+        accountId: reqAccount,
+        workspaceId: (opts && opts.workspaceId) || 'ws_' + reqAccount,
+        code: opts.code,
+        scriptRevision: (opts && opts.scriptRevision) || '1',
+        bars,
+        chartTf: pineTf,
+        ticker: state.ticker,
+        syminfo,
+        inputs: (opts && opts.inputs) || {},
+        replayCutoff: state.replay.active ? getReplayCutoffCloseEpoch(getVisibleCandles()) : null
+      });
+      if (!execRes.ok) return execRes;
+      if (!root.ACPineOverlayRenderer) return { ok: false, stage: 'PINE_RENDERER_UNAVAILABLE' };
+      if (is1D && !dualPineAdapterA) {
+        dualPineAdapterA = root.ACPineOverlayRenderer.createPineOverlayAdapter({ getChart: () => dualChartA, getCandleSeries: () => dualSeriesA, getBox: () => containerRef?.querySelector('#acCwDual1D'), getCandles: () => dualCandlesA, LightweightCharts: root.LightweightCharts });
+      } else if (!is1D && !dualPineAdapterB) {
+        dualPineAdapterB = root.ACPineOverlayRenderer.createPineOverlayAdapter({ getChart: () => dualChartB, getCandleSeries: () => dualSeriesB, getBox: () => containerRef?.querySelector('#acCwDual1H'), getCandles: () => dualCandlesB, LightweightCharts: root.LightweightCharts });
+      }
+      const adp = is1D ? dualPineAdapterA : dualPineAdapterB;
+      const ren = adp.renderNormalized(instanceId, execRes.normalized, { title: `${opts.title || instanceId} (${paneKey})`, renderIdentity: { paneKey, instanceId, ticker: state.ticker, tf: paneKey, cacheKey: execRes.cacheKey } });
+      return { ...execRes, renderOk: Boolean(ren && ren.ok), diag: adp.getDiagnostics() };
+    },
+    registerActivePineIndicator: function (supervisor, spec) {
+      pineRuntimeSupervisor = supervisor || pineRuntimeSupervisor;
+      if (spec && spec.instanceId) activePineSpecs.set(spec.instanceId, { ...spec });
+    },
+    unregisterActivePineIndicator: function (supervisor, instanceId) {
+      activePineSpecs.delete(instanceId);
+      if (supervisor && typeof supervisor.cancelInstance === 'function') supervisor.cancelInstance(instanceId);
+      this.removePineInstance(instanceId);
+    },
+    syncActivePineIndicators: async function () {
+      if (!pineRuntimeSupervisor || !activePineSpecs.size) return [];
+      const specs = Array.from(activePineSpecs.values());
+      return Promise.all(specs.map((sp) => this.executeAndRenderPine(pineRuntimeSupervisor, sp.instanceId, sp)));
     },
     removePineInstance: function (instanceId) {
       return pineAdapter ? pineAdapter.removeInstance(instanceId) : false;

@@ -68,8 +68,16 @@ function putCompileCache(key, tr, bytes) {
 self.onmessage = function (ev) {
   var msg = ev.data || {};
   if (msg.type === 'CLEAR_COMPILE_CACHE') {
+    var clearedEntries = compileCache.size;
+    var clearedBytes = compileTotalBytes;
     compileCache.clear();
     compileTotalBytes = 0;
+    self.postMessage({
+      type: 'COMPILE_CACHE_CLEARED',
+      requestId: msg.requestId || null,
+      clearedEntries: clearedEntries,
+      clearedBytes: clearedBytes
+    });
     return;
   }
   if (msg.type !== 'RUN') return;

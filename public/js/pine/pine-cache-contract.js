@@ -88,6 +88,11 @@
     return sha256Hex(stableStringify(payload));
   };
 
+  function utf8ByteLength(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
+    return Buffer.byteLength(str, 'utf8');
+  }
+
   ResultCacheStore.prototype.get = function (key, accountId) {
     var entry = this.map.get(key);
     if (!entry || entry.accountId !== accountId || entry.generation !== this.generation) {
@@ -97,11 +102,20 @@
     this.map.delete(key);
     this.map.set(key, entry);
     this.stats.hits++;
-    return entry;
+    return Object.freeze({
+      accountId: entry.accountId,
+      generation: entry.generation,
+      serialized: entry.serialized,
+      bytes: entry.bytes,
+      outputHash: entry.outputHash
+    });
   };
 
-  ResultCacheStore.prototype.set = function (key, accountId, serialized, bytes, outputHash) {
-    if (!serialized || typeof bytes !== 'number' || bytes <= 0 || bytes > this.maxBytes) return false;
+  ResultCacheStore.prototype.set = function (key, accountId, serialized, outputHashOrBytes, maybeHash) {
+    if (typeof serialized !== 'string' || serialized.length === 0) return false;
+    var outputHash = typeof outputHashOrBytes === 'string' ? outputHashOrBytes : maybeHash;
+    var bytes = utf8ByteLength(serialized);
+    if (bytes <= 0 || bytes > this.maxBytes) return false;
     if (this.map.has(key)) {
       var prev = this.map.get(key);
       this.totalBytes -= prev.bytes;
@@ -114,13 +128,13 @@
       this.map.delete(oldestKey);
       this.evictions++;
     }
-    this.map.set(key, {
+    this.map.set(key, Object.freeze({
       accountId: accountId,
       generation: this.generation,
       serialized: serialized,
       bytes: bytes,
       outputHash: outputHash
-    });
+    }));
     this.totalBytes += bytes;
     return true;
   };
