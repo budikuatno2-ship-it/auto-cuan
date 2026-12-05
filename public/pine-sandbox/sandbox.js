@@ -41,7 +41,7 @@
     terminateWorker();
     workerGen++;
     const myWorkerGen = workerGen;
-    worker = new Worker('/pine-sandbox/worker.js');
+    worker = new Worker('/pine-sandbox/worker.js?v=v8j1-20261205');
     worker.onmessage = function (ev) {
       if (!port || myWorkerGen !== workerGen) return;
       const msg = ev.data || {};
@@ -61,8 +61,22 @@
     };
   }
 
+  function isAllowedParentOrigin(origin) {
+    if (!origin || origin === 'null') return false;
+    var meta = document.querySelector('meta[name="ac-pine-allowed-parents"]');
+    var raw = meta ? String(meta.getAttribute('content') || '') : 'https://autocuan.web.id';
+    var allowed = raw.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    if (allowed.indexOf(origin) !== -1) return true;
+    var isLoopbackHost = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+    if (isLoopbackHost && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
+      return true;
+    }
+    return false;
+  }
+
   window.addEventListener('message', async function onParentMessage(ev) {
     if (ev.source !== window.parent) return;
+    if (!isAllowedParentOrigin(ev.origin)) return;
     const msg = ev.data || {};
     if (msg.type === 'CONNECT_PORT' && ev.ports && ev.ports[0]) {
       sandboxGen = Number(msg.sandboxGen) || 0;

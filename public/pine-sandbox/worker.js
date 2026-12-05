@@ -1,6 +1,6 @@
 'use strict';
 
-importScripts('/pine-sandbox/resin-f0.iife.js', '/pine-sandbox/full_normalizer.js');
+importScripts('/pine-sandbox/resin-f0.iife.js?v=v8j1-20261205', '/pine-sandbox/full_normalizer.js?v=v8j1-20261205');
 
 var LOCKED_POLICY = Object.freeze({
   runtimeVersion: 'resin-f0-0.4.0',
@@ -304,17 +304,46 @@ self.onmessage = function (ev) {
     });
     var t2 = performance.now();
 
+    if (out && Array.isArray(out.plots) && out.plots.length > LOCKED_POLICY.maxPlots) {
+      self.postMessage({
+        type: 'WORKER_ERROR',
+        jobId: jobId,
+        ok: false,
+        stage: 'WORKER_OUTPUT_BUDGET',
+        error: 'RAW_PLOT_COUNT_EXCEEDED'
+      });
+      return;
+    }
+
     workerMetrics.normalizeCount++;
     var normalized = self.FullNormalizer.normalizeFullOutput(out, msg.bars.time, transpileRes.warnings);
     var t3 = performance.now();
 
-    if (normalized.viz.plots.length > LOCKED_POLICY.maxPlots || normalized.viz.drawings.length > LOCKED_POLICY.maxDrawings) {
+    var vz = (normalized && normalized.viz) || {};
+    if ((vz.plots && vz.plots.length > LOCKED_POLICY.maxPlots) ||
+        (vz.drawings && vz.drawings.length > LOCKED_POLICY.maxDrawings) ||
+        (vz.tables && vz.tables.length > 16) ||
+        (vz.shapes && vz.shapes.length > 64) ||
+        (vz.chars && vz.chars.length > 64) ||
+        (vz.bgcolors && vz.bgcolors.length > 64) ||
+        (vz.fills && vz.fills.length > 64)) {
       self.postMessage({
         type: 'WORKER_ERROR',
         jobId: jobId,
         ok: false,
         stage: 'WORKER_OUTPUT_BUDGET',
         error: 'OUTPUT_PRIMITIVE_COUNT_EXCEEDED'
+      });
+      return;
+    }
+    var estBytes = ((vz.plots ? vz.plots.length : 0) * msg.bars.time.length * 10) + ((vz.drawings ? vz.drawings.length : 0) * 256);
+    if (estBytes > LOCKED_POLICY.maxOutputBytes * 2) {
+      self.postMessage({
+        type: 'WORKER_ERROR',
+        jobId: jobId,
+        ok: false,
+        stage: 'WORKER_OUTPUT_BUDGET',
+        error: 'OUTPUT_ESTIMATE_EXCEEDED_BEFORE_SERIALIZE'
       });
       return;
     }

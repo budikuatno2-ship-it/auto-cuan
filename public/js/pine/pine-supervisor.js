@@ -61,7 +61,10 @@
 
     var resultCache = cacheApi ? new cacheApi.ResultCacheStore({
       maxEntries: POLICY.cacheMaxEntries,
-      maxBytes: POLICY.cacheMaxBytes
+      maxBytes: POLICY.cacheMaxBytes,
+      runtimeVersion: POLICY.runtimeVersion,
+      policyVersion: POLICY.policyVersion,
+      schemaVersion: POLICY.schemaVersion
     }) : null;
 
     function resolveCfg() {
