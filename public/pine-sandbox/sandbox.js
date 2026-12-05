@@ -41,7 +41,7 @@
     terminateWorker();
     workerGen++;
     const myWorkerGen = workerGen;
-    worker = new Worker('/pine-sandbox/worker.js?v=v8j1-20261205');
+    worker = new Worker('/pine-sandbox/worker.js?v=v8j4-20261205');
     worker.onmessage = function (ev) {
       if (!port || myWorkerGen !== workerGen) return;
       const msg = ev.data || {};
