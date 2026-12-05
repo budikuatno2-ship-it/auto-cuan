@@ -9,14 +9,16 @@ var LOCKED_POLICY = Object.freeze({
   allowStrategy: false,
   maxCodeBytes: 262144,
   maxCodeLines: 20000,
+  maxStatementsEstimate: 12000,
   maxParenDepth: 64,
+  maxTranspileMs: 2500,
   maxTranspiledBytes: 2097152,
   maxBars: 1000,
   maxStepsPerBar: 100000,
-  maxCollectionLength: 50000,
-  maxAggregateUnits: 2000000,
-  maxStringLength: 10000,
-  maxCumulativeStringChars: 2000000,
+  maxCollectionLength: 10000,
+  maxAggregateUnits: 250000,
+  maxStringLength: 2048,
+  maxCumulativeStringChars: 250000,
   maxRuntimeDrawings: 2000,
   maxTableCells: 2000,
   maxSeriesSlots: 250,
@@ -67,7 +69,18 @@ function preflightCodeCheck(code) {
 function postTranspilePolicyCheck(tr) {
   if (!tr) return 'TRANSPILE_FAILED';
   if (!LOCKED_POLICY.allowStrategy && tr.isStrategy) return 'STRATEGY_UNSUPPORTED';
-  if (typeof tr.code === 'string' && tr.code.length > LOCKED_POLICY.maxTranspiledBytes) return 'TRANSPILED_CODE_BYTES_EXCEEDED';
+  if (typeof tr.code === 'string') {
+    if (tr.code.length > LOCKED_POLICY.maxTranspiledBytes) return 'TRANSPILED_CODE_BYTES_EXCEEDED';
+    var allocMatches = tr.code.match(/(?:array_new_[a-z]+|new\s+Array)\s*\(\s*(\d{5,})/g);
+    if (allocMatches) {
+      for (var ai = 0; ai < allocMatches.length; ai++) {
+        var numMatch = /(\d{5,})/.exec(allocMatches[ai]);
+        if (numMatch && Number(numMatch[1]) > LOCKED_POLICY.maxCollectionLength) {
+          return 'SINGLE_EXPRESSION_ALLOC_EXCEEDED';
+        }
+      }
+    }
+  }
   var varCount = (Array.isArray(tr.varSlots) ? tr.varSlots.length : Number(tr.varSlots || 0)) + Number(tr.fnVarSlotCount || 0);
   if (varCount > LOCKED_POLICY.maxVarSlots) return 'VAR_SLOTS_EXCEEDED';
   var seriesCount = Number(tr.historySlotCount || 0) + Number(tr.refHistorySlotCount || 0) + Number(tr.condCallHistorySlotCount || 0) + Number(tr.condCallRefHistorySlotCount || 0);
@@ -158,6 +171,15 @@ self.onmessage = function (ev) {
       var cRt = self.ResinRuntime;
       var cTr = cRt.transpile(msg.code, { chartTf: String(msg.chartTf || '60'), syminfo: msg.syminfo });
       var ct1 = performance.now();
+      if ((ct1 - ct0) > LOCKED_POLICY.maxTranspileMs) {
+        self.postMessage({
+          type: 'COMPILE_RESULT', jobId: cJobId, ok: false, stage: 'PREFLIGHT_TRANSPILE_BUDGET',
+          error: 'TRANSPILE_BUDGET_EXCEEDED',
+          jobDelta: { transpile: 1, compileCacheHit: 0, compileCacheMiss: 1, exec: 0, normalize: 0 },
+          workerMetrics: Object.assign({}, workerMetrics)
+        });
+        return;
+      }
       if (!cTr || cTr.ok === false) {
         self.postMessage({
           type: 'COMPILE_RESULT', jobId: cJobId, ok: false, stage: 'COMPILE',
@@ -251,10 +273,22 @@ self.onmessage = function (ev) {
     } else {
       workerMetrics.compileCacheMisses++;
       workerMetrics.transpileCount++;
+      var rTr0 = performance.now();
       transpileRes = rt.transpile(msg.code, {
         chartTf: String(msg.chartTf || '60'),
         syminfo: msg.syminfo
       });
+      var rTr1 = performance.now();
+      if ((rTr1 - rTr0) > LOCKED_POLICY.maxTranspileMs) {
+        self.postMessage({
+          type: 'RUNTIME_POLICY_ERROR',
+          jobId: jobId,
+          ok: false,
+          stage: 'PREFLIGHT_TRANSPILE_BUDGET',
+          error: 'TRANSPILE_BUDGET_EXCEEDED'
+        });
+        return;
+      }
       if (!transpileRes || transpileRes.ok === false) {
         self.postMessage({
           type: 'WORKER_ERROR',
@@ -336,7 +370,22 @@ self.onmessage = function (ev) {
       });
       return;
     }
-    var estBytes = ((vz.plots ? vz.plots.length : 0) * msg.bars.time.length * 10) + ((vz.drawings ? vz.drawings.length : 0) * 256);
+    var tableCellsEst = 0;
+    if (Array.isArray(vz.tables)) {
+      for (var ti = 0; ti < vz.tables.length; ti++) {
+        var tbl = vz.tables[ti];
+        var cells = tbl && Array.isArray(tbl.cells) ? tbl.cells.length : 0;
+        tableCellsEst += 256 + cells * 128;
+      }
+    }
+    var estBytes =
+      ((vz.plots ? vz.plots.length : 0) * msg.bars.time.length * 10) +
+      ((vz.drawings ? vz.drawings.length : 0) * 256) +
+      tableCellsEst +
+      ((vz.shapes ? vz.shapes.length : 0) * 160) +
+      ((vz.chars ? vz.chars.length : 0) * 160) +
+      ((vz.bgcolors ? vz.bgcolors.length : 0) * 128) +
+      ((vz.fills ? vz.fills.length : 0) * 160);
     if (estBytes > LOCKED_POLICY.maxOutputBytes * 2) {
       self.postMessage({
         type: 'WORKER_ERROR',
