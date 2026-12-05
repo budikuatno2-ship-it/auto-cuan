@@ -253,8 +253,40 @@
         },
         onOpenChange: (isOpen, isCollapsed, isFocus) => {
           const sh = hostEl?.querySelector('.ac-cw-shell');
-          if (sh) sh.classList.toggle('is-pine-editor-open', Boolean(isOpen && !isCollapsed && !isFocus));
+          const inspBody = hostEl?.querySelector('#acCwInspectorBody');
+          const inspCards = hostEl?.querySelector('#acCwInspectorCards');
+          const edHost = hostEl?.querySelector('#acCwPineEditorHost');
+          const isDockedRight = Boolean(isOpen && !isCollapsed && !isFocus);
+          if (isOpen && !pineEditorWasOpen) {
+            prevInspectorCollapsedBeforePine = Boolean(state.inspectorCollapsed);
+            if (state.inspectorCollapsed) state.inspectorCollapsed = false;
+          } else if (!isOpen && pineEditorWasOpen) {
+            if (prevInspectorCollapsedBeforePine !== null) {
+              state.inspectorCollapsed = prevInspectorCollapsedBeforePine;
+              prevInspectorCollapsedBeforePine = null;
+            }
+          }
+          pineEditorWasOpen = Boolean(isOpen);
+          if (sh) {
+            sh.classList.toggle('is-pine-editor-open', isDockedRight);
+            if (isDockedRight && pineEditorController) {
+              const w = pineEditorController.getState().widthPx || 420;
+              sh.style.setProperty('--ac-cw-pine-right-w', w + 'px');
+            }
+          }
+          if (inspBody) inspBody.classList.toggle('is-pine-dock-active', isDockedRight);
+          if (inspCards) inspCards.hidden = Boolean(isOpen);
+          if (edHost) edHost.hidden = !isOpen;
           hostEl?.querySelector('#cwPineEditorBtn')?.setAttribute('aria-pressed', isOpen ? 'true' : 'false');
+          if (containerRef) {
+            syncToolbarUi(containerRef);
+            syncViewModeDom();
+          }
+          requestAnimationFrame(() => resizeChartsToContainer());
+        },
+        onWidthChange: (widthPx) => {
+          const sh = hostEl?.querySelector('.ac-cw-shell');
+          if (sh) sh.style.setProperty('--ac-cw-pine-right-w', Math.round(widthPx) + 'px');
           requestAnimationFrame(() => resizeChartsToContainer());
         }
       });
@@ -262,6 +294,8 @@
     pineEditorController.mount(editorHost);
     return pineEditorController;
   }
+  let pineEditorWasOpen = false;
+  let prevInspectorCollapsedBeforePine = null;
   let chartCreationCount = 0, chartDisposalCount = 0;
   let drawingSession = null, resizeObserver = null, dualResizeObserver = null, themeObserver = null;
   let fetchController = null, dualFetchController = null, univFetchController = null;
@@ -1465,7 +1499,7 @@
   }
 
   function renderInspectorContent(hostEl, candles, ind, pat, p) {
-    const insp = hostEl.querySelector('#acCwInspectorBody');
+    const insp = hostEl.querySelector('#acCwInspectorCards') || hostEl.querySelector('#acCwInspectorBody');
     if (!insp) return;
 
     let sizingHtml = '';
@@ -2280,7 +2314,6 @@
               `<div class="ac-cw-dual-pane"><div class="ac-cw-dual-head"><strong id="acCwDual1HTitle">${escapeHtml(state.ticker)} · 1H Eksekusi</strong><span class="ac-cw-dual-ohlcv" id="acCwDual1HOhlcv">-</span></div><div class="ac-cw-dual-canvas" id="acCwDual1H"></div></div>` +
             `</div>` +
             `<div class="ac-cw-pane-ctrl" id="acCwPaneBar"></div>` +
-            (isPineFeatureEnabled() ? `<div id="acCwPineEditorHost"></div>` : '') +
           `</section>` +
 
           `<div class="ac-cw-mob-tabs">` +
@@ -2291,7 +2324,10 @@
             `<button type="button" class="ac-cw-btn ac-cw-btn-outline" id="cwMobReplayBtn">Replay</button>` +
           `</div>` +
 
-          `<aside class="ac-cw-inspector" id="acCwInspectorBody" aria-label="Panel Rencana Trading dan Pola"></aside>` +
+          `<aside class="ac-cw-inspector" id="acCwInspectorBody" aria-label="Panel Rencana Trading dan Pola">` +
+            `<div class="ac-cw-inspector-cards" id="acCwInspectorCards"></div>` +
+            (isPineFeatureEnabled() ? `<div id="acCwPineEditorHost" hidden></div>` : '') +
+          `</aside>` +
         `</div>` +
       `</div>`;
 
@@ -2503,8 +2539,9 @@
     }
     if (bodyEl) bodyEl.classList.toggle('is-focus-mode', isFocus);
     if (inspEl) {
-      inspEl.classList.toggle('is-fs-drawer', isFs && state.fsPlanDrawerOpen);
-      inspEl.style.display = isFs && !state.fsPlanDrawerOpen ? 'none' : (isFocus && !state.fsPlanDrawerOpen ? 'none' : '');
+      const pineRightOpen = Boolean(pineEditorWasOpen);
+      inspEl.classList.toggle('is-fs-drawer', (isFs && (state.fsPlanDrawerOpen || pineRightOpen)));
+      inspEl.style.display = isFs && !state.fsPlanDrawerOpen && !pineRightOpen ? 'none' : (isFocus && !state.fsPlanDrawerOpen && !pineRightOpen ? 'none' : '');
     }
     const focusBtn = containerRef?.querySelector('#cwFocusBtn');
     const fsBtn = containerRef?.querySelector('#cwFullscreenBtn');

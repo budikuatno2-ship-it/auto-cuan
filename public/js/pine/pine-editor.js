@@ -62,6 +62,7 @@
     var onLibraryChanged = opts.onLibraryChanged || function () {};
     var onScriptDeleted = opts.onScriptDeleted || function () {};
     var onOpenChange = opts.onOpenChange || function () {};
+    var onWidthChange = opts.onWidthChange || function () {};
 
     var dockEl = null;
     var textareaEl = null;
@@ -87,6 +88,7 @@
       open: false,
       collapsed: false,
       focusMode: false,
+      widthPx: Math.min(420, Math.max(320, Math.floor(((root && root.innerWidth) || 1280) * 0.42))),
       heightPx: 240,
       sessionEpoch: 0,
       opSeq: 0,
@@ -260,13 +262,12 @@
       dockEl.className = 'ac-pine-dock';
       dockEl.setAttribute('aria-label', 'Pine Script Editor');
       dockEl.hidden = !state.open;
-      dockEl.style.height = state.heightPx + 'px';
 
       var resizer = doc.createElement('div');
       resizer.className = 'ac-pine-resizer';
       resizer.setAttribute('role', 'separator');
-      resizer.setAttribute('aria-orientation', 'horizontal');
-      resizer.setAttribute('aria-label', 'Ubah tinggi editor Pine');
+      resizer.setAttribute('aria-orientation', 'vertical');
+      resizer.setAttribute('aria-label', 'Ubah lebar editor Pine');
       resizer.tabIndex = 0;
 
       var toolbar = doc.createElement('div');
@@ -394,33 +395,41 @@
       statusMsgEl.textContent = state.statusDetail;
       statusBar.append(statusBadgeEl, statusMsgEl);
 
-      dockEl.append(resizer, toolbar, confirmBarEl, findBarEl, wrap, statusBar);
+      var mainCol = doc.createElement('div');
+      mainCol.className = 'ac-pine-main';
+      mainCol.append(toolbar, confirmBarEl, findBarEl, wrap, statusBar);
+      dockEl.append(resizer, mainCol);
       hostContainer.innerHTML = '';
       hostContainer.appendChild(dockEl);
       lastGutterCount = 0;
       updateGutterAndHighlight();
 
       var dragging = false;
-      var dragStartY = 0;
-      var dragStartH = 240;
+      var dragStartX = 0;
+      var dragStartW = state.widthPx;
+      function clampWidth(w) {
+        var vw = (root && root.innerWidth) || 1280;
+        var maxW = Math.max(340, Math.min(720, Math.floor(vw * 0.6)));
+        return Math.max(300, Math.min(maxW, Math.round(w)));
+      }
       resizer.addEventListener('pointerdown', function (e) {
         dragging = true;
-        dragStartY = e.clientY;
-        dragStartH = state.heightPx;
+        dragStartX = e.clientX;
+        dragStartW = state.widthPx;
         try { resizer.setPointerCapture(e.pointerId); } catch (_) {}
       });
       resizer.addEventListener('pointermove', function (e) {
         if (!dragging) return;
-        var nextH = Math.max(160, Math.min(540, dragStartH + (dragStartY - e.clientY)));
-        state.heightPx = nextH;
-        dockEl.style.height = nextH + 'px';
+        var nextW = clampWidth(dragStartW + (dragStartX - e.clientX));
+        state.widthPx = nextW;
+        onWidthChange(nextW);
       });
       resizer.addEventListener('pointerup', function () { dragging = false; });
       resizer.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
-          state.heightPx = Math.max(160, Math.min(540, state.heightPx + (e.key === 'ArrowUp' ? 24 : -24)));
-          dockEl.style.height = state.heightPx + 'px';
+          state.widthPx = clampWidth(state.widthPx + (e.key === 'ArrowLeft' ? 24 : -24));
+          onWidthChange(state.widthPx);
         }
       });
 
