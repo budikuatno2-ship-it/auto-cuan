@@ -71,12 +71,13 @@ body.ac-route-chart .ac-workspace {
   max-width: calc(100vw - 24px);
   max-height: 360px;
   overflow-y: auto;
-  z-index: 45;
+  z-index: 950;
   background: var(--ac-surface);
+  color: var(--ac-ink);
   border: 1px solid var(--ac-border-strong);
   border-radius: 8px;
   padding: 8px;
-  box-shadow: 0 10px 26px rgba(14, 25, 34, 0.16);
+  box-shadow: var(--shadow-2, 0 10px 26px rgba(14, 25, 34, 0.16));
 }
 .ac-cw-univ-item {
   width: 100%;
@@ -625,7 +626,9 @@ body.ac-route-chart .ac-workspace {
   min-height: 34px;
   gap: 3px 5px;
   flex-wrap: nowrap;
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 30;
 }
 .ac-cw-shell.is-fullscreen .ac-cw-h1,
 .ac-cw-shell.is-fullscreen [aria-label="Pilih Mode"] {
@@ -720,6 +723,9 @@ body.ac-route-chart .ac-workspace {
   z-index: 920;
   box-shadow: var(--shadow-3);
 }
+.ac-cw-shell.is-fullscreen .ac-cw-inspector.is-fs-drawer.is-pine-dock-active {
+  width: min(var(--ac-cw-pine-right-w, 420px), calc(100vw - 16px));
+}
 @media (max-width: 768px) {
   .ac-cw-shell.is-fullscreen .ac-cw-bar {
     height: 40px;
@@ -786,8 +792,47 @@ body.ac-route-chart .ac-workspace {
 .ac-cw-chart-box[hidden],
 .ac-cw-replay-bar[hidden],
 .ac-cw-ind-modal[hidden],
-.ac-cw-universe-pop[hidden] {
+.ac-cw-universe-pop[hidden],
+#acCwIndModalHost[hidden] {
   display: none !important;
+}
+
+#acCwIndModalHost {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.ac-cw-shell.is-pine-editor-open .ac-cw-body:not(.is-inspector-collapsed):not(.is-focus-mode) {
+  grid-template-columns: 46px minmax(0, 1fr) var(--ac-cw-pine-right-w, 420px);
+}
+.ac-cw-inspector.is-pine-dock-active {
+  padding: 0;
+  overflow: hidden;
+  max-height: none;
+}
+.ac-cw-inspector.is-pine-dock-active #acCwPineEditorHost {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+.ac-cw-inspector-cards[hidden],
+#acCwPineEditorHost[hidden] {
+  display: none !important;
+}
+.ac-cw-inspector-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (max-width: 1120px) {
+  .ac-cw-shell.is-pine-editor-open .ac-cw-body:not(.is-inspector-collapsed):not(.is-focus-mode) {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .ac-cw-inspector.is-pine-dock-active {
+    min-height: 360px;
+  }
 }
 
 .ac-cw-shell.is-fullscreen .ac-cw-replay-bar {
