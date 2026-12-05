@@ -38,6 +38,9 @@
     var opts = options || {};
     this.maxEntries = Number.isInteger(opts.maxEntries) && opts.maxEntries > 0 ? opts.maxEntries : DEFAULT_MAX_ENTRIES;
     this.maxBytes = Number.isInteger(opts.maxBytes) && opts.maxBytes > 0 ? opts.maxBytes : DEFAULT_MAX_BYTES;
+    this.runtimeVersion = String(opts.runtimeVersion || 'resin-f0-0.4.0');
+    this.policyVersion = String(opts.policyVersion || 'pol-f3-1.0');
+    this.schemaVersion = String(opts.schemaVersion || '2.0-dr');
     this.map = new Map();
     this.totalBytes = 0;
     this.evictions = 0;
@@ -73,10 +76,10 @@
       workspaceId: String(p.workspaceId),
       scriptSha256: await sha256Hex(p.code),
       scriptRevision: String(p.scriptRevision || '1'),
-      runtimeVersion: 'resin-f0-0.4.0',
+      runtimeVersion: this.runtimeVersion,
       adapterVersion: 'pine-renderer-f3-1.0',
-      policyVersion: 'pol-f3-1.0',
-      schemaVersion: '2.0-dr',
+      policyVersion: this.policyVersion,
+      schemaVersion: this.schemaVersion,
       ticker: String(p.ticker),
       chartTf: String(p.chartTf),
       adjustmentConvention: String(p.adjustmentConvention || 'raw'),
